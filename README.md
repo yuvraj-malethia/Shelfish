@@ -7,18 +7,44 @@ Books and manga get real covers, a ribbon that marks your place, a page each
 for quotes and characters, and a Library that looks like a real bookshelf,
 with every book at its true size.
 
-It's built for one person (its author), runs entirely on your own PC, has no
-account and no server, and stays light (about 165 MB of memory).
-
 ![Home in dark mode](docs/screenshots/dark-home.jpg)
 
-> Version **2.5.0**. Until 2.3.0 the app was called **Shelf Bookmark**; the
-> first start of Shelfish copies that shelf over (the old folder is only read).
-> The ... menu has **About Shelfish**: What's new, Check for updates, Report a
-> problem (the details are copied for you to paste) and the error log.
+## Get it
+
+1. Download **`Shelfish Setup <version>.exe`** from the
+   [latest release](https://github.com/yuvraj-malethia/Shelfish/releases/latest)
+   (Windows 10 or 11).
+2. Run it. It installs for your user only, so no admin rights are needed, and
+   puts Shelfish on your desktop and in the Start menu.
+3. Windows may say **"Windows protected your PC"**: the installer isn't
+   signed with a paid certificate. Choose **More info**, then **Run anyway**.
+   The installer is built by GitHub from this code ([release.yml](.github/workflows/release.yml)),
+   so you can check what's in it.
+
+On first start a few cards explain the app, and you choose an empty shelf or
+a few examples. If you used Shelfish on another PC and backed up to OneDrive
+or Google Drive, it offers to bring that shelf back.
+
+## Why you can trust it
+
+- **Your shelf stays on your PC**: no account, no server, no tracking. It's
+  one file in `%APPDATA%\Shelfish` that you can export, back up or delete.
+- **Open source** under the [MIT license](LICENSE): every line is here to
+  read. See [Privacy](#privacy) for exactly what goes out, and
+  [SECURITY.md](SECURITY.md) for how it's locked down.
+- **Light**: about 165 MB of memory on a normal shelf, and quick with 5,000
+  things on it.
+- **Updates**: the app checks the Releases page once a day and tells you when a new
+  version is out; About Shelfish (the **...** menu) has What's new, Check for
+  updates and Report a problem.
+
+> Until 2.3.0 the app was called **Shelf Bookmark**; the first start of
+> Shelfish copies that shelf over (the old folder is only read).
 
 ## Contents
 
+- [Get it](#get-it)
+- [Why you can trust it](#why-you-can-trust-it)
 - [Why it exists](#why-it-exists)
 - [The screens at a glance](#the-screens-at-a-glance)
 - [Home](#home)
@@ -46,7 +72,7 @@ account and no server, and stays light (about 165 MB of memory).
 ## Why it exists
 
 Saving things is easy; coming back to them is not. Most "read later" apps are
-long lists that make you feel behind. Shelf does the opposite:
+long lists that make you feel behind. Shelfish does the opposite:
 
 - **It deals one card**, like a card from a deck, chosen for how much time
   you have tonight. Things saved long ago and never opened come up more
@@ -457,32 +483,27 @@ Both are in **Backups and phone inbox** (the ... menu).
 
 ## Install and update
 
-Build the installer from this folder:
+The installer is on the [Releases page](https://github.com/yuvraj-malethia/Shelfish/releases/latest)
+(see [Get it](#get-it)). To update, download the new one and run it over the
+old: your shelf is kept. Shelfish tells you when there is a new version.
+
+To uninstall: Windows Settings > Apps > Shelfish. Your shelf stays in
+`%APPDATA%\Shelfish` until you delete that folder yourself.
+
+**Building it yourself** (needs [Node.js](https://nodejs.org) 22):
 
 ```
 npm install
 npm run dist
 ```
 
-Then run `dist\Shelfish Setup 2.5.0.exe`. It installs for your user only
-(no admin needed) and puts a shortcut on the desktop. Installing a newer
-version over an older one keeps your shelf.
+Then run `dist\Shelfish Setup <version>.exe`, or `npm start` to run from
+source.
 
-A release can also be built by GitHub: push a tag that matches the version
+**Releases** are built by GitHub: push a tag that matches the version
 (`git tag v2.5.0`, `git push origin v2.5.0`) and `.github/workflows/release.yml`
-puts the installer on a draft release. Publish the draft and every Shelfish
-sees it under Check for updates (the repository has to be public for that).
-
-Windows may show **"Windows protected your PC"** because the installer isn't
-signed with a paid certificate: choose **More info -> Run anyway**.
-
-To run from source instead: `npm start`.
-
-**Giving it to someone else**: the installer is attached to each version on
-the repository's Releases page (or just send them the .exe). On first launch
-they get the welcome cards and choose an empty shelf or the examples; no
-account and no setup are needed. The phone inbox and Google Drive are optional
-extras in Settings.
+puts the installer on a draft release. Publishing the draft makes every
+Shelfish see it under Check for updates.
 
 ## Your data
 
