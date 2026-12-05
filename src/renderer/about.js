@@ -3,7 +3,7 @@
 // update, on What's new (settings.seenVersion = the version last shown).
 
 // Newest first. Plain sentences, one per change people will notice.
-// 2.5.0 is the first version for everyone, so it has nothing "new" to list.
+// 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {};
 
 const about = { version: '', state: '' };

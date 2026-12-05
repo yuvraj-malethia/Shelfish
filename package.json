@@ -1,7 +1,7 @@
 {
   "name": "shelfish",
   "productName": "Shelfish",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "description": "Shelfish: save the things worth your free time, then do them one at a time.",
   "main": "src/main.js",
   "author": "Yuvraj Malethia",
@@ -38,7 +38,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Shelfish"
+      "shortcutName": "Shelfish",
+      "artifactName": "Shelfish-Setup.${ext}"
     },
     "electronDist": "node_modules/electron/dist",
     "publish": [

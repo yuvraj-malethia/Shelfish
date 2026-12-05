@@ -7,19 +7,39 @@ Books and manga get real covers, a ribbon that marks your place, a page each
 for quotes and characters, and a Library that looks like a real bookshelf,
 with every book at its true size.
 
+> **Hi, I'm Yuvraj, a student.** I made Shelfish for myself, to stop
+> doomscrolling and actually get to the things I save. I've used it every day
+> and decided to share it, free and open source. It's made by one person, not
+> a company, so if something breaks or feels wrong, please tell me
+> ([Report a problem](https://github.com/yuvraj-malethia/Shelfish/issues/new/choose),
+> or the **...** menu > About Shelfish > Report a problem).
+
 ![Home in dark mode](docs/screenshots/dark-home.jpg)
 
 ## Get it
 
-1. Download **`Shelfish Setup <version>.exe`** from the
-   [latest release](https://github.com/yuvraj-malethia/Shelfish/releases/latest)
-   (Windows 10 or 11).
-2. Run it. It installs for your user only, so no admin rights are needed, and
-   puts Shelfish on your desktop and in the Start menu.
-3. Windows may say **"Windows protected your PC"**: the installer isn't
-   signed with a paid certificate. Choose **More info**, then **Run anyway**.
-   The installer is built by GitHub from this code ([release.yml](.github/workflows/release.yml)),
-   so you can check what's in it.
+**[Download Shelfish for Windows](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish-Setup.exe)**
+(Windows 10 or 11, about 110 MB). It installs for your user only, so no admin
+rights are needed, and puts Shelfish on your desktop and in the Start menu.
+
+### "Run anyway": the warnings you'll see, and why
+
+Windows warns about any app that isn't signed with a paid certificate and
+hasn't been downloaded by many people yet. Shelfish is new and made by a
+student, so you will most likely see one or two of these. They don't mean a
+virus was found.
+
+1. **Edge, while downloading**: "Shelfish-Setup.exe isn't commonly
+   downloaded". Click the **...** next to it > **Keep** > **Show more** >
+   **Keep anyway**. (Chrome may ask the same: choose **Keep**.)
+2. **Windows, when you open it**: a blue box, **"Windows protected your PC"**.
+   Click **More info**, then **Run anyway**.
+
+Why it's safe to click: the installer isn't built on my PC. GitHub builds it
+from the code in this repository ([release.yml](.github/workflows/release.yml)),
+and every line of that code is here to read. The warnings fade as more people
+install it, and I've applied for free code signing for open-source projects,
+which removes them.
 
 On first start a few cards explain the app, and you choose an empty shelf or
 a few examples. If you used Shelfish on another PC and backed up to OneDrive
@@ -176,6 +196,8 @@ come up on Home.
   after), so a wrong click only changes the plan. **Skip folder** leaves it
   for later ("Sort N links" on Home and the Shelf); **Delete** sends the
   ticked ones to the Trash.
+
+  ![Sorting imported bookmarks](docs/screenshots/dark-import-sorter.jpg)
 
 ## Statuses: what each one means
 
@@ -381,6 +403,8 @@ Everything you saved, in a drawer per category.
   the Trash) for all of them at once, each with Undo. Picking carries on
   (empty) after each change, so you can send some to Watch, then some to
   Read. Esc stops.
+
+  ![Select many](docs/screenshots/dark-shelf-select.jpg)
 - An empty filter says why: "Nothing to do here" with **Show 6 references**,
   or "All done here".
 
@@ -472,6 +496,8 @@ Both are in **Backups and phone inbox** (the ... menu).
   imported bookmarks) waits there for 30 days with its notes, pictures and
   place. **Restore** puts it back as it was; **Delete for good** and **Empty
   the Trash** ask first. After 30 days it goes by itself.
+
+  ![Trash](docs/screenshots/dark-trash.jpg)
 - **Hidden categories** stay out of every screen and every reminder until
   "Show hidden categories" in the menu (not saved, off again on restart).
 - **A manga mirror changed its address** (w9 -> w10)? Edit the link once; it
@@ -731,6 +757,14 @@ every test on each push and pull request (`.github/workflows/test.yml`).
   original Shelf is also set up, disconnect it there and press Use it here.
 
 ## Version history
+
+- **3.0.0** (the first public release): **Trash** for everything you delete
+  (30 days, Restore, Delete for good); **Select** many things on the Shelf to
+  move, change or delete at once; **Import bookmarks** from your browsers,
+  sorted a folder at a time with nothing saved until you press Save; **Sign
+  in with Google** for daily Drive backups (no key or setup); restore on a
+  new PC from OneDrive or Google Drive; one-time hints; keyboard-friendly
+  menus; the new name and icon; update checks and Report a problem.
 
 - **2.3.0**: a second click on a menu's button closes it (every menu used to
   reopen); backups on with no setup (Documents), a warning when they stop, and
