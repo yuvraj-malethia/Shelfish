@@ -152,10 +152,10 @@ app.on('browser-window-created', (_e, win) => {
       // 12. Remove the day
       await js(`go('home')`);
       await wait(300);
-      await js(`updateItem(state.current, { later: dayKey(Date.now() + 2 * DAY) }); render()`);
-      await wait(300);
+      // The pick, set for later (which takes it off Home): its Later menu offers to remove the day.
       const cur = await js(`state.current`);
-      await js(`openLaterMenu(document.querySelector('.poster [data-action="later-menu"]') || document.body, '${cur}')`);
+      await js(`updateItem('${cur}', { later: dayKey(Date.now() + 2 * DAY) }).then(() => 1)`); // waits for the save
+      await js(`openLaterMenu(document.body, '${cur}')`);
       check('12. "Remove the day"', await js(`[...document.querySelectorAll('.popover button')].some((b) => b.textContent.includes('Remove the day'))`));
       await js(`closePopover(); updateItem('${cur}', { later: '' })`);
 

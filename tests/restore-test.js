@@ -54,11 +54,13 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.on('console-message', (e) => { if (e.level === 'error' && !/net::|Failed to load resource/.test(e.message)) errors.push(e.message); });
   win.webContents.once('did-finish-load', async () => {
     const js = (code) => win.webContents.executeJavaScript(code);
+    // Waits until something is true in the page (up to 10 s), for slow machines.
+    const until = (code) => js(`new Promise((r) => { const end = Date.now() + 10000; const t = () => ((${code}) || Date.now() > end ? r(!!(${code})) : setTimeout(t, 50)); t(); })`);
     try {
       await wait(3000);
       check('the new shelf backs up into OneDrive...', saved().settings.backup.folder === oneDrive);
       check('...but makes no copy of its unused examples (today\'s real backup is safe)', !fs.existsSync(path.join(backups, today)) && !fs.existsSync(path.join(oneDrive, 'Shelfish backups')));
-      check('the welcome opens with "Welcome back"', await js(`$('#welcome').open && $('#welcome').textContent.includes('Welcome back')`));
+      check('the welcome opens with "Welcome back"', await until(`$('#welcome').open && $('#welcome').textContent.includes('Welcome back')`));
       check('it names the cloud, the count and the real backup (not the unused newer one)',
         await js(`$('#welcome').textContent.includes('OneDrive') && $('#welcome').textContent.includes('${old.items.length} thing')`));
       const shots = path.join(__dirname, '..', 'shots');

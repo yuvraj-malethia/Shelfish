@@ -34,6 +34,8 @@ app.on('browser-window-created', (_e, win) => {
       win.webContents.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button: 'left', clickCount: 1 });
       await wait(250);
     };
+    // Waits until something is true in the page (up to 3 s), for slow machines.
+    const until = (code) => js(`new Promise((r) => { const end = Date.now() + 3000; const t = () => ((${code}) || Date.now() > end ? r(!!(${code})) : setTimeout(t, 50)); t(); })`);
     win.unmaximize(); win.setSize(1440, 900);
     try {
       await wait(3000);
@@ -46,7 +48,7 @@ app.on('browser-window-created', (_e, win) => {
       await js(`go('shelf').then(() => { showCategory('all'); render(); })`);
       await wait(300);
       await click('#shelf-body [data-action="status-menu"]');
-      check('first click opens the status menu', await js(`!!document.querySelector('.popover')`));
+      check('first click opens the status menu', await until(`document.querySelector('.popover')`));
       await click('#shelf-body [data-action="status-menu"]');
       check('second click on the same button closes it', await js(`!document.querySelector('.popover')`));
       await click('#shelf-body [data-action="status-menu"]');
