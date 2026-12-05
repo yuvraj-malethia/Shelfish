@@ -1,7 +1,5 @@
 // Settings: backups (a folder, ideally inside OneDrive or Google Drive for
-// Desktop, which then upload it), the phone inbox (your Telegram bot), and,
-// only for shelves already signed in, the old Google Drive sign-in that needs
-// your own Google key.
+// Desktop, which then upload it) and the phone inbox (your Telegram bot).
 
 async function openSettings() {
   const dlg = $('#settings');
@@ -14,60 +12,16 @@ async function openSettings() {
       <div class="sheet-body settings-body">
         <section class="set-section" id="set-backup"></section>
         <section class="set-section" id="set-telegram"></section>
-        <section class="set-section" id="set-drive" hidden></section>
       </div>
     </div>`;
   dlg.onclick = settingsClick;
   dlg.showModal();
   drawBackup(await shelf.backupStatus());
   drawTelegram(await shelf.telegramStatus());
-  drawDrive(await shelf.driveStatus());
 }
 
 function lastCopy(iso) {
   return iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-}
-
-// Only for a shelf already signed in with its own Google key; new shelves
-// back up through a Google Drive for Desktop folder instead (drawBackup).
-function drawDrive(status) {
-  const box = $('#set-drive');
-  if (!box) return;
-  box.hidden = !status.connected;
-  if (!status.connected) return;
-  box.innerHTML = `
-    <h3>${icon('google')}Google Drive</h3>
-    ${status.connected && status.expired ? `
-      <p class="set-state">${icon('google')}Google signs Shelfish out every 7 days while your Google app is in Testing. One click signs it back in with the key you saved.</p>
-      <div class="set-row">
-        <button type="button" class="pill-btn accent" data-set="gd-reconnect">${icon('google')}Sign in again</button>
-        <button type="button" class="pill-btn flat" data-set="gd-disconnect">Disconnect</button>
-      </div>`
-    : status.connected ? `
-      <p class="set-state ok">${icon('check-circle')}Backing up to <b>${esc(status.email || 'your Drive')}</b>, in the folder "Shelf Bookmark backups". A copy goes up every day Shelfish is open; the last 30 days are kept.</p>
-      ${status.lastAt ? `<p class="set-state">${icon('cloud')}Last upload ${esc(lastCopy(status.lastAt))}</p>` : ''}
-      <div class="set-row">
-        <button type="button" class="pill-btn accent" data-set="gd-now">${icon('cloud')}Back up now</button>
-        <button type="button" class="pill-btn flat" data-set="gd-disconnect">Disconnect</button>
-      </div>`
-    : `
-      <p class="set-state">Shelfish uploads a copy of your shelf to your Drive every day, no Drive app needed. Google asks every app for its own free key first. You make it once, in about 10 minutes:</p>
-      <details class="how">
-        <summary>How to get the key</summary>
-        <ol class="steps">
-          <li>Open <b>console.cloud.google.com</b> and create a project named <b>Shelf</b>.</li>
-          <li>Go to <b>APIs &amp; Services</b>, then <b>Library</b>, search <b>Google Drive API</b> and press <b>Enable</b>.</li>
-          <li>Open <b>Google Auth Platform</b> (OAuth consent screen): app name <b>Shelf</b>, your email, audience <b>External</b>. Then in <b>Audience</b>, under <b>Test users</b>, add your own Gmail. (Leave it in Testing: publishing needs a website. Google then signs Shelf out every 7 days, and Shelf shows a one-click Sign in again.)</li>
-          <li>In <b>Clients</b>, press <b>Create client</b>, choose <b>Desktop app</b>, and copy the <b>Client ID</b> and <b>Client secret</b> below.</li>
-          <li>Press <b>Sign in with Google</b>. Your browser opens; pick your account and allow it. (Google may warn that the app is unverified: it's your own app, so choose Continue.)</li>
-        </ol>
-      </details>
-      <div class="set-row"><input id="gd-id" spellcheck="false" placeholder="Client ID (ends in .apps.googleusercontent.com)" value="${esc(status.clientId || '')}"></div>
-      <div class="set-row">
-        <input id="gd-secret" type="password" spellcheck="false" placeholder="Client secret">
-        <button type="button" class="pill-btn accent" data-set="gd-connect">${icon('google')}Sign in with Google</button>
-      </div>`}
-    ${status.error ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
 }
 
 function drawTelegram(status) {
@@ -179,23 +133,6 @@ async function settingsClick(event) {
         toast(`Restored ${result.count} things from ${result.day}.`);
       }
     }
-    if (action === 'gd-connect') {
-      $('#set-drive').querySelector('.ed-status')?.remove();
-      button.innerHTML = `${icon('google')}Finish signing in in your browser...`;
-      drawDrive(await shelf.driveConnect($('#gd-id').value, $('#gd-secret').value));
-    }
-    if (action === 'gd-reconnect') {
-      button.innerHTML = `${icon('google')}Finish signing in in your browser...`;
-      const status = await shelf.driveReconnect();
-      drawDrive(status);
-      if (!status.error) toast('Signed back in. Backups are going up again.');
-    }
-    if (action === 'gd-now') {
-      const status = await shelf.driveNow();
-      drawDrive(status);
-      if (!status.error) toast('Uploaded to Google Drive.');
-    }
-    if (action === 'gd-disconnect') drawDrive(await shelf.driveDisconnect());
   } finally {
     if (button && button.isConnected) button.disabled = false;
   }

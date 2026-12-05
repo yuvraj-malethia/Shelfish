@@ -157,8 +157,6 @@ function defaultSettings() {
     welcomeSeen: false, // the welcome was answered once; an untouched shelf without it gets the welcome
     telegram: { token: '', bot: '', chatId: 0, offset: 0 },
     backup: { folder: '', keep: 30, last: '', lastAt: '', error: '' },
-    // Google Drive: your OAuth client and the encrypted sign-in (see gdrive.js).
-    gdrive: { clientId: '', clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' },
   };
 }
 

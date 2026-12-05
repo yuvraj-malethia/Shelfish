@@ -1,7 +1,8 @@
 // Security: the page never gets the secrets, requests from any other page
 // are refused, permission prompts are refused, and the window can't be
 // navigated away or open other windows. Runs on the sample shelf, with a fake
-// bot key and Google sign-in added so there is something to leak.
+// bot key added so there is something to leak, and an old Google sign-in
+// (from before 2.5.0) that must be dropped.
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -31,14 +32,15 @@ app.on('browser-window-created', (_e, win) => {
     try {
       await wait(2000);
       const page = JSON.stringify(await js(`shelf.getData()`));
-      check('the page never gets the bot key or the Google secrets', !/SECRET-BOT-KEY|SEALED-SECRET|SEALED-REFRESH/.test(page));
+      check('the page never gets the bot key or the old Google secrets', !/SECRET-BOT-KEY|SEALED-SECRET|SEALED-REFRESH/.test(page));
       check('but it can still tell a bot is set up', JSON.parse(page).settings.telegram.token === 'set');
       const kept = JSON.parse(fs.readFileSync(file, 'utf8')).settings;
-      check('the secrets themselves are still saved', kept.telegram.token === '123456:SECRET-BOT-KEY' && kept.gdrive.clientSecret === 'SEALED-SECRET');
+      check('the bot key itself is still saved', kept.telegram.token === '123456:SECRET-BOT-KEY');
       await js(`shelf.setSetting('weeklyGoal', 5)`);
       await wait(300);
       const after = JSON.parse(fs.readFileSync(file, 'utf8')).settings;
-      check('saving from the page doesn\'t wipe the secrets', after.telegram.token === '123456:SECRET-BOT-KEY' && after.gdrive.refresh === 'SEALED-REFRESH' && after.weeklyGoal === 5);
+      check('saving from the page doesn\'t wipe the bot key', after.telegram.token === '123456:SECRET-BOT-KEY' && after.weeklyGoal === 5);
+      check('the old Google sign-in is gone from the file after a save', after.gdrive === undefined && !/SEALED-SECRET|SEALED-REFRESH/.test(fs.readFileSync(file, 'utf8')));
 
       check('permission prompts are refused (notifications)', (await js(`Notification.requestPermission()`)) === 'denied');
 

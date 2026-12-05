@@ -514,8 +514,7 @@ Shelfish see it under Check for updates.
 - Writes go to a temporary file first, then replace the old one; an unreadable
   file is set aside as `.broken-<time>` and the backup is used.
 - The ... menu has **Export**, **Import** and **Show data file**. Exports hold
-  your items (not attached files) and never include the bot key or Google
-  secrets.
+  your items (not attached files) and never include the bot key.
 - Files nothing uses any more are deleted at startup, and only when they're
   more than a day old (so Undo still works).
 - Nothing personal is in this repository: the data folder is outside it.
@@ -566,7 +565,6 @@ src/telegram.js       phone inbox: long-polls your bot; notify() for Later
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
 src/log.js            the error log (logs\shelfish.log)
 src/updates.js        Check for updates (GitHub releases)
-src/gdrive.js         the old Google sign-in, kept for shelves that already use it
 src/renderer/
   index.html          the page shell and dialogs
   app.js              state, navigation, every click (data-action), keys, drop/paste
@@ -628,7 +626,8 @@ count as activity for the goal and calendar.
 **Settings**: `theme`, `shelfViews` (grid/list per category), `weeklyGoal`,
 `libraryLook` (`years`/`shelf`/`spines`), `librarySort`, `libraryShow`
 (`all`/`read`/`reading`/`unread`), `libraryPiles`, `window` (bounds +
-maximized), `laterReminded`, `telegram`, `backup`, `gdrive`.
+maximized), `laterReminded`, `telegram`, `backup`. (`gdrive`, the old
+Google sign-in, is dropped on load since 2.5.0.)
 
 **Category**: `{ id, name, color, icon, home, hidden }`; `color` is one of the
 named colours or any `#rrggbb`.
@@ -661,8 +660,8 @@ npm run dist      # build the installer into dist/
 ```
 
 `SHELF_DATA_FROM=path\to\shelf.json npm run shots` starts from a copy of a
-real shelf. `SHELF_TELEGRAM_API`, `SHELF_GOOGLE_FAKE` and `SHELF_UPDATE_API` point the phone
-inbox, Drive and the update check at fake servers.
+real shelf. `SHELF_TELEGRAM_API` and `SHELF_UPDATE_API` point the phone
+inbox and the update check at fake servers.
 
 **Tests** live in `tests/`: `run.js` builds a sample shelf
 (`sample-shelf.js`: public-domain books, well-known links, plain covers) in a
@@ -684,8 +683,6 @@ every test on each push and pull request (`.github/workflows/test.yml`).
   some Indian internet providers block). Harmless; the card shows without that
   picture.
 - **"Windows protected your PC"** on install: More info -> Run anyway.
-- **Google Drive says signed out** every 7 days: that's Google's rule for apps
-  in Testing; press Sign in again.
 - **A manga link stopped working**: the site moved to a new address; Edit the
   link once.
 - **The phone bot does nothing**: only one app can listen to a bot. If the

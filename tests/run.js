@@ -5,7 +5,7 @@
 //   npm test -- week     only week-test.js
 //   npm test -- --mine   on a copy of your own shelf instead (%APPDATA%\Shelfish,
 //                        or Shelf Bookmark before the rename), with the phone bot
-//                        and Google sign-in removed from the copy
+//                        removed from the copy
 // Your real shelf is never touched: the runner checks that at the end. Tests
 // that need a brand-new shelf make their own empty folder. Automatic backups
 // go to the throwaway folder too.
@@ -36,9 +36,8 @@ for (const test of tests) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'));
   if (mine && fs.existsSync(realFile)) {
     const copy = JSON.parse(fs.readFileSync(realFile, 'utf8'));
-    // Nothing in a test may reach your phone bot or your Google Drive.
+    // Nothing in a test may reach your phone bot.
     copy.settings.telegram = { token: '', bot: '', chatId: 0, offset: 0, paused: false };
-    copy.settings.gdrive = { clientId: '', clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' };
     fs.writeFileSync(path.join(dir, 'shelf.json'), JSON.stringify(copy));
     fs.cpSync(path.join(real, 'files'), path.join(dir, 'files'), { recursive: true });
   } else {

@@ -19,7 +19,6 @@ What Shelfish does to stay safe:
 - Links always open in your browser, never inside the app.
 - Attached files that could run a program (.exe, .bat, .lnk, ...) are only
   shown in their folder, never opened.
-- Secrets you give it (a Telegram bot key, an old Google sign-in) stay in
-  `shelf.json` on your PC and are never handed to the window; the Google
-  sign-in is sealed with Windows' own protection, and exports leave secrets
-  out. Photos from the phone inbox are saved only as picture files.
+- The one secret you may give it, a Telegram bot key, stays in
+  `shelf.json` on your PC and is never handed to the window; exports leave
+  it out. Photos from the phone inbox are saved only as picture files.

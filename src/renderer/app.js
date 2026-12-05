@@ -508,11 +508,6 @@ async function init() {
     if (!b.folder || (!b.error && days <= 7)) return;
     toast(b.error ? `Your daily backup didn't work: ${b.error}` : `No backup for ${Math.floor(days)} days.`, { label: 'Open Settings', run: openSettings });
   }, 20000);
-  // Google signs test apps out every 7 days: say so, with the fix one click away.
-  setTimeout(async () => {
-    const drive = await shelf.driveStatus();
-    if (drive.expired) toast('Google Drive signed Shelfish out, as it does every 7 days.', { label: 'Sign in again', run: openSettings });
-  }, 30000);
 }
 
 init();

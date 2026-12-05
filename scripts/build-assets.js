@@ -110,7 +110,6 @@ const ICONS = {
   users: ['users-three', 'bold'],
   images: ['images', 'bold'],
   back: ['arrow-left', 'bold'],
-  google: ['google-drive-logo', 'bold'],
   // Editor: trim a cover's plain edges
   crop: ['crop', 'bold'],
   info: ['info', 'bold'],

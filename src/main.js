@@ -9,7 +9,6 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createTelegram } = require('./telegram');
 const { createBackup } = require('./backup');
-const { createDrive } = require('./gdrive');
 const { trimEdges, spineColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate } = require('./updates');
@@ -27,7 +26,6 @@ let win = null;
 let store = null;
 let telegram = null;
 let backup = null;
-let drive = null;
 let rendererErrors = 0;
 const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 // Opening these runs a program, so an attachment like this is only shown in
@@ -35,7 +33,7 @@ const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 const RUNS_PROGRAMS = /\.(exe|com|bat|cmd|msi|msix|msp|appx|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|lnk|url|reg|jar|appref-ms|application|gadget|inf|scf|dll|sys|chm|iso|img|vhd|vhdx)$/i;
 
 // Shelfish used to be called Shelf Bookmark. Done before anything else (the
-// sign-in key in "Local State" must be in place before Electron reads it).
+// key in "Local State" must be in place before Electron reads it).
 moveOldShelf(app.getPath('userData'));
 const log = createLog(app.getPath('userData'));
 log.info('start', `${log.about(pkg.version).replace(/\n/g, ', ')}`);
@@ -62,7 +60,7 @@ if (!app.requestSingleInstanceLock()) {
 
 // The first time Shelfish starts on a PC that has a Shelf Bookmark shelf, it
 // copies it over: shelf.json (+ its .bak), the files folder, and "Local State"
-// (Electron's key for the sealed Google sign-in, or it couldn't be read here).
+// (Electron's key for its own encrypted data, such as cookies).
 // The old folder is only read and stays as it was, so nothing can be lost.
 // shelf.json is written last: a copy cut short is simply done again next time.
 function moveOldShelf(dir) {
@@ -138,8 +136,6 @@ function start() {
   // SHELF_BACKUP_DIR is for tests.
   if (!store.getAll().settings.backup.folder) backup.setFolder(process.env.SHELF_BACKUP_DIR || backup.defaultFolder(app.getPath('documents')));
   backup.schedule();
-  drive = createDrive(store);
-  drive.schedule();
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
@@ -281,7 +277,7 @@ const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
 });
 
 // What the page gets: everything except the secrets it never needs (the
-// phone bot's key, the sealed Google sign-in).
+// phone bot's key).
 function forPage(data) {
   const s = data.settings || {};
   return {
@@ -289,7 +285,6 @@ function forPage(data) {
     settings: {
       ...s,
       telegram: { ...(s.telegram || {}), token: s.telegram && s.telegram.token ? 'set' : '' },
-      gdrive: { ...(s.gdrive || {}), clientSecret: '', refresh: '' },
     },
   };
 }
@@ -356,11 +351,10 @@ function registerHandlers() {
     const parsed = JSON.parse(fs.readFileSync(found.file, 'utf8'));
     const s = parsed.settings || {};
     // Made safe for this PC: the phone bot waits until you press Use it here
-    // (two PCs can't both listen to it), a Google sign-in from the other PC
-    // can't be read here, the window place belongs to the other screen, and
+    // (two PCs can't both listen to it), the window place belongs to the other screen, and
     // backups keep going to the cloud folder the shelf came from.
     if (s.telegram && s.telegram.token) s.telegram.paused = true;
-    if (s.gdrive) Object.assign(s.gdrive, { clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' });
+    delete s.gdrive; // the old Google sign-in, gone since 2.5.0
     s.window = null;
     s.backup = { ...(s.backup || {}), folder: found.cloud.path, last: '', lastAt: '', error: '' };
     Object.assign(s, { welcome: false, welcomeSeen: true });
@@ -418,24 +412,6 @@ function registerHandlers() {
     return { ...result, data: forPage(result.data) };
   });
   handle('shelf:put-back', (_e, removed) => forPage(store.putBack(removed)));
-  handle('gdrive:status', () => drive.status());
-  handle('gdrive:now', () => drive.backup(true));
-  handle('gdrive:disconnect', () => drive.disconnect());
-  handle('gdrive:connect', async (_e, clientId, clientSecret) => {
-    try {
-      return await drive.signIn(clientId, clientSecret);
-    } catch (err) {
-      return { ...drive.status(), error: err.message };
-    }
-  });
-  // Google signs test apps out after 7 days: the saved key signs back in.
-  handle('gdrive:reconnect', async () => {
-    try {
-      return await drive.reconnect();
-    } catch (err) {
-      return { ...drive.status(), error: err.message };
-    }
-  });
   handle('backup:open', () => backup.root() && shell.openPath(backup.root()));
   handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
   handle('backup:choose', async () => {
@@ -587,12 +563,11 @@ function registerHandlers() {
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
     if (canceled || !filePath) return null;
-    // Your bot's key and Google sign-in stay out of exports.
+    // Your bot's key stays out of exports.
     const all = store.getAll();
     const settings = {
       ...all.settings,
       telegram: { ...all.settings.telegram, token: '' },
-      gdrive: { ...all.settings.gdrive, clientSecret: '', refresh: '' },
     };
     fs.writeFileSync(filePath, JSON.stringify({ ...all, settings }, null, 2));
     return filePath;

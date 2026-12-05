@@ -435,8 +435,8 @@ function normalise(raw) {
     ...saved,
     telegram: { ...defaults.telegram, ...saved.telegram },
     backup: { ...defaults.backup, ...saved.backup },
-    gdrive: { ...defaults.gdrive, ...saved.gdrive },
   };
+  delete settings.gdrive; // the old Google Drive sign-in (removed in 2.5.0): its sealed key goes too
   return { version: (raw && raw.version) || 1, categories, items, log, settings };
 }
 

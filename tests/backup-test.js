@@ -18,11 +18,10 @@ delete process.env.OneDriveCommercial;
 process.env.SHELF_GDRIVE_DIR = gDrive;
 delete process.env.SHELF_BACKUP_DIR; // so the default folder is chosen as on a real PC
 {
-  // A shelf that never chose a backup folder, with no phone bot or Google sign-in.
+  // A shelf that never chose a backup folder, with no phone bot.
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   d.settings.backup = { folder: '', keep: 30, last: '', lastAt: '', error: '' };
   d.settings.telegram = { token: '', bot: '', chatId: 0, offset: 0, paused: false };
-  d.settings.gdrive = { clientId: '', clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' };
   d.settings.window = null;
   fs.writeFileSync(file, JSON.stringify(d));
 }
@@ -55,14 +54,12 @@ app.on('browser-window-created', (_e, win) => {
       await wait(800);
       check('Settings opens on Backups, saying it reaches the cloud', await js(`document.querySelector('.settings-body > section').id === 'set-backup' && $('#set-backup').textContent.includes('In your OneDrive')`));
       check('it offers Google Drive with one click', await js(`!!document.querySelector('[data-set="bk-cloud"][data-cloud="gdrive"]') && !document.querySelector('[data-set="bk-cloud"][data-cloud="onedrive"]')`));
-      check('no Google key setup for a shelf that isn\'t signed in', await js(`$('#set-drive').hidden && !document.querySelector('#gd-id')`));
+      check('no Google key setup anywhere (the old sign-in is gone)', await js(`!document.querySelector('#set-drive, #gd-id, [data-set^="gd-"]')`));
       await js(`document.querySelector('[data-set="bk-cloud"][data-cloud="gdrive"]').click()`);
       await wait(1000);
       check('Back up to Google Drive moves the backups there', saved().settings.backup.folder === gDrive && fs.existsSync(path.join(gDrive, 'Shelfish backups')));
       check('and Settings says so', await js(`$('#set-backup').textContent.includes('In your Google Drive') && !!document.querySelector('[data-cloud="onedrive"]')`));
       check('the page can only pick a known cloud (an unknown id changes nothing)', (await js(`shelf.backupCloud('C:\\\\Windows')`)).folder === gDrive);
-      await js(`drawDrive({ connected: true, email: 'someone@example.com' })`);
-      check('a shelf already signed in to Google still sees it', await js(`!$('#set-drive').hidden && $('#set-drive').textContent.includes('someone@example.com')`));
       await js(`$('#settings').close()`);
       check('the menu says Backups and phone inbox', await js(`MENU.some(([key, , label]) => key === 'settings' && label === 'Backups and phone inbox')`));
       check('no script errors', errors.length === 0, errors.join(' | '));

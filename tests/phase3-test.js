@@ -16,9 +16,8 @@ const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-backups-'));
 fs.mkdirSync(path.join(oldDir, 'files'), { recursive: true });
 const old = JSON.parse(fs.readFileSync(path.join(process.env.SHELF_TEST_DIR, 'shelf.json'), 'utf8'));
 delete old.settings.seenVersion; // this shelf hasn't seen 2.5.0 yet
-// Nothing may reach his real phone bot, Google Drive or backup folder.
+// Nothing may reach his real phone bot or backup folder.
 old.settings.telegram = { token: '', bot: '', chatId: 0, offset: 0, paused: false };
-old.settings.gdrive = { clientId: '', clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' };
 old.settings.backup = { ...old.settings.backup, folder: backupDir, last: '2099-01-01' };
 fs.writeFileSync(path.join(oldDir, 'shelf.json'), JSON.stringify(old));
 fs.writeFileSync(path.join(oldDir, 'shelf.json.bak'), JSON.stringify(old));

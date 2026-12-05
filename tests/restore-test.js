@@ -72,7 +72,7 @@ app.on('browser-window-created', (_e, win) => {
       check('the page shows the restored shelf', (await js(`state.data.items.length`)) === old.items.length);
       check('pictures come back from the backup\'s files folder', fs.existsSync(path.join(dir, 'files', 'restore-test-picture.png')));
       check('the phone bot waits (Use it here), so two PCs don\'t fight over it', s.settings.telegram.paused === true);
-      check('the old PC\'s Google sign-in is cleared (it can\'t be read here)', !s.settings.gdrive.clientSecret && !s.settings.gdrive.refresh);
+      check('the old PC\'s Google sign-in (from before 2.5.0) is dropped', s.settings.gdrive === undefined);
       check('the old window place is dropped', s.settings.window === null);
       check('backups keep going to the same OneDrive folder', s.settings.backup.folder === oneDrive);
       check('the empty example shelf was kept aside, not lost', fs.readdirSync(dir).some((n) => n.startsWith('shelf.json.before-restore-')));

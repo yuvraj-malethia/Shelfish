@@ -1125,9 +1125,6 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .first-steps { display: flex; flex-wrap: wrap; gap: 8px; }
 .empty-grid .first-steps { justify-content: center; max-width: 640px; }
 
-/* Settings: a section with nothing to show (the old Google sign-in, for new shelves) */
-.set-section[hidden] { display: none; }
-
 /* About Shelfish (about.js) */
 .sheet.about { width: min(600px, calc(100vw - 48px)); }
 .about-title { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 16px; }
