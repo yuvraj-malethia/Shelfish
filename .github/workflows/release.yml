@@ -23,6 +23,8 @@ jobs:
       - name: The tag matches package.json
         run: node -e "const v = 'v' + require('./package.json').version; if (v !== process.env.GITHUB_REF_NAME) { console.error(v + ' in package.json, tag is ' + process.env.GITHUB_REF_NAME); process.exit(1); }"
       - run: npm ci
+      # Electron 45 downloads itself only when first used; the build needs it now.
+      - run: node node_modules/electron/install.js
       # Shelfish's Google client (Sign in with Google for Drive backups) isn't in
       # the public code; it comes from the repository's Actions secrets.
       - name: Add the Google client
