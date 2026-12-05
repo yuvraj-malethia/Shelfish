@@ -167,6 +167,15 @@ come up on Home.
     category, whatever the link looks like.
 - **Paste your list** (Reading screen) adds many books or manga at once, one
   per line. See [Reading](#reading).
+- **Import bookmarks** (... menu): from Chrome, Edge, Brave, Vivaldi, Opera,
+  Yandex, Firefox and its cousins on this PC, or a bookmarks .html file. Tick
+  the folders to bring in (links already on your shelf are left out), then
+  sort them a folder at a time: every link shows where it will go (a guess
+  at first). Tick some, pick a category, and those go there; tick the next
+  lot and pick another. Nothing is saved until **Save N links** (Undo right
+  after), so a wrong click only changes the plan. **Skip folder** leaves it
+  for later ("Sort N links" on Home and the Shelf); **Delete** sends the
+  ticked ones to the Trash.
 
 ## Statuses: what each one means
 
@@ -366,6 +375,12 @@ Everything you saved, in a drawer per category.
   reorder the categories themselves (All stays first).
 - **+ Add** on a drawer adds straight into that category (and still picks up a
   copied link).
+- **Select many**: **Select** (or Ctrl+click a card) puts a tick on every
+  card. Click to pick, Shift+click to pick a run, Ctrl+A for everything
+  showing. Then **Move to** a category, set a **Status**, or **Delete** (to
+  the Trash) for all of them at once, each with Undo. Picking carries on
+  (empty) after each change, so you can send some to Watch, then some to
+  Read. Esc stops.
 - An empty filter says why: "Nothing to do here" with **Show 6 references**,
   or "All done here".
 
@@ -453,6 +468,10 @@ Both are in **Backups and phone inbox** (the ... menu).
   if it was (a place on a screen that's no longer connected is ignored).
 - **Undo** after a ribbon tap, a status change, a move, a deleted item, a
   Later, or dragging a book to another year.
+- **The Trash** (... menu): whatever you delete (links, books, files,
+  imported bookmarks) waits there for 30 days with its notes, pictures and
+  place. **Restore** puts it back as it was; **Delete for good** and **Empty
+  the Trash** ask first. After 30 days it goes by itself.
 - **Hidden categories** stay out of every screen and every reminder until
   "Show hidden categories" in the menu (not saved, off again on restart).
 - **A manga mirror changed its address** (w9 -> w10)? Edit the link once; it
@@ -483,8 +502,10 @@ Both are in **Backups and phone inbox** (the ... menu).
 | Enter | Open the card (Home) |
 | D / E / L | Done / Edit / Later (Home) |
 | / | Search the Shelf |
+| Ctrl+click | Start selecting on the Shelf (then click, Shift+click, Ctrl+A, Delete) |
 | Esc | Close a menu, card or dialog; back from a Book page |
-| Ctrl+Enter | Save in Add / Edit |
+| Ctrl+Enter | Save in Add / Edit, and a folder in the bookmarks sorter |
+| 1-9 | Bookmarks sorter: put the ticked links in that category |
 | Ctrl+Alt+S | Add from any app (while Shelf is open) |
 
 ## Install and update
@@ -522,7 +543,9 @@ Shelfish see it under Check for updates.
 - The ... menu has **Export**, **Import** and **Show data file**. Exports hold
   your items (not attached files) and never include the bot key.
 - Files nothing uses any more are deleted at startup, and only when they're
-  more than a day old (so Undo still works).
+  more than a day old (so Undo still works). Things in the Trash keep theirs.
+- Deleted things stay in the Trash (inside `shelf.json`) for 30 days.
+  Exports leave the Trash out.
 - Nothing personal is in this repository: the data folder is outside it.
 
 ---
@@ -582,9 +605,12 @@ src/renderer/
   reading.js          Reading, Library (sizes, looks, spines, View menu), Gallery,
                       steppers, drag to arrange, Paste your list, lookFields()
   book.js             a book's page: moments, characters, gallery, viewer, the look card
-  shelf.js            drawers, flags, per-category status filter, search, list view
+  shelf.js            drawers, flags, per-category status filter, search, list view,
+                      Select (pick many: move, status, delete)
   log.js              week, calendar, finished
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
+  import.js           Import bookmarks: browsers, folders, the sorter
+  trash.js            the Trash: delete with Undo, restore, delete for good
   settings.js         phone inbox, Drive, backup folder
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
@@ -599,8 +625,11 @@ archive/              earlier versions of changed files (not in git)
 ### Data model (`shelf.json`)
 
 ```
-{ version, categories: [...], items: [...], log: [...], settings: {...} }
+{ version, categories: [...], items: [...], log: [...], settings: {...}, trash: [...] }
 ```
+
+`trash` holds deleted items, whole, plus `deletedAt`; ones older than 30
+days are dropped when the shelf loads.
 
 **Item** (defaults in `seed.js` `makeItem`; only fields in `EDITABLE` in
 `store.js` can be changed through `saveItem`):
@@ -627,6 +656,7 @@ archive/              earlier versions of changed files (not in git)
 | `notes[]` | `{ id, at, kind: quote/favorite/note/panel, text, where, photo }` |
 | `characters[]` | `{ id, at, name, about, where, photo }` |
 | `inbox` | arrived from the phone and not looked at yet |
+| `toSort` | brought in from a browser and not sorted yet: the folder it came from |
 | `fetchedAt` | when its preview was read |
 
 **Log entries**: `{ at, type, itemId, ... }` with `type` `add`, `open`, `done`,

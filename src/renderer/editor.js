@@ -638,17 +638,8 @@ async function saveEditor() {
 async function deleteFromEditor() {
   const item = findItem(editor.item.id);
   if (!item) return;
-  await shelf.deleteItem(item.id);
-  state.data.items = state.data.items.filter((it) => it.id !== item.id);
   $('#editor').close();
-  refresh();
-  toast(`Deleted "${item.title}".`, {
-    label: 'Undo',
-    run: async () => {
-      upsertItem(await shelf.saveItem(item));
-      refresh();
-    },
-  });
+  await trashItems([item.id], `Moved "${item.title || hostOf(item.url)}" to the Trash.`);
 }
 
 // --- Categories dialog -----------------------------------------------------

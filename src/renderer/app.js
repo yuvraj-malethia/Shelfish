@@ -3,7 +3,7 @@
 // links or files that are dropped or pasted onto the window.
 
 const state = {
-  data: { items: [], categories: [], log: [] },
+  data: { items: [], categories: [], log: [], trash: [] },
   view: 'home',
   time: 'any', // the "How long have you got?" choice on Home
   current: null, // id of the card on Home
@@ -16,12 +16,14 @@ const state = {
   bookId: null, // the open Book page
   bookTab: 'moments', // its tab: moments, characters, gallery
   showHidden: false, // hidden categories shown (menu switch; off again on restart)
+  picking: null, // Shelf's Select: the ids picked (a Set), null when not selecting
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
 const DOCK = [['home', 'Home'], ['reading', 'Reading'], ['shelf', 'Shelf'], ['log', 'Log']];
 
 function render() {
+  if (state.view !== 'shelf') state.picking = null;
   $('#dock').innerHTML = DOCK.map(([view, label]) => {
     const on = state.view === view || (state.view === 'book' && view === 'reading');
     return `<button class="${on ? 'on' : ''}" data-nav="${view}" ${on ? 'aria-current="page"' : ''} title="${label} (${DOCK.findIndex(([v]) => v === view) + 1})">${icon(on ? `${view}-on` : view)}<span>${label}</span></button>`;
@@ -53,7 +55,7 @@ window.addEventListener('resize', () => markOverflow());
 // Like render(), but on the Shelf screen only the cards are redrawn, so the
 // search box keeps its focus and text.
 function refresh() {
-  if (state.view === 'shelf' && $('#grid')) fillShelf();
+  if (state.view === 'shelf' && $('#shelf-body')) fillShelf();
   else render();
 }
 
@@ -180,10 +182,25 @@ document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-nav]');
   if (nav) return go(nav.dataset.nav);
 
+  // Selecting on the Shelf: a click picks the card instead of opening it
+  // (Ctrl+click starts selecting, Shift+click picks a run).
+  const pickable = state.view === 'shelf' && event.target.closest('#shelf-body .card[data-id], #shelf-body .lrow[data-id]');
+  if (pickable && (state.picking || event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    if (!state.picking) startPicking();
+    return togglePick(pickable.dataset.id, event.shiftKey);
+  }
+
   const el = event.target.closest('[data-action]');
   if (!el || el.closest('dialog')) return;
   const id = el.dataset.id;
   switch (el.dataset.action) {
+    case 'pick-start': return state.picking ? stopPicking() : startPicking();
+    case 'pick-stop': return stopPicking();
+    case 'pick-all': return pickAll();
+    case 'pick-move': return openPickMove(el);
+    case 'pick-status': return openPickStatus(el);
+    case 'pick-delete': return deletePicked();
     case 'add': return addNew();
     case 'menu': return toggleMenu(el);
     case 'open': return openItem(id);
@@ -269,11 +286,22 @@ document.addEventListener('keydown', (event) => {
   const target = event.target;
   const typing = target.closest('input, textarea, select');
   if (event.key === 'Escape') {
+    if (state.picking && !popover) stopPicking();
     closePopover();
     closeLookCard();
     if (typing) target.blur();
     else if (state.view === 'book' && $('#menu').hidden) go('reading');
     return closeMenu();
+  }
+  if (!typing && state.picking && state.view === 'shelf') {
+    if (event.key === 'Delete') {
+      event.preventDefault();
+      return deletePicked();
+    }
+    if (event.key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      return pickAll();
+    }
   }
   if (typing || event.ctrlKey || event.altKey || event.metaKey) return;
 
@@ -384,6 +412,7 @@ function toggleMenu(button) {
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
     `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? 'Follow Windows' : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
     + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}</button>`).join('')
+    + `<button data-menu="trash">${icon('trash')}Trash${state.data.trash && state.data.trash.length ? `<span class="count-chip">${state.data.trash.length}</span>` : ''}</button>`
     + (state.data.items.some((item) => item.example)
       ? `<button data-menu="examples">${icon('trash')}Remove the examples</button>` : '')
     + (state.data.categories.some((c) => c.hidden)
@@ -439,6 +468,8 @@ document.addEventListener('click', async (event) => {
       }
       case 'bookmarks':
         return openImport();
+      case 'trash':
+        return openTrash();
       case 'settings':
         return openSettings();
       case 'categories':

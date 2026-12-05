@@ -7,7 +7,10 @@ const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 contextBridge.exposeInMainWorld('shelf', {
   getData: call('data:get'),
   saveItem: call('item:save'),
-  deleteItem: call('item:delete'),
+  deleteItems: call('items:delete'),
+  restoreItems: call('items:restore'),
+  updateItems: call('items:update'),
+  emptyTrash: call('trash:empty'),
   reorder: call('items:reorder'),
   setSetting: call('setting:set'),
   addNote: call('note:add'),

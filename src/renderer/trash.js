@@ -1,0 +1,94 @@
+// The Trash (... menu): everything you delete waits here for 30 days (links,
+// books, files, all of it), then goes for good. Restore puts a thing back
+// exactly as it was; "Delete for good" asks first (main.js trash:empty).
+
+// Deleting anywhere goes through here: to the Trash, with Undo right away.
+async function trashItems(ids, message) {
+  if (!ids.length) return;
+  const gone = new Set(ids);
+  state.data.trash = await shelf.deleteItems(ids);
+  state.data.items = state.data.items.filter((item) => !gone.has(item.id));
+  refresh();
+  toast(message || `Moved ${ids.length} ${ids.length === 1 ? 'thing' : 'things'} to the Trash.`, {
+    label: 'Undo',
+    run: () => restoreItems(ids),
+  });
+}
+
+async function restoreItems(ids) {
+  const { items, trash } = await shelf.restoreItems(ids);
+  state.data.trash = trash;
+  for (const item of items) upsertItem(item);
+  refresh();
+  if ($('#trash').open) drawTrash();
+  if ($('#import').open && imp.step === 'sort') redrawSort(); // links put back while sorting
+  return items;
+}
+
+function openTrash() {
+  drawTrash();
+  const dlg = $('#trash');
+  if (!dlg.open) dlg.showModal();
+}
+
+function drawTrash() {
+  const list = state.data.trash || [];
+  $('#trash').innerHTML = `
+    <div class="sheet trash">
+      <header class="sheet-head">
+        <h2>Trash</h2>
+        <button type="button" class="round-btn flat" data-trash="close" title="Close (Esc)">${icon('x')}</button>
+      </header>
+      <div class="sheet-body trash-body">
+        ${list.length ? `
+          <p class="set-state">${icon('info')}Deleted things wait here for 30 days, then go for good.</p>
+          <div class="trash-list">${list.map(trashRow).join('')}</div>`
+        : `<div class="empty-grid">
+            <span class="empty-icon">${icon('trash')}</span>
+            <h2 class="cond">The Trash is empty</h2>
+          </div>`}
+      </div>
+      ${list.length ? `
+        <footer class="sheet-foot">
+          <button type="button" class="pill-btn flat danger" data-trash="empty">${icon('trash')}Empty the Trash</button>
+          <span class="spacer"></span>
+          <button type="button" class="pill-btn accent" data-trash="restore-all">${icon('undo')}Restore all ${list.length}</button>
+        </footer>` : ''}
+    </div>`;
+}
+
+function trashRow(item) {
+  const cat = categoryOf(item);
+  const id = esc(item.id);
+  const where = item.kind ? (item.kind === 'manga' ? 'Manga' : 'Book') : item.siteName || hostOf(item.url) || (item.file ? 'File' : cat.name);
+  return `
+    <div class="lrow trow" style="${colorVar(cat.color)}" data-id="${id}">
+      <span class="lpic">${cover(item, 'fill')}</span>
+      <span class="lmain"><b>${esc(item.title || hostOf(item.url) || 'Untitled')}</b><small>${esc(where)}, deleted ${esc(timeAgo(item.deletedAt))}</small></span>
+      <span class="lmeta">
+        <button type="button" class="pill-btn small" data-trash="restore" data-id="${id}" title="Put it back where it was">${icon('undo')}Restore</button>
+        <button type="button" class="round-btn flat small" data-trash="forever" data-id="${id}" title="Delete for good">${icon('trash')}</button>
+      </span>
+    </div>`;
+}
+
+$('#trash').addEventListener('click', async (event) => {
+  const el = event.target.closest('[data-trash]');
+  if (!el) return;
+  const what = el.dataset.trash;
+  if (what === 'close') return $('#trash').close();
+  if (what === 'restore') {
+    const [item] = await restoreItems([el.dataset.id]);
+    return item && toast(`Put back: ${item.title || hostOf(item.url)}`);
+  }
+  if (what === 'restore-all') {
+    const items = await restoreItems((state.data.trash || []).map((item) => item.id));
+    return toast(`Put back ${items.length} ${items.length === 1 ? 'thing' : 'things'}.`);
+  }
+  if (what === 'forever' || what === 'empty') {
+    const trash = await shelf.emptyTrash(what === 'forever' ? [el.dataset.id] : undefined);
+    if (!trash) return; // you said Cancel
+    state.data.trash = trash;
+    drawTrash();
+  }
+});

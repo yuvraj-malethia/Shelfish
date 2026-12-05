@@ -1195,3 +1195,66 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .tip-bubble.below::after { top: -6px; }
 .tip-bubble.above::after { bottom: -6px; }
 @keyframes hint-in { from { opacity: 0; } }
+
+/* --- Trash (... menu) ------------------------------------------------------------------ */
+.menu > button .count-chip { margin-left: auto; }
+.sheet.trash { width: min(720px, calc(100vw - 48px)); }
+.trash-body { display: grid; gap: 12px; padding: 18px 24px 22px; }
+.trash-list { display: grid; gap: 6px; }
+.lrow.trow { cursor: default; }
+.lrow.trow .lmeta, .lrow.trow:hover .lmeta { display: flex; }
+
+/* --- Shelf: select many ----------------------------------------------------------------- */
+#pick-start.on { background: var(--sel); border-color: var(--sel); color: var(--sel-ink); }
+.shelf.picking { padding-bottom: 80px; }
+.picking #shelf-body .card, .picking #shelf-body .lrow { cursor: default; user-select: none; }
+.picking #shelf-body .card:hover { transform: none; }
+.picking #shelf-body .quick { display: none; }
+.picking #shelf-body .status-chip, .picking #shelf-body .tag.bump { pointer-events: none; }
+/* The tick in the picture's corner: an empty box, filled orange when picked. */
+.picking #shelf-body .card-pic::before, .picking #shelf-body .lrow .lpic::before {
+  content: ''; position: absolute; top: 8px; left: 8px; z-index: 3; width: 22px; height: 22px; box-sizing: border-box;
+  border: 2px solid #fff; border-radius: 6px; background: rgb(0 0 0 / 0.28); box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.picking #shelf-body .lrow .lpic::before { top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 5px; }
+.picking #shelf-body .picked .card-pic::before, .picking #shelf-body .lrow.picked .lpic::before { background: var(--accent); border-color: var(--accent); }
+.picking #shelf-body .picked .card-pic::after, .picking #shelf-body .lrow.picked .lpic::after {
+  content: ''; position: absolute; top: 12px; left: 16px; z-index: 4; width: 6px; height: 11px; box-sizing: border-box;
+  border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+}
+.picking #shelf-body .lrow.picked .lpic::after { top: 7px; left: 10px; width: 5px; height: 9px; border-width: 0 2px 2px 0; }
+.picking #shelf-body .card.picked, .picking #shelf-body .lrow.picked { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-bar {
+  position: fixed; left: 50%; bottom: 84px; z-index: 31; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 16px; white-space: nowrap;
+  border: var(--bw2) solid var(--frame); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg);
+}
+.pick-count { min-width: 92px; font-weight: 800; }
+.pick-sep { align-self: stretch; width: var(--bw); margin: 4px; background: var(--line); }
+.pick-bar .pill-btn .i.caret { width: 12px; height: 12px; opacity: 0.7; }
+.pill-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* --- Import: sorting a folder link by link -------------------------------------------- */
+.imp-rows { display: grid; gap: 6px; max-height: 40vh; overflow-y: auto; padding: 3px; }
+.imp-row {
+  display: grid; grid-template-columns: 18px 64px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  min-height: 52px; padding: 5px 8px 5px 12px; border: var(--bw) solid var(--line); border-radius: var(--r);
+  background: var(--surface); cursor: pointer; user-select: none; transition: border-color 0.12s, background 0.12s;
+}
+.imp-row:hover { border-color: var(--ink-3); }
+.imp-row.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.imp-row input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); pointer-events: none; }
+.imp-row .lpic { width: 64px; height: 40px; }
+.imp-row .round-btn { opacity: 0; }
+.imp-row:hover .round-btn, .imp-row:focus-within .round-btn { opacity: 1; }
+.imp-place {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 180px; height: 30px; padding: 0 10px;
+  border: var(--bw) solid var(--c); border-radius: var(--r-sm); background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  color: var(--ink); font-size: 13px; font-weight: 800;
+}
+.imp-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-place .i { flex: none; width: 14px; height: 14px; color: var(--c); }
+.imp-place .i.caret { width: 11px; height: 11px; color: var(--ink-3); }
+.imp-place.guess { border-style: dashed; background: var(--surface); color: var(--ink-2); }
+.imp-place:hover { border-style: solid; }
+.imp-cats button:disabled { opacity: 0.45; cursor: default; }

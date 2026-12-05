@@ -341,7 +341,8 @@ function openPopover(anchor, choices, onPick) {
   const columns = choices.some((c) => c.heading);
   if (columns) box.classList.add('cols');
   box.innerHTML = choices.map((c, i) => c.heading ? `${i ? '</div>' : ''}<div class="pop-col"><div class="pop-head">${esc(c.heading)}</div>` : `<button data-i="${i}" class="${c.on ? 'on' : ''}" ${c.on === undefined ? 'role="menuitem"' : `role="menuitemradio" aria-checked="${Boolean(c.on)}"`} tabindex="-1" ${c.style ? `style="${c.style}"` : ''}>${c.icon ? icon(c.icon) : ''}<span>${esc(c.label)}</span>${c.on ? icon('check', 'tick') : ''}</button>`).join('') + (columns ? '</div>' : '');
-  document.body.append(box);
+  // Inside a dialog it must be in the dialog too, or it sits behind it.
+  (anchor.closest('dialog[open]') || document.body).append(box);
   const r = anchor.getBoundingClientRect();
   const width = box.offsetWidth;
   const left = Math.min(window.innerWidth - width - 12, Math.max(12, r.left));

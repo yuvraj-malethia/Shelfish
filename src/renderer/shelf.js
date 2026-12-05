@@ -11,6 +11,9 @@
 //     References opens on Reference. A tab's number is what it opens on.
 //   - Drag cards to arrange a category (saved as item.shelfOrder).
 //   - "+ Add" on a drawer adds straight into that category.
+//   - Select (or Ctrl+click a card) picks many at once: Shift+click picks a
+//     run, Ctrl+A everything showing; then Move, Status or Delete (to the
+//     Trash) for all of them, each with Undo. Esc stops selecting.
 
 const STATUS_FILTERS = [
   ['active', 'Not done'],
@@ -37,6 +40,7 @@ function renderShelf(root) {
           <div class="seg" id="status-seg"></div>
           <span class="spacer"></span>
           <span class="muted" id="match-count"></span>
+          <button class="pill-btn small" data-action="pick-start" id="pick-start" title="Pick several things to move, change or delete (or Ctrl+click a card)">${icon('select')}Select</button>
           <button class="pill-btn small" data-action="sort-links" id="sort-links" hidden title="Give each imported link its category">${icon('bookmark')}<span></span></button>
           <button class="pill-btn small" data-action="categories" title="Rename, recolour, hide or reorder categories">${icon('tags')}Edit categories</button>
         </div>
@@ -100,6 +104,118 @@ function fillShelf() {
   if (!drawers.length && category !== 'all') body.innerHTML = drawer(shown[0], [], false, true) + emptyShelf();
   // ...and says why it's empty (nothing finished yet, only References...).
   else if (category !== 'all' && !pool.some((item) => item.category === category)) body.innerHTML += emptyShelf();
+  const shownIds = new Set(shown.map((c) => c.id));
+  pickPool = pool.filter((item) => shownIds.has(item.category)).map((item) => item.id);
+  markPicked();
+}
+
+// --- Select many ---------------------------------------------------------------------
+// state.picking: the ids picked (a Set) while selecting, else null.
+let pickPool = []; // everything the Shelf is showing now (Select all picks these)
+let lastPicked = null; // for Shift+click
+
+function startPicking(firstId) {
+  state.picking = new Set(firstId ? [firstId] : []);
+  lastPicked = firstId || null;
+  markPicked();
+}
+
+function stopPicking() {
+  if (!state.picking) return;
+  state.picking = null;
+  lastPicked = null;
+  closePopover();
+  markPicked();
+}
+
+// Shift+click picks every card between the last one and this one.
+function togglePick(id, run) {
+  const picked = state.picking;
+  const order = [...document.querySelectorAll('#shelf-body .card[data-id], #shelf-body .lrow[data-id]')].map((el) => el.dataset.id);
+  if (run && lastPicked && order.includes(lastPicked)) {
+    const [a, b] = [order.indexOf(lastPicked), order.indexOf(id)].sort((x, y) => x - y);
+    for (const one of order.slice(a, b + 1)) picked.add(one);
+  } else if (picked.has(id)) picked.delete(id);
+  else picked.add(id);
+  lastPicked = id;
+  markPicked();
+}
+
+function pickAll() {
+  const all = pickPool.every((id) => state.picking.has(id));
+  state.picking = new Set(all ? [] : pickPool);
+  markPicked();
+}
+
+// Ticks on the cards and the bar of actions at the bottom.
+function markPicked() {
+  const section = $('.shelf');
+  if (!section) return;
+  const picked = state.picking;
+  section.classList.toggle('picking', Boolean(picked));
+  $('#pick-start')?.classList.toggle('on', Boolean(picked));
+  for (const el of document.querySelectorAll('#shelf-body .card[data-id], #shelf-body .lrow[data-id]')) {
+    const on = Boolean(picked && picked.has(el.dataset.id));
+    el.classList.toggle('picked', on);
+    el.setAttribute('aria-selected', String(on));
+    if (picked) el.removeAttribute('draggable');
+    else el.setAttribute('draggable', 'true');
+  }
+  $('#pick-bar')?.remove();
+  if (!picked) return;
+  if (picked.size) for (const id of [...picked]) if (!findItem(id)) picked.delete(id); // deleted meanwhile
+  const n = picked.size;
+  const all = pickPool.length && pickPool.every((id) => picked.has(id));
+  section.insertAdjacentHTML('beforeend', `
+    <div class="pick-bar" id="pick-bar" role="toolbar" aria-label="Selected">
+      <b class="pick-count">${n} selected</b>
+      <button class="pill-btn small flat" data-action="pick-all" title="Ctrl+A">${icon('select-all')}${all ? 'Select none' : `Select all ${pickPool.length}`}</button>
+      <span class="pick-sep"></span>
+      <button class="pill-btn small" data-action="pick-move" ${n ? '' : 'disabled'}>${icon('move')}Move to${icon('caret-down', 'caret')}</button>
+      <button class="pill-btn small" data-action="pick-status" ${n ? '' : 'disabled'}>${icon('check-circle')}Status${icon('caret-down', 'caret')}</button>
+      <button class="pill-btn small danger" data-action="pick-delete" ${n ? '' : 'disabled'} title="Move to the Trash (Delete)">${icon('trash')}Delete</button>
+      <button class="round-btn flat small" data-action="pick-stop" title="Stop selecting (Esc)">${icon('x')}</button>
+    </div>`);
+}
+
+// Changes one field on every picked item, with Undo. Picking goes on, empty,
+// so you can pick the next lot (e.g. some to Watch, then some to Read).
+async function changePicked(field, value, message) {
+  const ids = [...state.picking];
+  const before = ids.map((id) => ({ id, [field]: findItem(id)[field] }));
+  const apply = async (list) => {
+    for (const item of await shelf.updateItems(list)) upsertItem(item);
+    if (field === 'status') await syncLog();
+    refresh();
+  };
+  await apply(ids.map((id) => ({ id, [field]: value })));
+  state.picking = new Set();
+  markPicked();
+  toast(message, { label: 'Undo', run: () => apply(before) });
+}
+
+function pickedWord() {
+  const n = state.picking.size;
+  return `${n} ${n === 1 ? 'thing' : 'things'}`;
+}
+
+function openPickMove(anchor) {
+  const choices = visibleCategories().map((c) => ({ value: c.id, label: c.name, icon: c.hidden ? 'eye-slash' : c.icon, style: colorVar(c.color) }));
+  openPopover(anchor, choices, ({ value, label }) => changePicked('category', value, `Moved ${pickedWord()} to ${label}.`));
+}
+
+function openPickStatus(anchor) {
+  const books = [...state.picking].every((id) => findItem(id)?.kind);
+  const choices = Object.entries(STATUS_LABELS).filter(([value]) => value !== 'owned' || books)
+    .map(([value, label]) => ({ value, label, icon: STATUS_ICONS[value] }));
+  openPopover(anchor, choices, ({ value, label }) => changePicked('status', value, `${label}: ${pickedWord()}.`));
+}
+
+async function deletePicked() {
+  const ids = [...state.picking];
+  if (!ids.length) return;
+  state.picking = new Set();
+  await trashItems(ids, `Moved ${ids.length} ${ids.length === 1 ? 'thing' : 'things'} to the Trash.`);
 }
 
 // One category's drawer: label, count, view switch, + Add, then its cards.

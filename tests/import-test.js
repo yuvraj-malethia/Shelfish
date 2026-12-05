@@ -2,8 +2,8 @@
 // in for the real browsers (SHELF_BROWSERS_DIR), so your own bookmarks are
 // never read. Checks the folders, that saved links are left out, that imported
 // links wait to be sorted (not on Home, not counted as this week), and the
-// sorter: a folder at a time, number keys, One by one, a new category, Skip,
-// Remove.
+// sorter: a folder at a time, picks that only plan until Save (with Undo),
+// different places for different links, a new category, Skip, Delete (to the Trash).
 const { app } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -109,35 +109,56 @@ app.on('browser-window-created', (_e, win) => {
       check('they keep the day you bookmarked them', imported.every((i) => new Date(i.createdAt) < new Date(Date.now() - 300 * 86400000)));
       check('and don\'t count as this week in the Log', after.log.length === before.log.length);
       check('Home never deals a link that isn\'t sorted', await js(`!homeItems().some((i) => i.toSort)`));
-      check('the sorter starts with a whole folder', await js(`!!document.querySelector('#import .imp-group') && /Recipes/.test($('#import .imp-group').textContent) && /3 links/.test($('#import .imp-group').textContent)`));
+      check('the sorter shows a whole folder, every link ticked', await js(`document.querySelectorAll('#import .imp-row').length === 3 && document.querySelectorAll('#import .imp-row.on').length === 3 && /Recipes/.test($('#import .imp-pick-head').textContent)`));
       check('with your categories to pick from, and + New', await js(`document.querySelectorAll('#import .imp-cats [data-imp="cat"]').length === visibleCategories().length && !!document.querySelector('#import [data-imp="new-cat"]')`));
-      check('and no confusing "the other N too" switch', await js(`!document.querySelector('[data-imp="folder-too"]')`));
+      check('each link shows where it will go (a guess at first)', await js(`document.querySelectorAll('#import .imp-place.guess').length === 3`));
 
-      // A number key puts the whole folder in that category.
+      // A pick (here the number key 2) only plans: nothing is saved until Save.
       const recipes = saved().items.filter((i) => i.toSort === 'Recipes').map((i) => i.id);
       const second = await js(`visibleCategories()[1].id`);
-      await js(`document.querySelector('#import .imp-cats button').focus(); 1`);
+      const secondName = await js(`visibleCategories()[1].name`);
+      await js(`document.querySelector('#import .imp-row').focus(); 1`);
       await key('2');
-      check('one key sorts the whole folder', recipes.length === 3 && saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.category === second && !i.toSort));
+      check('a pick saves nothing yet (a mis-click can be fixed)', recipes.length === 3 && saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.toSort === 'Recipes'));
+      check('the ticked links now show that category and are unticked', await js(`[...document.querySelectorAll('#import .imp-place')].every((b) => b.textContent.includes(${JSON.stringify(secondName)}) && !b.classList.contains('guess')) && !document.querySelector('#import .imp-row.on')`));
+      check('with nothing ticked, the categories wait', await js(`document.querySelector('#import [data-imp="cat"]').disabled`));
+      await js(`document.querySelector('#import [data-imp="save"]').click()`); await wait(600);
+      check('Save puts the folder there', saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.category === second && !i.toSort));
+      await js(`[...document.querySelectorAll('#import .toast button')].find((b) => b.textContent === 'Undo').click()`); await wait(600);
+      check('Undo brings the folder back to sort', saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.toSort === 'Recipes')
+        && await js(`/Recipes/.test($('#import .imp-pick-head').textContent) && document.querySelectorAll('#import .imp-row').length === 3`));
+      await js(`document.querySelector('#import .imp-row').focus(); 1`);
+      await key('2');
+      await js(`document.querySelector('#import .imp-row').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })); 1`); await wait(600);
+      check('Ctrl+Enter saves too', saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.category === second && !i.toSort));
 
-      // A mixed folder, one by one.
-      check('next folder: Mixed', await js(`/Mixed/.test($('#import .imp-group').textContent)`));
-      await js(`document.querySelector('[data-imp="one-by-one"]').click()`); await wait(200);
-      check('One by one shows a single link', await js(`!!document.querySelector('#import .imp-link') && !document.querySelector('#import .imp-group')`));
-      const one = await js(`currentToSort().id`);
-      await js(`document.querySelector('#import .imp-cats [data-cat="learn"]').click()`); await wait(500);
-      check('a pick then sorts only that link', saved().items.find((i) => i.id === one).category === 'learn' && saved().items.filter((i) => i.toSort === 'Mixed').length === 1);
-
-      // Skipped ones wait for later.
-      const skipped = await js(`currentToSort().id`);
-      await js(`[...document.querySelectorAll('#import [data-imp]')].find((b) => b.dataset.imp === 'skip').click()`); await wait(300);
-      check('Skip leaves it marked for later', !!saved().items.find((i) => i.id === skipped).toSort);
-
-      // A new category, made right there.
+      // A mixed folder: different links, different places.
+      check('next folder: Mixed', await js(`/Mixed/.test($('#import .imp-pick-head').textContent)`));
+      const [toolId, songId] = await js(`currentGroup().map((x) => x.id)`);
+      await js(`document.querySelector('#import [data-imp="tick-all"]').click()`); await wait(150);
+      check('Tick none unticks them all', await js(`!document.querySelector('#import .imp-row.on')`));
+      await js(`document.querySelector('#import [data-imp="row"][data-id="${toolId}"]').click()`); await wait(150);
+      await js(`document.querySelector('#import .imp-cats [data-cat="learn"]').click()`); await wait(150);
+      // The other one through its own menu (it must open inside the dialog).
+      await js(`document.querySelector('#import [data-imp="place"][data-id="${songId}"]').click()`); await wait(250);
+      check('a link\'s own menu shows inside the dialog', await js(`!!document.querySelector('#import .popover')`));
+      await js(`[...document.querySelectorAll('#import .popover button')].find((b) => b.textContent.includes('Watch')).click()`); await wait(150);
+      check('still nothing saved', saved().items.filter((i) => i.toSort === 'Mixed').length === 2);
+      // + New for the second link instead.
+      await js(`document.querySelector('#import [data-imp="row"][data-id="${songId}"]').click()`); await wait(150);
       await js(`document.querySelector('#import [data-imp="new-cat"]').click()`); await wait(100);
       await js(`const b = document.querySelector('#import .new-cat-name'); b.value = 'Podcasts'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); 1`); await wait(800);
       const pod = saved().categories.find((c) => c.name === 'Podcasts');
-      check('+ New makes a category and puts the link in it', pod && saved().items.some((i) => i.category === pod.id && !i.toSort));
+      check('+ New makes a category and places the ticked link in it', pod && await js(`document.querySelector('#import [data-imp="place"][data-id="${songId}"]').textContent.includes('Podcasts')`));
+      await js(`document.querySelector('#import [data-imp="save"]').click()`); await wait(600);
+      const after2 = saved().items;
+      check('Save sorts each link into its own place', after2.find((i) => i.id === toolId).category === 'learn' && after2.find((i) => i.id === songId).category === pod.id
+        && !after2.find((i) => i.id === toolId).toSort && !after2.find((i) => i.id === songId).toSort);
+
+      // Skipped ones wait for later.
+      const skipped = await js(`currentGroup()[0].id`);
+      await js(`[...document.querySelectorAll('#import [data-imp]')].find((b) => b.dataset.imp === 'skip').click()`); await wait(300);
+      check('Skip leaves it marked for later', !!saved().items.find((i) => i.id === skipped).toSort);
       check('then: done for now, 1 left for later', await js(`/Done for now. 1 left/.test($('#import').textContent)`));
 
       await js(`$('#import').close(); go('home')`); await wait(400);
@@ -145,11 +166,11 @@ app.on('browser-window-created', (_e, win) => {
       await js(`go('shelf')`); await wait(300);
       check('the Shelf offers "Sort 1 link"', await js(`!$('#sort-links').hidden && /Sort 1/.test($('#sort-links').textContent)`));
 
-      // Remove takes it off the shelf.
+      // Delete sends the ticked ones to the Trash.
       await js(`openSorter()`); await wait(300);
-      check('Sort brings back the skipped one', (await js(`currentToSort() && currentToSort().id`)) === skipped);
+      check('Sort brings back the skipped one', (await js(`currentGroup()[0] && currentGroup()[0].id`)) === skipped);
       await js(`document.querySelector('#import [data-imp="remove"]').click()`); await wait(500);
-      check('Remove takes it off the shelf', !saved().items.some((i) => i.id === skipped));
+      check('Delete moves it to the Trash', !saved().items.some((i) => i.id === skipped) && saved().trash.some((i) => i.id === skipped));
       check('when nothing is left: All sorted', await js(`waitingToSort().length === 0 && /All sorted/.test($('#import').textContent)`));
       await js(`$('#import').close(); 1`); await wait(300);
       check('and the Sort buttons go away', await js(`$('#sort-links').hidden`));

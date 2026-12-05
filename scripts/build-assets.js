@@ -39,6 +39,8 @@ const ICONS = {
   'caret-right': ['caret-right', 'bold'],
   pencil: ['pencil-simple', 'bold'],
   trash: ['trash', 'bold'],
+  select: ['check-square-offset', 'bold'],
+  'select-all': ['selection-all', 'bold'],
   more: ['dots-three', 'bold'],
   star: ['star', 'fill'],
   play: ['play', 'fill'],

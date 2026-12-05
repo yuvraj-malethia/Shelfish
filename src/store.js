@@ -26,6 +26,9 @@ const LOG_LIMIT = 5000;
 const SPINE_VERSION = '|2'; // bumped when the spine colour recipe changes, so colours are worked out again
 
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
+// Deleted things wait in the Trash this long, then go for good.
+const TRASH_DAYS = 30;
+const TRASH_MS = TRASH_DAYS * 24 * 60 * 60 * 1000;
 
 function openStore(dir) {
   const file = path.join(dir, 'shelf.json');
@@ -56,7 +59,10 @@ function openStore(dir) {
       next.settings.welcome = true;
       for (const item of next.items) item.example = true; // older starters weren't marked
     }
-    if (!loaded || upgraded || welcome) write(next);
+    if (!Array.isArray(next.trash)) next.trash = []; // a brand-new shelf (makeSeed) has none yet
+    const before = next.trash.length;
+    next.trash = next.trash.filter((item) => Date.now() - Date.parse(item.deletedAt) < TRASH_MS);
+    if (!loaded || upgraded || welcome || next.trash.length !== before) write(next);
     removeOrphanFiles(next);
     return next;
   }
@@ -69,15 +75,16 @@ function openStore(dir) {
     lastWrite = fs.statSync(file).mtimeMs;
   }
 
+  let batching = false; // updateItems: one write at the end, not one per item
   function save() {
-    write(data);
+    if (!batching) write(data);
   }
 
   // Files no item uses any more (deleted item, replaced picture). Only ones
   // older than a day, so Undo and half-finished adds never lose a file.
   function removeOrphanFiles(next) {
     const used = new Set();
-    for (const item of next.items) {
+    for (const item of [...next.items, ...next.trash]) { // the Trash keeps its files until it's emptied
       if (item.file) used.add(item.file);
       if (item.image.startsWith('shelf-file://files/')) used.add(decodeURIComponent(item.image.slice(19)));
       for (const entry of [...item.notes, ...item.characters]) if (entry.photo) used.add(entry.photo);
@@ -366,9 +373,61 @@ function openStore(dir) {
       save();
     },
 
-    deleteItem(id) {
-      data.items = data.items.filter((item) => item.id !== id);
+    // Deleting moves things to the Trash (newest first); restoreItems brings
+    // them back as they were, emptyTrash removes them for good.
+    deleteItems(ids) {
+      const gone = new Set(ids.map(String));
+      const now = new Date().toISOString();
+      const moved = data.items.filter((item) => gone.has(item.id));
+      if (!moved.length) return data.trash;
+      data.items = data.items.filter((item) => !gone.has(item.id));
+      data.trash.unshift(...moved.map((item) => ({ ...item, deletedAt: now })));
       save();
+      return data.trash;
+    },
+
+    restoreItems(ids) {
+      const back = new Set(ids.map(String));
+      const have = new Set(data.items.map((item) => item.id));
+      const restored = [];
+      data.trash = data.trash.filter((entry) => {
+        if (!back.has(entry.id)) return true;
+        const { deletedAt, ...item } = entry;
+        if (!have.has(item.id)) restored.push(item);
+        return false;
+      });
+      data.items.unshift(...restored);
+      save();
+      return { items: restored, trash: data.trash };
+    },
+
+    // ids: those to delete for good; none = the whole Trash.
+    emptyTrash(ids) {
+      const which = Array.isArray(ids) ? new Set(ids.map(String)) : null;
+      data.trash = which ? data.trash.filter((entry) => !which.has(entry.id)) : [];
+      save();
+      return data.trash;
+    },
+
+    // Many items changed at once (Shelf's Select, the import sorter's Save):
+    // [{ id, category?, status?, toSort? }]. Each goes through saveItem's
+    // rules (Done logs and fills the place, Not done takes back today's
+    // finish), written once at the end.
+    updateItems(list) {
+      const changed = [];
+      batching = true;
+      try {
+        for (const change of list) {
+          if (!change || !find(String(change.id))) continue;
+          const fields = pick(change, ['category', 'status', 'toSort']);
+          if ('category' in fields) fields.category = String(fields.category);
+          changed.push(this.saveItem({ id: String(change.id), ...fields }));
+        }
+      } finally {
+        batching = false;
+      }
+      if (changed.length) save();
+      return changed;
     },
 
     markOpened(id) {
@@ -457,6 +516,10 @@ function normalise(raw) {
       characters: Array.isArray(item.characters) ? item.characters : [],
     }));
   const log = Array.isArray(raw && raw.log) ? raw.log : [];
+  // The Trash: whole items as they were, plus when they were deleted.
+  const trash = (Array.isArray(raw && raw.trash) ? raw.trash : [])
+    .filter((item) => item && (item.title || item.url || item.file) && !Number.isNaN(Date.parse(item.deletedAt)))
+    .map((item) => ({ ...normalise({ items: [item], categories: [{ id: 'x' }] }).items[0], deletedAt: item.deletedAt }));
   const saved = (raw && raw.settings) || {};
   const defaults = defaultSettings();
   const settings = {
@@ -470,7 +533,7 @@ function normalise(raw) {
   settings.hints = Array.isArray(saved.hints) ? saved.hints.filter((h) => typeof h === 'string').slice(0, 50)
     : items.every(isStarter) ? [] : ['*'];
   delete settings.gdrive; // the old Google Drive sign-in (removed in 2.5.0): its sealed key goes too
-  return { version: (raw && raw.version) || 1, categories, items, log, settings };
+  return { version: (raw && raw.version) || 1, categories, items, log, settings, trash };
 }
 
 // Swaps the last `from` in a link's path for `to` ("chapter-216" -> "chapter-217").
@@ -544,4 +607,4 @@ function clean(fields) {
   return out;
 }
 
-module.exports = { openStore, followChapter, SPINE_VERSION };
+module.exports = { openStore, followChapter, SPINE_VERSION, TRASH_DAYS };

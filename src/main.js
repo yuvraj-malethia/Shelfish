@@ -308,7 +308,32 @@ function forPage(data) {
 function registerHandlers() {
   handle('data:get', () => forPage(store.getAll()));
   handle('categories:save', (_e, list) => store.saveCategories(list));
-  handle('item:delete', (_e, id) => store.deleteItem(id));
+  // The Trash: delete moves things there, Restore brings them back.
+  const idList = (ids) => (Array.isArray(ids) ? ids.map(String) : []);
+  handle('items:delete', (_e, ids) => store.deleteItems(idList(ids)));
+  handle('items:restore', (_e, ids) => store.restoreItems(idList(ids)));
+  handle('items:update', (_e, list) => {
+    const cats = new Set(store.getAll().categories.map((c) => c.id));
+    return store.updateItems((Array.isArray(list) ? list : []).filter((c) => c && (!('category' in c) || cats.has(c.category))));
+  });
+  // Deleting for good asks first: there is no Undo after this.
+  handle('trash:empty', async (_e, ids) => {
+    const trash = store.getAll().trash;
+    const count = Array.isArray(ids) ? trash.filter((item) => ids.includes(item.id)).length : trash.length;
+    if (!count) return trash;
+    const one = count === 1 && Array.isArray(ids) ? trash.find((item) => ids.includes(item.id)) : null;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title: 'Delete for good',
+      message: one ? `Delete "${one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
+      detail: "This can't be undone.",
+      buttons: ['Delete for good', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response !== 0) return null;
+    return store.emptyTrash(Array.isArray(ids) ? idList(ids) : undefined);
+  });
   handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
   handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
@@ -677,7 +702,8 @@ function registerHandlers() {
       telegram: { ...all.settings.telegram, token: '' },
       google: { ...(all.settings.google || {}), refresh: '' },
     };
-    fs.writeFileSync(filePath, JSON.stringify({ ...all, settings }, null, 2));
+    const { trash, ...rest } = all; // the Trash stays behind
+    fs.writeFileSync(filePath, JSON.stringify({ ...rest, settings }, null, 2));
     return filePath;
   });
 
