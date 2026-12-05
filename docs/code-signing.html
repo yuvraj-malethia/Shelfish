@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy: Shelfish</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="icon.png" alt="" width="36" height="36">Shelfish</a>
+  <nav><a href="privacy.html">Privacy</a><a href="https://github.com/yuvraj-malethia/Shelfish">GitHub</a></nav>
+</header>
+
+<main class="text">
+  <h1>Code signing policy</h1>
+  <p class="date">Last updated 6 December 2026</p>
+
+  <h2>Status</h2>
+  <p>Shelfish has applied for free code signing for open-source projects from
+    <a href="https://signpath.org">SignPath Foundation</a>, with signing done by
+    <a href="https://signpath.io">SignPath.io</a>. Until the application is accepted,
+    the Windows installer is not signed, which is why Edge and Windows may warn
+    you before you install it.</p>
+
+  <h2>What gets signed</h2>
+  <p>Only the Windows installer <code>Shelfish-Setup.exe</code> and the program files
+    inside it, built from this project's own
+    <a href="https://github.com/yuvraj-malethia/Shelfish">public source code</a>.
+    Nothing else is ever signed under this project's name.</p>
+
+  <h2>How a release is built</h2>
+  <p>Installers are never built on a personal computer. GitHub Actions builds each
+    release from a version tag in the public repository, using the workflow in
+    <a href="https://github.com/yuvraj-malethia/Shelfish/blob/main/.github/workflows/release.yml">release.yml</a>.
+    A release stays a draft until the maintainer checks and approves it.</p>
+
+  <h2>Team and roles</h2>
+  <p>Shelfish has one maintainer, <a href="https://github.com/yuvraj-malethia">Yuvraj Malethia</a>,
+    who is the author, reviewer and approver of every release. Changes from other
+    people only come in through pull requests that he reviews. Only he can approve
+    a signing request.</p>
+
+  <h2>Privacy</h2>
+  <p>Shelfish does not send any information to other computers unless you ask it to.
+    The <a href="privacy.html">privacy policy</a> lists exactly when it goes online and why.</p>
+
+  <h2>Contact</h2>
+  <p>Report a problem with a release, or anything that looks wrongly signed, at
+    <a href="https://github.com/yuvraj-malethia/Shelfish/issues">github.com/yuvraj-malethia/Shelfish/issues</a>.</p>
+</main>
+
+<footer class="foot">
+  <span>Shelfish is free and open source (MIT license).</span>
+  <a href="./">Home</a>
+  <a href="privacy.html">Privacy policy</a>
+  <a href="https://github.com/yuvraj-malethia/Shelfish/issues">Contact</a>
+</footer>
+</body>
+</html>

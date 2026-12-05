@@ -41,6 +41,14 @@ and every line of that code is here to read. The warnings fade as more people
 install it, and I've applied for free code signing for open-source projects,
 which removes them.
 
+**Code signing:** Shelfish has applied for free code signing from
+[SignPath Foundation](https://signpath.org) (signing by
+[SignPath.io](https://signpath.io)). Until it is accepted the installer is
+unsigned. Only the installer built by GitHub Actions from this repository is
+ever signed, and the maintainer, Yuvraj Malethia, is the only person who
+approves a release. Full details: the
+[code signing policy](https://yuvraj-malethia.github.io/Shelfish/code-signing.html).
+
 On first start a few cards explain the app, and you choose an empty shelf or
 a few examples. If you used Shelfish on another PC and backed up to OneDrive
 or Google Drive, it offers to bring that shelf back.
