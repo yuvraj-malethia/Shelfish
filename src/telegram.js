@@ -128,7 +128,8 @@ function createTelegram({ store, onSaved, onStatus }) {
       const file = await call(token, 'getFile', { file_id: fileId });
       const res = await fetch(`${API}/file/bot${token}/${file.file_path}`, { signal: AbortSignal.timeout(30000) });
       if (!res.ok) return null;
-      const ext = (file.file_path.match(/\.\w+$/) || ['.jpg'])[0].toLowerCase();
+      const found = (file.file_path.match(/\.\w+$/) || ['.jpg'])[0].toLowerCase();
+      const ext = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(found) ? found : '.jpg'; // only picture types
       return store.addPhoto(Buffer.from(await res.arrayBuffer()), ext);
     } catch {
       return null;

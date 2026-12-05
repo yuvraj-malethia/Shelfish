@@ -48,14 +48,22 @@
         "repo": "Shelfish",
         "releaseType": "draft"
       }
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/outfit": "^5.3.0",
     "@phosphor-icons/core": "^2.1.1",
-    "electron": "^45.0.0",
-    "electron-builder": "^26.15.3"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
   "homepage": "https://github.com/yuvraj-malethia/Shelfish",
   "bugs": {

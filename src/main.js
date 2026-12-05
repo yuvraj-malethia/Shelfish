@@ -1,6 +1,6 @@
 // Electron's main process: opens the window, owns the data file, fetches link
 // previews and answers the requests the window sends through preload.js.
-const { app, BrowserWindow, Menu, ipcMain, shell, dialog, globalShortcut, clipboard, nativeTheme, nativeImage, protocol, net, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, session, shell, dialog, globalShortcut, clipboard, nativeTheme, nativeImage, protocol, net, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -106,6 +106,8 @@ function start() {
       .catch(() => new Response('Not found', { status: 404 }));
   });
   Menu.setApplicationMenu(null);
+  // The page never needs the camera, microphone, location, notifications...
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   registerHandlers();
   createWindow();
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
@@ -263,12 +265,41 @@ function showWindow() {
   win.focus();
 }
 
+// Requests are answered only for the app's own page (src/renderer), never for
+// anything else that might end up in the window.
+const PAGE = pathToFileURL(path.join(__dirname, 'renderer')).toString();
+function fromOurPage(event) {
+  const url = (event.senderFrame && event.senderFrame.url) || '';
+  return url.startsWith(PAGE);
+}
+const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
+  if (!fromOurPage(event)) {
+    log.error('ipc', `Refused ${channel} from ${String(event.senderFrame && event.senderFrame.url).slice(0, 80)}`);
+    throw new Error('Not allowed');
+  }
+  return fn(event, ...args);
+});
+
+// What the page gets: everything except the secrets it never needs (the
+// phone bot's key, the sealed Google sign-in).
+function forPage(data) {
+  const s = data.settings || {};
+  return {
+    ...data,
+    settings: {
+      ...s,
+      telegram: { ...(s.telegram || {}), token: s.telegram && s.telegram.token ? 'set' : '' },
+      gdrive: { ...(s.gdrive || {}), clientSecret: '', refresh: '' },
+    },
+  };
+}
+
 function registerHandlers() {
-  ipcMain.handle('data:get', () => store.getAll());
-  ipcMain.handle('categories:save', (_e, list) => store.saveCategories(list));
-  ipcMain.handle('item:delete', (_e, id) => store.deleteItem(id));
-  ipcMain.handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
-  ipcMain.handle('setting:set', (_e, key, value) => {
+  handle('data:get', () => forPage(store.getAll()));
+  handle('categories:save', (_e, list) => store.saveCategories(list));
+  handle('item:delete', (_e, id) => store.deleteItem(id));
+  handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
+  handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
     if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
     if (key === 'weeklyGoal' && Number.isInteger(value) && value >= 1 && value <= 7) store.setSetting('weeklyGoal', value);
@@ -281,13 +312,13 @@ function registerHandlers() {
       store.setSetting('welcomeSeen', true);
     }
   });
-  ipcMain.handle('note:add', (_e, itemId, note) => store.addNote(itemId, note || {}));
-  ipcMain.handle('note:update', (_e, itemId, noteId, input) => store.updateNote(itemId, noteId, input || {}));
-  ipcMain.handle('note:delete', (_e, itemId, noteId) => store.deleteNote(itemId, noteId));
-  ipcMain.handle('character:save', (_e, itemId, character) => store.saveCharacter(itemId, character || {}));
-  ipcMain.handle('character:delete', (_e, itemId, characterId) => store.deleteCharacter(itemId, characterId));
+  handle('note:add', (_e, itemId, note) => store.addNote(itemId, note || {}));
+  handle('note:update', (_e, itemId, noteId, input) => store.updateNote(itemId, noteId, input || {}));
+  handle('note:delete', (_e, itemId, noteId) => store.deleteNote(itemId, noteId));
+  handle('character:save', (_e, itemId, character) => store.saveCharacter(itemId, character || {}));
+  handle('character:delete', (_e, itemId, characterId) => store.deleteCharacter(itemId, characterId));
   // Several pictures at once (Gallery: manga panels, page photos).
-  ipcMain.handle('images:pick', async () => {
+  handle('images:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Add pictures',
       filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
@@ -297,28 +328,28 @@ function registerHandlers() {
   });
 
   // Phone inbox (Telegram).
-  ipcMain.handle('telegram:status', () => telegram.status());
-  ipcMain.handle('telegram:connect', async (_e, token) => {
+  handle('telegram:status', () => telegram.status());
+  handle('telegram:connect', async (_e, token) => {
     try {
       return await telegram.connect(token);
     } catch (err) {
       return { ...telegram.status(), error: `That key didn't work: ${err.message}` };
     }
   });
-  ipcMain.handle('telegram:disconnect', () => telegram.disconnect());
-  ipcMain.handle('telegram:resume', () => telegram.resume());
+  handle('telegram:disconnect', () => telegram.disconnect());
+  handle('telegram:resume', () => telegram.resume());
 
   // Daily backup.
-  ipcMain.handle('backup:status', () => backup.status());
-  ipcMain.handle('backup:now', () => backup.run(true));
+  handle('backup:status', () => backup.status());
+  handle('backup:now', () => backup.run(true));
   // The welcome on a new PC: a backup from your other PC in OneDrive or Google
   // Drive? The page only learns the day, the count and the cloud's name.
-  ipcMain.handle('backup:found', () => {
+  handle('backup:found', () => {
     if (!store.getAll().settings.welcome) return null;
     const found = backup.findInClouds();
     return found ? { day: found.day, count: found.count, cloud: found.cloud.name } : null;
   });
-  ipcMain.handle('backup:restore-found', () => {
+  handle('backup:restore-found', () => {
     if (!store.getAll().settings.welcome) return { restored: false };
     const found = backup.findInClouds();
     if (!found) return { restored: false, error: 'That backup is gone.' };
@@ -352,7 +383,7 @@ function registerHandlers() {
     store.reload();
   }
   // Restore: pick a backup's shelf.json yourself (Settings).
-  ipcMain.handle('backup:restore', async () => {
+  handle('backup:restore', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Restore your shelf from a backup',
       defaultPath: backup.root() || app.getPath('documents'),
@@ -382,12 +413,15 @@ function registerHandlers() {
     return { restored: true, count: parsed.items.length, day };
   });
   // The welcome's "Start empty" and the menu's "Remove the examples".
-  ipcMain.handle('shelf:start-empty', () => store.removeExamples());
-  ipcMain.handle('shelf:put-back', (_e, removed) => store.putBack(removed));
-  ipcMain.handle('gdrive:status', () => drive.status());
-  ipcMain.handle('gdrive:now', () => drive.backup(true));
-  ipcMain.handle('gdrive:disconnect', () => drive.disconnect());
-  ipcMain.handle('gdrive:connect', async (_e, clientId, clientSecret) => {
+  handle('shelf:start-empty', () => {
+    const result = store.removeExamples();
+    return { ...result, data: forPage(result.data) };
+  });
+  handle('shelf:put-back', (_e, removed) => forPage(store.putBack(removed)));
+  handle('gdrive:status', () => drive.status());
+  handle('gdrive:now', () => drive.backup(true));
+  handle('gdrive:disconnect', () => drive.disconnect());
+  handle('gdrive:connect', async (_e, clientId, clientSecret) => {
     try {
       return await drive.signIn(clientId, clientSecret);
     } catch (err) {
@@ -395,16 +429,16 @@ function registerHandlers() {
     }
   });
   // Google signs test apps out after 7 days: the saved key signs back in.
-  ipcMain.handle('gdrive:reconnect', async () => {
+  handle('gdrive:reconnect', async () => {
     try {
       return await drive.reconnect();
     } catch (err) {
       return { ...drive.status(), error: err.message };
     }
   });
-  ipcMain.handle('backup:open', () => backup.root() && shell.openPath(backup.root()));
-  ipcMain.handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
-  ipcMain.handle('backup:choose', async () => {
+  handle('backup:open', () => backup.root() && shell.openPath(backup.root()));
+  handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
+  handle('backup:choose', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Choose where backups go (a USB drive, or a OneDrive or Google Drive folder)',
       properties: ['openDirectory', 'createDirectory'],
@@ -412,7 +446,7 @@ function registerHandlers() {
     return canceled || !filePaths.length ? backup.status() : backup.setFolder(filePaths[0]);
   });
 
-  ipcMain.handle('item:save', (_e, input) => {
+  handle('item:save', (_e, input) => {
     const item = store.saveItem(input);
     if (item.url && !item.fetchedAt) queuePreview(item.id);
     if (item.kind && item.image && item.spineFor !== `${item.image}${SPINE_VERSION}`) refreshSpine(item.id);
@@ -420,61 +454,61 @@ function registerHandlers() {
   });
 
   // A cover's colour without saving anything (Edit shows it as soon as you pick a cover).
-  ipcMain.handle('covers:color', async (_e, image) => {
+  handle('covers:color', async (_e, image) => {
     const bytes = await coverBytes(String(image || ''));
     return bytes ? spineColor(bytes) : '';
   });
 
   // Opens the link in the browser, or the attached file in its usual app.
-  ipcMain.handle('item:open', (_e, id) => {
+  handle('item:open', (_e, id) => {
     const item = store.markOpened(id);
     if (item && item.url) openExternal(item.url);
     else if (item && item.file) openAttachment(item.file);
     return item;
   });
 
-  ipcMain.handle('link:open', (_e, url) => openExternal(url));
-  ipcMain.handle('file:open', (_e, name) => openAttachment(String(name || '')));
+  handle('link:open', (_e, url) => openExternal(url));
+  handle('file:open', (_e, name) => openAttachment(String(name || '')));
 
   // About: version, What's new, updates, the error log, Report a problem.
-  ipcMain.handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '' }));
-  ipcMain.handle('about:seen', () => {
+  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '' }));
+  handle('about:seen', () => {
     store.setSetting('seenVersion', pkg.version);
     return true;
   });
-  ipcMain.handle('update:check', () => checkForUpdate());
-  ipcMain.handle('update:skip', (_e, version) => {
+  handle('update:check', () => checkForUpdate());
+  handle('update:skip', (_e, version) => {
     store.setSetting('updateSkipped', String(version || ''));
     return true;
   });
-  ipcMain.handle('log:open', () => {
+  handle('log:open', () => {
     fs.mkdirSync(log.dir, { recursive: true });
     return shell.openPath(log.dir);
   });
   // The report is copied for you to paste into a message: you see all of it,
   // nothing is sent by Shelfish itself.
-  ipcMain.handle('problem:report', async () => {
+  handle('problem:report', async () => {
     const report = `${log.about(pkg.version)}\n\nRecent log:\n${log.recent(60) || '(empty)'}`;
     await clipboard.writeText(report); // async in Electron 45
     return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
   });
-  ipcMain.handle('clipboard:url', () => clipboardUrl());
+  handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.
-  ipcMain.handle('file:pick', async () => {
+  handle('file:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Attach a file', properties: ['openFile'] });
     return canceled || !filePaths.length ? null : store.addFile(filePaths[0]);
   });
-  ipcMain.handle('file:add', (_e, sourcePath) => {
+  handle('file:add', (_e, sourcePath) => {
     const stat = fs.statSync(String(sourcePath), { throwIfNoEntry: false });
     return stat && stat.isFile() ? store.addFile(sourcePath) : null;
   });
-  ipcMain.handle('clipboard:image', async () => {
+  handle('clipboard:image', async () => {
     const png = await clipboardPng();
     return png ? store.addImage(png) : null;
   });
   // A picture for an item's card, picked from disk.
-  ipcMain.handle('image:pick', async () => {
+  handle('image:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Choose a picture',
       filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
@@ -484,14 +518,15 @@ function registerHandlers() {
   });
 
   // 'system' follows Windows; the page's CSS follows whatever this is set to.
-  ipcMain.handle('theme:set', (_e, theme) => {
+  handle('theme:set', (_e, theme) => {
     if (!THEMES.includes(theme)) return;
     nativeTheme.themeSource = theme;
     store.setSetting('theme', theme);
     win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light);
   });
 
-  ipcMain.handle('preview:fetch', async (_e, url) => {
+  handle('preview:fetch', async (_e, url) => {
+    if (!/^https?:\/\//i.test(String(url))) return null;
     try {
       return await fetchPreview(url, userAgent());
     } catch {
@@ -500,7 +535,7 @@ function registerHandlers() {
   });
 
   // Book and manga covers by title; [] when offline or nothing found.
-  ipcMain.handle('covers:search', async (_e, query, kind, quick) => {
+  handle('covers:search', async (_e, query, kind, quick) => {
     try {
       return await searchCovers(query, kind, Boolean(quick));
     } catch {
@@ -508,7 +543,7 @@ function registerHandlers() {
     }
   });
   // Keeps a copy of a chosen cover in the files folder; null if it can't be fetched.
-  ipcMain.handle('covers:save', async (_e, url) => {
+  handle('covers:save', async (_e, url) => {
     try {
       const cover = await downloadCover(url);
       return cover ? store.addCover(cover.bytes, cover.ext) : null;
@@ -519,14 +554,14 @@ function registerHandlers() {
 
   // A cover without its plain light border (a screenshot's white margin),
   // saved as a new file; null when there was nothing to cut.
-  ipcMain.handle('covers:trim', async (_e, image) => {
+  handle('covers:trim', async (_e, image) => {
     const bytes = await coverBytes(String(image || ''));
     const trimmed = bytes && trimEdges(bytes);
     return trimmed ? store.addCover(trimmed, '.jpg') : null;
   });
 
   // Spine colours for the Library's Spines look, worked out once per cover.
-  ipcMain.handle('covers:spines', async (_e, ids) => {
+  handle('covers:spines', async (_e, ids) => {
     const colors = {};
     for (const id of Array.isArray(ids) ? ids.map(String) : []) {
       const item = store.getAll().items.find((it) => it.id === id);
@@ -538,13 +573,13 @@ function registerHandlers() {
     return colors;
   });
 
-  ipcMain.handle('previews:refresh', () => {
+  handle('previews:refresh', () => {
     for (const item of store.getAll().items) if (item.url) queuePreview(item.id);
   });
 
-  ipcMain.handle('data:folder', () => shell.showItemInFolder(store.file));
+  handle('data:folder', () => shell.showItemInFolder(store.file));
 
-  ipcMain.handle('data:export', async () => {
+  handle('data:export', async () => {
     const day = new Date().toISOString().slice(0, 10);
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Export your shelf',
@@ -563,7 +598,7 @@ function registerHandlers() {
     return filePath;
   });
 
-  ipcMain.handle('data:import', async () => {
+  handle('data:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Import a shelf export',
       filters: [{ name: 'JSON', extensions: ['json'] }],
