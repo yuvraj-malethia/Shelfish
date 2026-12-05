@@ -3,3 +3,6 @@ dist/
 shots/
 archive/
 ui-explorations/
+# Shelfish's Google client: kept out of the public code (release builds write it
+# from the repository's secrets; see .github/workflows/release.yml).
+src/google-app.js

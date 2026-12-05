@@ -159,6 +159,8 @@ function defaultSettings() {
     hints: [], // one-time hints already seen (hints.js); '*' = all, for a shelf that was in use before them
     telegram: { token: '', bot: '', chatId: 0, offset: 0 },
     backup: { folder: '', keep: 30, last: '', lastAt: '', error: '' },
+    // Google Drive backups (gdrive.js): the sealed sign-in and what's uploaded.
+    google: { refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' },
   };
 }
 

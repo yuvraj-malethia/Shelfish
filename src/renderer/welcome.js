@@ -40,8 +40,9 @@ const WELCOME_CARDS = [
     'Send it a reel, a link or a photo: it waits on your shelf when you open Shelfish.',
   ]],
   ['folder', 'amber', 'Your shelf stays yours', [
-    'Everything is kept on this PC. No account, nothing sent anywhere.',
+    'Everything is kept on this PC. No account, no tracking.',
     'A copy is saved every day into a folder you choose; Settings can restore it.',
+    'Or sign in with Google in Settings: a daily copy goes to your own Drive.',
   ]],
 ];
 
@@ -50,6 +51,7 @@ const welcome = { step: 0, firstRun: false, found: null };
 
 async function openWelcome(firstRun = false) {
   Object.assign(welcome, { step: 0, firstRun, found: firstRun ? await shelf.backupFound() : null });
+  welcome.google = firstRun && (await shelf.googleStatus()).available;
   drawWelcome();
   const dlg = $('#welcome');
   if (!dlg.open) dlg.showModal();
@@ -96,7 +98,8 @@ function drawWelcome() {
         <ul class="welcome-steps">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
       </div>
       <footer class="sheet-foot">
-        ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}Back</button>` : ''}
+        ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}Back</button>`
+          : welcome.google ? `<button type="button" class="pill-btn flat" data-wel="drive" title="Used Shelfish before? Bring back the copy in your Google Drive">${icon('google')}Restore from Google Drive</button>` : ''}
         <span class="welcome-dots">${dots}</span>
         <span class="spacer"></span>
         ${buttons}
@@ -113,6 +116,21 @@ async function welcomeClick(event) {
   if (action === 'fresh') {
     welcome.found = null; // the tour, then Start empty / Keep the examples
     return drawWelcome();
+  }
+  if (action === 'drive') {
+    // A new PC: sign in to Google, then the newest copy in Drive comes back.
+    const button = event.target.closest('button');
+    button.disabled = true;
+    button.innerHTML = `${icon('google')}Finish signing in in your browser...`;
+    const result = await shelf.googleRestore(true);
+    if (!result.restored) {
+      toast(result.error || 'Could not restore from Google Drive.');
+      return drawWelcome();
+    }
+    state.data = await shelf.getData();
+    $('#welcome').close();
+    render();
+    return toast(`Welcome back: ${result.count} things restored from ${result.day}. Backups keep going to your Google Drive.`);
   }
   if (action === 'restore') {
     const button = event.target.closest('button');

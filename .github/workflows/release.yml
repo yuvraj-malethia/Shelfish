@@ -23,6 +23,16 @@ jobs:
       - name: The tag matches package.json
         run: node -e "const v = 'v' + require('./package.json').version; if (v !== process.env.GITHUB_REF_NAME) { console.error(v + ' in package.json, tag is ' + process.env.GITHUB_REF_NAME); process.exit(1); }"
       - run: npm ci
+      # Shelfish's Google client (Sign in with Google for Drive backups) isn't in
+      # the public code; it comes from the repository's Actions secrets.
+      - name: Add the Google client
+        shell: bash
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ]; then echo "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing"; exit 1; fi
+          node -e "require('fs').writeFileSync('src/google-app.js', 'module.exports = ' + JSON.stringify({ clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }) + ';\n')"
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       - name: Build and upload the installer
         run: npx electron-builder --win --publish always
         env:

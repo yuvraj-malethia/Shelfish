@@ -66,6 +66,7 @@ const ICONS = {
   camera: ['camera', 'bold'],
   gear: ['gear-six', 'bold'],
   telegram: ['telegram-logo', 'bold'],
+  google: ['google-drive-logo', 'bold'],
   cloud: ['cloud-arrow-up', 'bold'],
   sun: ['sun', 'bold'],
   moon: ['moon', 'bold'],

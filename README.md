@@ -431,8 +431,14 @@ Both are in **Backups and phone inbox** (the ... menu).
   drive works). If a backup fails or hasn't run for 7 days, Shelfish says so.
   **Restore** puts your shelf back from any day's copy (your
   shelf as it was is kept aside first).
+- **Google Drive, no app needed**: **Sign in with Google** in Settings, and a
+  copy goes to your own Drive every day Shelfish is open (folder "Shelfish
+  backups", newest 30 kept, pictures uploaded once). Shelfish can only see
+  the files it makes there (Google's `drive.file` permission). **Restore**
+  brings back the newest copy; **Sign out** stops it, and the copies stay.
 - **A new PC**: install Shelfish, and the welcome finds your shelf in OneDrive
-  or Google Drive and offers to restore it.
+  or a Google Drive folder and offers to restore it, or **Restore from Google
+  Drive** signs in and brings back the newest copy there.
 - **Phone inbox (Telegram)**: make your own bot with @BotFather and paste its
   key. Share links, reels, photos or a few words to it; they arrive in Home's
   "From your phone" while Shelfish is open (messages sent while the PC is off
@@ -527,8 +533,10 @@ Shelfish see it under Check for updates.
   (`%APPDATA%\Shelfish\shelf.json`).
 - What goes out, and only when you use it: link previews and cover searches
   (the sites and Apple Books / AniList / Open Library are asked directly),
-  your own Telegram bot (phone inbox), the cloud folder you back up to, and
-  GitHub for Check for updates (once a day, nothing about you is sent).
+  your own Telegram bot (phone inbox), the cloud folder you back up to, your
+  own Google Drive if you sign in (only files Shelfish made; see the
+  [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
+  and GitHub for Check for updates (once a day, nothing about you is sent).
 - Report a problem copies a few lines (version, Windows version, recent
   errors) for you to paste; Shelfish never sends them itself.
 
@@ -563,6 +571,8 @@ src/covers.js         cover search (Apple Books, AniList, Open Library) and down
 src/cover-tools.js    trim a cover's white margin; a cover's main colour for its spine
 src/telegram.js       phone inbox: long-polls your bot; notify() for Later
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
+src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out
+src/google-app.js     Shelfish's Google client: not in the public code; release builds add it
 src/log.js            the error log (logs\shelfish.log)
 src/updates.js        Check for updates (GitHub releases)
 src/renderer/
@@ -626,8 +636,9 @@ count as activity for the goal and calendar.
 **Settings**: `theme`, `shelfViews` (grid/list per category), `weeklyGoal`,
 `libraryLook` (`years`/`shelf`/`spines`), `librarySort`, `libraryShow`
 (`all`/`read`/`reading`/`unread`), `libraryPiles`, `window` (bounds +
-maximized), `laterReminded`, `telegram`, `backup`. (`gdrive`, the old
-Google sign-in, is dropped on load since 2.5.0.)
+maximized), `laterReminded`, `telegram`, `backup`, `google` (the sealed
+Google sign-in, email, uploaded files). (`gdrive`, the old sign-in that needed
+your own Google key, is dropped on load since 2.5.0.)
 
 **Category**: `{ id, name, color, icon, home, hidden }`; `color` is one of the
 named colours or any `#rrggbb`.

@@ -9,6 +9,7 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createTelegram } = require('./telegram');
 const { createBackup } = require('./backup');
+const { createDrive } = require('./gdrive');
 const { trimEdges, spineColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate } = require('./updates');
@@ -27,6 +28,7 @@ let win = null;
 let store = null;
 let telegram = null;
 let backup = null;
+let drive = null; // Google Drive backups (gdrive.js)
 let rendererErrors = 0;
 const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 // Opening these runs a program, so an attachment like this is only shown in
@@ -137,6 +139,8 @@ function start() {
   // SHELF_BACKUP_DIR is for tests.
   if (!store.getAll().settings.backup.folder) backup.setFolder(process.env.SHELF_BACKUP_DIR || backup.defaultFolder(app.getPath('documents')));
   backup.schedule();
+  drive = createDrive(store);
+  drive.schedule();
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
@@ -288,7 +292,7 @@ const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
 });
 
 // What the page gets: everything except the secrets it never needs (the
-// phone bot's key).
+// phone bot's key, the sealed Google sign-in).
 function forPage(data) {
   const s = data.settings || {};
   return {
@@ -296,6 +300,7 @@ function forPage(data) {
     settings: {
       ...s,
       telegram: { ...(s.telegram || {}), token: s.telegram && s.telegram.token ? 'set' : '' },
+      google: { ...(s.google || {}), refresh: '' },
     },
   };
 }
@@ -382,8 +387,8 @@ function registerHandlers() {
   // and pictures the backup has that are missing here are copied back.
   function restoreShelf(from, parsed) {
     fs.copyFileSync(store.file, `${store.file}.before-restore-${Date.now()}`);
-    const filesBackup = path.join(path.dirname(path.dirname(from)), 'files');
-    if (fs.existsSync(filesBackup)) {
+    const filesBackup = from && path.join(path.dirname(path.dirname(from)), 'files');
+    if (filesBackup && fs.existsSync(filesBackup)) {
       for (const name of fs.readdirSync(filesBackup)) {
         const target = path.join(store.filesDir, name);
         if (!fs.existsSync(target)) fs.copyFileSync(path.join(filesBackup, name), target);
@@ -429,6 +434,63 @@ function registerHandlers() {
   });
   handle('shelf:put-back', (_e, removed) => forPage(store.putBack(removed)));
   handle('backup:open', () => backup.root() && shell.openPath(backup.root()));
+
+  // Google Drive (gdrive.js): sign in with Google, a copy every day.
+  handle('google:status', () => drive.status());
+  handle('google:now', () => drive.backup(true));
+  handle('google:disconnect', () => drive.disconnect());
+  handle('google:connect', async () => {
+    try {
+      return await drive.connect();
+    } catch (err) {
+      return { ...drive.status(), error: err.message };
+    }
+  });
+  // Restore the newest copy in Drive: from the welcome on a new PC (signs in
+  // first), or from Settings (asks first). The shelf as it is now is kept aside.
+  handle('google:restore', async (_e, fromWelcome) => {
+    const now = store.getAll().settings;
+    if (fromWelcome && !now.welcome) return { restored: false };
+    let found;
+    try {
+      found = await drive.newest({ signInFirst: Boolean(fromWelcome) });
+    } catch (err) {
+      return { restored: false, error: err.message };
+    }
+    if (!found) return { restored: false, error: 'No Shelfish backup in this Google Drive yet.' };
+    const { parsed, day } = found;
+    if (!fromWelcome) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning',
+        buttons: ['Restore', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        message: 'Replace your shelf with the newest copy in Google Drive?',
+        detail: `${parsed.items.length} things, from ${day}. Your shelf as it is now is kept first, as a copy in the data folder (shelf.json.before-restore-...).`,
+      });
+      if (response !== 0) return { restored: false };
+    }
+    try {
+      await drive.fetchFiles();
+    } catch (err) {
+      return { restored: false, error: `Could not download your pictures: ${err.message}` };
+    }
+    // Made safe for this PC: the phone bot waits until you press Use it here,
+    // the window place and backup folder are this PC's, and the Google sign-in
+    // is the one just made here (the copy's is sealed to the PC it came from).
+    const s = parsed.settings || {};
+    const mine = now.google || {};
+    if (s.telegram && s.telegram.token && fromWelcome) s.telegram.paused = true;
+    delete s.gdrive;
+    s.window = fromWelcome ? null : now.window;
+    s.backup = now.backup;
+    const sameAccount = s.google && s.google.email && s.google.email === mine.email;
+    s.google = { ...mine, uploaded: sameAccount ? (s.google.uploaded || []) : (mine.uploaded || []), last: '', lastAt: mine.lastAt || '', error: '' };
+    Object.assign(s, { welcome: false, welcomeSeen: true, seenVersion: now.seenVersion });
+    parsed.settings = s;
+    restoreShelf(null, parsed);
+    return { restored: true, count: parsed.items.length, day };
+  });
   handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
   handle('backup:choose', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -608,11 +670,12 @@ function registerHandlers() {
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
     if (canceled || !filePath) return null;
-    // Your bot's key stays out of exports.
+    // Your bot's key and Google sign-in stay out of exports.
     const all = store.getAll();
     const settings = {
       ...all.settings,
       telegram: { ...all.settings.telegram, token: '' },
+      google: { ...(all.settings.google || {}), refresh: '' },
     };
     fs.writeFileSync(filePath, JSON.stringify({ ...all, settings }, null, 2));
     return filePath;

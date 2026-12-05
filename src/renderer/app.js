@@ -518,6 +518,10 @@ async function init() {
     if (!b.folder || (!b.error && days <= 7)) return;
     toast(b.error ? `Your daily backup didn't work: ${b.error}` : `No backup for ${Math.floor(days)} days.`, { label: 'Open Settings', run: openSettings });
   }, 20000);
+  // Google can sign Shelfish out (a password change, access removed): say so.
+  setTimeout(async () => {
+    if ((await shelf.googleStatus()).expired) toast('Google signed Shelfish out, so Drive backups have stopped.', { label: 'Sign in again', run: openSettings });
+  }, 30000);
 }
 
 init();

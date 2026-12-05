@@ -464,6 +464,7 @@ function normalise(raw) {
     ...saved,
     telegram: { ...defaults.telegram, ...saved.telegram },
     backup: { ...defaults.backup, ...saved.backup },
+    google: { ...defaults.google, ...saved.google },
   };
   // A shelf in use before the hints existed has seen enough: no hints for it.
   settings.hints = Array.isArray(saved.hints) ? saved.hints.filter((h) => typeof h === 'string').slice(0, 50)

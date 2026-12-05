@@ -22,3 +22,10 @@ What Shelfish does to stay safe:
 - The one secret you may give it, a Telegram bot key, stays in
   `shelf.json` on your PC and is never handed to the window; exports leave
   it out. Photos from the phone inbox are saved only as picture files.
+- Sign in with Google (Drive backups) asks only for `drive.file`: Shelfish
+  sees the files it made, nothing else in your Drive. The sign-in Google
+  gives back is encrypted with Windows' own protection (so a copied
+  `shelf.json` can't use it), never handed to the window, and left out of
+  exports. Signing in uses Google's page in your browser and PKCE; the
+  client ID in `src/google-app.js` only names the app, as with every
+  desktop app.
