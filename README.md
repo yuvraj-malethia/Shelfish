@@ -643,11 +643,14 @@ npm run dist      # build the installer into dist/
 real shelf. `SHELF_TELEGRAM_API`, `SHELF_GOOGLE_FAKE` and `SHELF_UPDATE_API` point the phone
 inbox, Drive and the update check at fake servers.
 
-**Tests** live in `tests/`: `run.js` copies your shelf into a throwaway folder
-for each `*-test.js` (each one starts the real app and clicks through it),
-then checks your real `shelf.json` was not touched. `npm test -- week` runs
-only the files whose name contains "week". `first-run-test.js` uses empty
-folders, as on a brand-new PC.
+**Tests** live in `tests/`: `run.js` builds a sample shelf
+(`sample-shelf.js`: public-domain books, well-known links, plain covers) in a
+throwaway folder for each `*-test.js` (each one starts the real app and clicks
+through it), then checks your real `shelf.json` was not touched.
+`npm test -- week` runs only the files whose name contains "week";
+`npm test -- --mine` runs on a copy of your own shelf instead.
+`first-run-test.js` uses empty folders, as on a brand-new PC. GitHub runs
+every test on each push and pull request (`.github/workflows/test.yml`).
 
 ## Troubleshooting
 

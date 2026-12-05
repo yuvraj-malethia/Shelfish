@@ -1,10 +1,14 @@
 // Runs every *-test.js in this folder: npm test
 //
-// Each test gets its own throwaway copy of your shelf (%APPDATA%\Shelfish, or
-// Shelf Bookmark before the rename:
-// shelf.json and files), so your real shelf is never touched. The runner
-// checks that at the end. Tests that need a brand-new shelf make their own
-// empty folder instead. Automatic backups go to the throwaway folder too.
+// Each test gets its own throwaway folder holding a sample shelf
+// (sample-shelf.js), so anyone can run the tests, GitHub included.
+//   npm test -- week     only week-test.js
+//   npm test -- --mine   on a copy of your own shelf instead (%APPDATA%\Shelfish,
+//                        or Shelf Bookmark before the rename), with the phone bot
+//                        and Google sign-in removed from the copy
+// Your real shelf is never touched: the runner checks that at the end. Tests
+// that need a brand-new shelf make their own empty folder. Automatic backups
+// go to the throwaway folder too.
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -21,18 +25,29 @@ const realFile = path.join(real, 'shelf.json');
 const hash = () => watched.map((f) => (fs.existsSync(f) ? crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') : '-')).join(' ');
 const before = hash();
 
-const only = process.argv[2]; // npm test -- week  runs week-test.js only
+const args = process.argv.slice(2);
+const mine = args.includes('--mine');
+const only = args.find((a) => !a.startsWith('--'));
+const { buildSampleShelf } = require('./sample-shelf');
+const version = require(path.join(root, 'package.json')).version;
 const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('-test.js') && (!only || f.includes(only)));
 let failed = 0;
 for (const test of tests) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'));
-  if (fs.existsSync(realFile)) {
-    // The copy has already seen this version's What's new (or it would open over every test).
+  if (mine && fs.existsSync(realFile)) {
     const copy = JSON.parse(fs.readFileSync(realFile, 'utf8'));
-    copy.settings = { ...copy.settings, seenVersion: require(path.join(root, 'package.json')).version };
+    // Nothing in a test may reach your phone bot or your Google Drive.
+    copy.settings.telegram = { token: '', bot: '', chatId: 0, offset: 0, paused: false };
+    copy.settings.gdrive = { clientId: '', clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' };
     fs.writeFileSync(path.join(dir, 'shelf.json'), JSON.stringify(copy));
     fs.cpSync(path.join(real, 'files'), path.join(dir, 'files'), { recursive: true });
+  } else {
+    buildSampleShelf(dir);
   }
+  // The shelf has already seen this version's What's new (or it would open over every test).
+  const data = JSON.parse(fs.readFileSync(path.join(dir, 'shelf.json'), 'utf8'));
+  data.settings = { ...data.settings, seenVersion: version };
+  fs.writeFileSync(path.join(dir, 'shelf.json'), JSON.stringify(data));
   console.log(`\n== ${test}`);
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
@@ -50,6 +65,6 @@ for (const test of tests) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 const untouched = hash() === before;
-console.log(`\n${untouched ? 'Your real shelf was not touched.' : 'WARNING: your real shelf.json changed during the tests!'}`);
+console.log(`\n${mine ? '(on a copy of your shelf) ' : '(on the sample shelf) '}${untouched ? 'Your real shelf was not touched.' : 'WARNING: your real shelf.json changed during the tests!'}`);
 console.log(failed ? `${failed} test file(s) had failures.` : 'All test files passed.');
 process.exit(failed || !untouched ? 1 : 0);

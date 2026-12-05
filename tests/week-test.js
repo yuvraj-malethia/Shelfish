@@ -33,7 +33,6 @@ app.on('browser-window-created', (_e, win) => {
     nativeTheme.themeSource = 'dark';
     try {
       await wait(3000);
-      const id = (re) => js(`state.data.items.find((i) => ${re}.test(i.title)).id`);
 
       // 1. Done fills the pages
       const edu = await js(`state.data.items.find((i) => i.kind && i.status === 'doing' && i.total && i.at < i.total).id`);
@@ -42,8 +41,8 @@ app.on('browser-window-created', (_e, win) => {
       await wait(500);
       check('1. Done moves the place to the last page', savedItem(edu).at === eduBefore.total && savedItem(edu).status === 'done', `${eduBefore.at}/${eduBefore.total} -> ${savedItem(edu).at}`);
 
-      // 2. A status you choose sticks (Sapiens, read to 180)
-      const sap = await id('/sapiens/i');
+      // 2. A status you choose sticks (a book read partway, not the one above)
+      const sap = await js(`state.data.items.find((i) => i.kind === 'book' && i.id !== '${edu}' && i.at > 0 && i.total > i.at && i.status !== 'done').id`);
       const sapAt = savedItem(sap).at;
       await js(`updateItem('${sap}', { status: 'want' })`);
       await wait(300);
@@ -55,7 +54,7 @@ app.on('browser-window-created', (_e, win) => {
       check('2. not on Home, not in Reading', await js(`!homeItems().some((i) => i.id === '${sap}') && (go('reading'), state.readingTab = 'reading', render(), !document.querySelector('.book[data-id="${sap}"]'))`));
       await js(`state.readingTab = 'library'; setLibrary('libraryLook', 'years')`);
       await wait(300);
-      check('2. Library: a "Not now" shelf, label keeps the page', /Not now, p\. ?180/.test(await js(`document.querySelector('.faceout[data-id="${sap}"] .label').textContent`)) && (await js(`[...document.querySelectorAll('.lib-year .section-title')].some((h) => h.textContent.startsWith('Not now'))`)));
+      check('2. Library: a "Not now" shelf, label keeps the page', new RegExp(`Not now, p\. ?${sapAt}`).test(await js(`document.querySelector('.faceout[data-id="${sap}"] .label').textContent`)) && (await js(`[...document.querySelectorAll('.lib-year .section-title')].some((h) => h.textContent.startsWith('Not now'))`)));
       await shot('01-library-not-now');
       await js(`openBook('${sap}')`);
       await wait(300);

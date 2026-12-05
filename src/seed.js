@@ -1,7 +1,6 @@
 // What a shelf starts with: the default categories and a few examples (links
 // worth a look and one free classic book), marked `example: true` so they can
-// all go with one click. `upgrade()` adds the web design toolbox (and its PDF)
-// only to shelves from Shelf 1.x, the author's own; new shelves never get it.
+// all go with one click.
 const crypto = require('crypto');
 
 const VERSION = 2;
