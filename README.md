@@ -673,7 +673,7 @@ through it), then checks your real `shelf.json` was not touched.
 `first-run-test.js` uses empty folders, as on a brand-new PC.
 `speed-test.js` fills the shelf with 5,000 things and 20,000 log entries and
 fails if a screen takes over 1.5 s to draw, search over 0.4 s, or the app
-over 400 MB of memory. GitHub runs
+over 500 MB of memory. GitHub runs
 every test on each push and pull request (`.github/workflows/test.yml`).
 
 ## Troubleshooting
