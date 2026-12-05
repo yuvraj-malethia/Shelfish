@@ -200,11 +200,17 @@ function lastWindow() {
   return { bounds: onScreen ? b : { width: 1180, height: 800 }, maximized: Boolean(saved.maximized) };
 }
 
+// Tests (SHELF_QUIET_WINDOW=1, set by tests/run.js) open the window far off
+// screen, without taking focus or a taskbar button, so they don't get in the
+// way of whatever you're doing. It still draws as usual.
+const QUIET = process.env.SHELF_QUIET_WINDOW === '1';
+
 function createWindow() {
   const icon = path.join(__dirname, '..', 'build', 'icon.png');
   const last = lastWindow();
   win = new BrowserWindow({
     ...last.bounds,
+    ...(QUIET ? { x: -10000, y: -10000, skipTaskbar: true } : {}),
     minWidth: 760,
     minHeight: 560,
     title: 'Shelfish',
@@ -220,8 +226,11 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
-    if (last.maximized) win.maximize();
-    win.show();
+    if (QUIET) win.showInactive();
+    else {
+      if (last.maximized) win.maximize();
+      win.show();
+    }
     queueMissingPreviews();
   });
 
@@ -257,6 +266,7 @@ function createWindow() {
 function showWindow() {
   if (!win) return;
   if (win.isMinimized()) win.restore();
+  if (QUIET) return;
   win.show();
   win.focus();
 }

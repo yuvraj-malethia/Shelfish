@@ -50,7 +50,8 @@ for (const test of tests) {
   console.log(`\n== ${test}`);
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
-      env: { ...process.env, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir },
+      // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
+      env: { ...process.env, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1' },
       encoding: 'utf8',
       timeout: 300000,
     });
