@@ -1117,6 +1117,8 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .welcome-icon .i { width: 32px; height: 32px; }
 .welcome-card h2 { margin: 6px 0 0; font-size: 40px; line-height: 0.95; }
 .welcome-card p { margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.55; }
+.welcome-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+.welcome-steps li::marker { color: var(--accent); }
 .welcome-dots { display: flex; gap: 6px; margin-left: 4px; }
 .welcome-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .welcome-dots i.on { background: var(--accent); }
@@ -1126,11 +1128,12 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .empty-grid .first-steps { justify-content: center; max-width: 640px; }
 
 /* About Shelfish (about.js) */
-.sheet.about { width: min(600px, calc(100vw - 48px)); }
+.sheet.about { width: min(640px, calc(100vw - 48px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.sheet.about > .welcome-card { overflow-y: auto; min-height: 0; }
 .about-title { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 16px; }
 .about-title .i { color: var(--accent); }
 .about-notes { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
-.about-actions { display: flex; gap: 8px; margin-top: 8px; }
+.about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .about-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; color: var(--ink-2); font-size: 14px; }
 .about-state .i { flex: none; width: 18px; height: 18px; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
@@ -1162,8 +1165,13 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
 .imp-link .lmain b { font-size: 16px; }
 .imp-cats { margin-top: 2px; }
-.imp-folder-too { justify-self: start; }
-.imp-folder-too.on { border-color: var(--accent); color: var(--accent-text); }
+.imp-ask { font-weight: 800; font-size: 16px; }
+.imp-group { display: grid; gap: 8px; padding: 12px 14px; border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--surface); }
+.imp-group-head { display: flex; align-items: center; gap: 10px; }
+.imp-group-head .i { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.imp-group-head b { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-titles { margin: 0; padding-left: 30px; display: grid; gap: 3px; color: var(--ink-2); font-size: 14px; }
+.imp-titles li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-done { justify-items: center; padding: 34px 24px; }
 .imp-done h3 { margin: 0; font-size: 28px; }
 #sort-links[hidden] { display: none; }

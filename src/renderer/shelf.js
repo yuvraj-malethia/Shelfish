@@ -74,7 +74,16 @@ function fillShelf() {
     tab.draggable = true;
     tab.title = 'Drag to move this category';
   }
-  $('#shelf-tabs .flags').querySelector('.flag.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Bring the chosen tab into view by scrolling the tab row only. scrollIntoView
+  // also scrolled the page up to the tabs on every redraw (each preview that
+  // arrived pulled you back to the top).
+  const row = $('#shelf-tabs .flags');
+  const on = row.querySelector('.flag.on');
+  if (on) {
+    const left = on.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    if (left < row.scrollLeft) row.scrollLeft = left;
+    else if (left + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + on.offsetWidth - row.clientWidth;
+  }
   markOverflow();
   $('#status-seg').innerHTML = STATUS_FILTERS.map(([value, label]) =>
     `<button class="${status === value ? 'on' : ''}" data-action="status-filter" data-status="${value}">${label}</button>`).join('');

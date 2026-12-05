@@ -87,7 +87,8 @@ app.on('browser-window-created', (_e, win) => {
 
       // The welcome can be opened from the menu, without the first-run question
       await js(`openWelcome()`);
-      for (let i = 0; i < 3; i++) await js(`document.querySelector('[data-wel="next"]').click()`);
+      // Through every card to the last one.
+      await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);
       check('"How Shelf works" ends with Done, no question', await js(`!!document.querySelector('[data-wel="close"]') && !document.querySelector('[data-wel="empty"]')`));
       await js(`document.querySelector('[data-wel="close"]').click()`);
       check('no script errors', errors.length === 0, errors.join(' | '));

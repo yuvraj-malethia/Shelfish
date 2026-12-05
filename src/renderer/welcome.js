@@ -1,17 +1,48 @@
-// The welcome: four short cards on what Shelfish does. Shown once on a brand-new
-// shelf (settings.welcome), where the last card asks whether to keep the
-// example links or start empty. "How Shelfish works" in the ... menu shows the
-// cards again (without that question).
+// The welcome: short cards on what Shelfish does and how to use the parts no
+// other app has (the ribbon, manga links that follow your chapter, Later, the
+// Library). Shown once on a brand-new shelf (settings.welcome), where the last
+// card asks whether to keep the example links or start empty. "How Shelfish
+// works" in the ... menu shows the cards again (without that question).
+// Each card: [icon, colour, title, the how-to, one short line each].
 
 const WELCOME_CARDS = [
-  ['shuffle', 'teal', 'One thing at a time',
-    'Instead of scrolling, open Shelfish: Home deals you one thing you saved. Pick how long you have, then Open it, take Another, or mark it Done.'],
-  ['plus', 'amber', 'Save anything',
-    'Copy a link and press + (or N). Drop a PDF, paste a screenshot, or send things from your phone. The title and picture fill themselves in.'],
-  ['book', 'plum', 'Books and manga',
-    'Real covers, a ribbon that marks your page (tap it: +1), a page for quotes and characters, and a Library that looks like your own bookshelf.'],
-  ['folder', 'blue', 'Your shelf stays yours',
-    'Everything is kept on this PC, no account. A copy is saved every day, into your OneDrive when this PC has it; Settings can restore it.'],
+  ['shuffle', 'teal', 'One thing, not a feed', [
+    'Home deals you one thing you saved, instead of a list to scroll.',
+    'Pick how long you have: a few minutes, half an hour, an evening.',
+    'Open it, take Another (Space), or mark it Done.',
+  ]],
+  ['plus', 'amber', 'Save from anywhere', [
+    'Copy a link anywhere, then press N here: its title and picture fill in.',
+    'Drop in a PDF, or paste a screenshot.',
+    'Bring your browser bookmarks: ... menu, Import bookmarks. One pick sorts a whole folder.',
+  ]],
+  ['bookmark', 'rose', 'Your place, on a ribbon', [
+    'Every book and manga wears a ribbon with your page or chapter.',
+    'Finished a chapter? Tap the ribbon: +1. A wrong tap has Undo.',
+    'Every step counts toward your week on the Log.',
+  ]],
+  ['link', 'plum', 'Manga that opens at your chapter', [
+    'Reading online? Edit the manga and paste the link of the chapter you are on.',
+    'Tap the ribbon when you finish a chapter: the link moves on to the next one.',
+    'Read always opens where you are. Works on any site whose links hold the chapter number, like .../chapter-216/.',
+  ]],
+  ['hourglass', 'blue', 'Not today? Later', [
+    'On Home, the hourglass (or L) puts a thing away until a day you pick.',
+    'On that day Home deals it first, so nothing is lost and nothing nags.',
+  ]],
+  ['shelf', 'teal', 'A Library like your own bookshelf', [
+    'Reading, Library: every book you own, at its real size, in its own colour.',
+    'View, Spines stands them on a shelf; drag them into your own order.',
+    'Click a cover for its page: quotes, favourite chapters, who is who, panels.',
+  ]],
+  ['telegram', 'blue', 'From your phone', [
+    'Make your own Telegram bot in two minutes: ... menu, Backups and phone inbox.',
+    'Send it a reel, a link or a photo: it waits on your shelf when you open Shelfish.',
+  ]],
+  ['folder', 'amber', 'Your shelf stays yours', [
+    'Everything is kept on this PC. No account, nothing sent anywhere.',
+    'A copy is saved every day into a folder you choose; Settings can restore it.',
+  ]],
 ];
 
 // found: a backup from your other PC (OneDrive / Google Drive), offered first.
@@ -44,7 +75,7 @@ function drawFound() {
 
 function drawWelcome() {
   if (welcome.found) return drawFound();
-  const [iconName, color, title, text] = WELCOME_CARDS[welcome.step];
+  const [iconName, color, title, lines] = WELCOME_CARDS[welcome.step];
   const last = welcome.step === WELCOME_CARDS.length - 1;
   const dots = WELCOME_CARDS.map((_, i) => `<i class="${i === welcome.step ? 'on' : ''}"></i>`).join('');
   let buttons;
@@ -62,7 +93,7 @@ function drawWelcome() {
       <div class="welcome-card">
         <span class="welcome-icon" style="--c: var(--${color})">${icon(iconName)}</span>
         <h2 class="cond">${esc(title)}</h2>
-        <p>${esc(text)}</p>
+        <ul class="welcome-steps">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
       </div>
       <footer class="sheet-foot">
         ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}Back</button>` : ''}

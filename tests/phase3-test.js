@@ -82,9 +82,11 @@ app.on('browser-window-created', (_e, win) => {
       check('backups go to "Shelfish backups" from now on', (await js(`shelf.backupStatus()`)).root === path.join(backupDir, 'Shelfish backups') && s.settings.backup.last === '');
       check('the window is called Shelfish', win.getTitle() === 'Shelfish', win.getTitle());
 
-      check('What\'s new opens by itself once', await js(`$('#about').open && $('#about').textContent.includes("What's new in ${version.split('.').slice(0, 2).join('.')}")`));
-      await wait(300);
-      check('and won\'t again', saved().settings.seenVersion === version);
+      // 2.5.0 is the first version for everyone: nothing "new" pops up.
+      check('the first version has no What\'s new popping up', !(await js(`$('#about').open`)) && !(await js(`/What's new/.test(document.body.innerHTML)`)));
+      check('and it is marked as seen', saved().settings.seenVersion === version);
+      await js(`openAbout()`); await wait(500);
+      check('About shows its Done button whole', await js(`(() => { const r = document.querySelector('[data-about="close"]').getBoundingClientRect(); return r.height > 20 && r.bottom <= innerHeight; })()`));
       await js(`document.querySelector('[data-about="update"]').click()`);
       await wait(1500);
       fs.mkdirSync(path.join(__dirname, '..', 'shots'), { recursive: true });
@@ -105,6 +107,9 @@ app.on('browser-window-created', (_e, win) => {
       await wait(800);
       check('Report a problem opens the GitHub problem form', browsed.some((u) => u === 'https://github.com/yuvraj-malethia/Shelfish/issues/new?template=problem.yml')
         && !browsed.some((u) => u.includes('phase3')) && await js(`$('#about').textContent.includes('GitHub opens a problem form')`));
+      await js(`document.querySelector('[data-about="idea"]').click()`);
+      await wait(800);
+      check('Suggest an idea opens the GitHub idea form', browsed.some((u) => u === 'https://github.com/yuvraj-malethia/Shelfish/issues/new?template=idea.yml'));
       await js(`$('#about').close()`);
 
       check('an attachment that runs a program is only shown in its folder', (await js(`shelf.openFile('phase3-run-me.bat')`)) === 'shown' && shown.some((f) => f.endsWith('phase3-run-me.bat')) && !opened.some((f) => f.endsWith('.bat')));

@@ -3,18 +3,8 @@
 // update, on What's new (settings.seenVersion = the version last shown).
 
 // Newest first. Plain sentences, one per change people will notice.
-const WHATS_NEW = {
-  '2.5.0': [
-    'Shelf Bookmark is now Shelfish. Your shelf came along exactly as it was.',
-    'On a new PC the welcome finds your shelf in OneDrive or Google Drive and restores it with one click.',
-    'Backups go into OneDrive or Google Drive with one click, no Google key needed.',
-    'Import bookmarks from Chrome, Edge, Brave, Vivaldi or Opera (or a bookmarks file), then sort each link into a category.',
-    'A new icon: you, on your own shelf.',
-    'Menus work with the keyboard, and screen readers can name every button.',
-    'This window: check for updates, and report a problem with the details already copied.',
-    'Attached files that could run a program are shown in their folder instead of being opened.',
-  ],
-};
+// 2.5.0 is the first version for everyone, so it has nothing "new" to list.
+const WHATS_NEW = {};
 
 const about = { version: '', state: '' };
 
@@ -41,6 +31,7 @@ function drawAbout() {
         <div class="about-actions">
           <button type="button" class="pill-btn" data-about="update">${icon('refresh')}Check for updates</button>
           <button type="button" class="pill-btn" data-about="report">${icon('bug')}Report a problem</button>
+          <button type="button" class="pill-btn" data-about="idea">${icon('bulb')}Suggest an idea</button>
           <button type="button" class="pill-btn flat" data-about="log">${icon('folder')}Error log</button>
         </div>
         ${about.state ? `<p class="about-state">${about.state}</p>` : ''}
@@ -67,6 +58,12 @@ async function aboutClick(event) {
     return drawAbout();
   }
   if (action === 'download') return shelf.openLink(event.target.closest('[data-url]').dataset.url);
+  if (action === 'idea') {
+    const url = await shelf.ideaUrl();
+    about.state = `${icon('bulb')}GitHub opens an idea form: what you'd like, or what you don't like. Every note is read.`;
+    drawAbout();
+    return shelf.openLink(url);
+  }
   if (action === 'report') {
     const { url } = await shelf.reportProblem();
     about.state = url

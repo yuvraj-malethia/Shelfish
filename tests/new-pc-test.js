@@ -53,7 +53,8 @@ app.on('browser-window-created', (_e, win) => {
       await wait(2500);
       check('your own shelf would never get the welcome', !yourShelfWouldGetWelcome);
       check('an unused shelf from an older version gets the welcome', await js(`$('#welcome').open`));
-      for (let i = 0; i < 3; i++) await js(`document.querySelector('[data-wel="next"]').click()`);
+      // Through every card to the last one.
+      await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);
       await js(`document.querySelector('[data-wel="keep"]').click()`);
       await wait(600);
       check('answering it is remembered (welcomeSeen)', saved().settings.welcomeSeen === true && saved().settings.welcome === false);

@@ -1,18 +1,19 @@
 // Import bookmarks (... menu): bring links in from a browser, then sort them.
-//   1. Where from: each browser profile on this PC (Chrome, Edge, Brave...),
-//      or a bookmarks .html file exported from any browser (Firefox, Safari).
+//   1. Where from: each browser profile on this PC (Chrome, Edge, Brave,
+//      Firefox...), or a bookmarks .html file exported from any browser.
 //   2. Which folders: tick the browser's folders to bring in; links already
 //      on the shelf are left out.
 //   3. Sort: they land on the shelf marked toSort (the folder they came from),
-//      then one at a time: pick its category (the best guess is marked), or
-//      make a new one. "The other N from <folder>" sorts a whole folder at
-//      once. Stop any time: Home and the Shelf offer "Sort N links" later,
-//      and Home doesn't deal a link until it's sorted.
+//      then a folder at a time: one pick puts the whole folder in a category
+//      (the best guess is marked), or make a new one. "One by one" sorts a
+//      mixed folder link by link. Stop any time: Home and the Shelf offer
+//      "Sort N links" later, and Home doesn't deal a link until it's sorted.
 
-const imp = { step: 'source', browsers: [], entries: [], folders: [], queue: [], at: 0, folderToo: false, from: '' };
+// skipped: ids left for later this time; single: folders being sorted one by one.
+const imp = { step: 'source', browsers: [], entries: [], folders: [], queue: [], skipped: new Set(), single: new Set(), from: '' };
 
 async function openImport() {
-  Object.assign(imp, { step: 'source', entries: [], folders: [], queue: [], at: 0, folderToo: false, from: '' });
+  Object.assign(imp, { step: 'source', entries: [], folders: [], queue: [], skipped: new Set(), single: new Set(), from: '' });
   imp.browsers = await shelf.browserBookmarks();
   drawImport();
   const dlg = $('#import');
@@ -23,7 +24,7 @@ async function openImport() {
 function openSorter() {
   const left = waitingToSort();
   if (!left.length) return;
-  Object.assign(imp, { step: 'sort', queue: left.map((item) => item.id), at: 0, folderToo: false });
+  Object.assign(imp, { step: 'sort', queue: left.map((item) => item.id), skipped: new Set(), single: new Set() });
   drawImport();
   const dlg = $('#import');
   if (!dlg.open) dlg.showModal();
@@ -64,9 +65,9 @@ function importSource() {
       ${icon('globe')}<b>${esc(b.name)}</b><span class="count-chip">${b.count}</span>${icon('caret-right', 'go')}</button>`).join('');
   return `
     <div class="sheet-body imp-body">
-      ${rows || `<p class="set-state">${icon('globe')}No Chrome, Edge, Brave, Vivaldi or Opera bookmarks on this PC.</p>`}
+      ${rows || `<p class="set-state">${icon('globe')}No browser with bookmarks found on this PC.</p>`}
       <button type="button" class="imp-source" data-imp="file">${icon('upload')}<b>A bookmarks file (.html)</b>${icon('caret-right', 'go')}</button>
-      <p class="set-state">${icon('info')}Firefox: Bookmarks, Manage bookmarks, Import and Backup, Export Bookmarks to HTML. Safari: File, Export Bookmarks.</p>
+      <p class="set-state">${icon('info')}Only browsers on this PC with bookmarks are listed: Chrome, Edge, Brave, Vivaldi, Opera, Yandex, Firefox, Zen, LibreWolf, Waterfox. Any other browser can save its bookmarks as an .html file.</p>
     </div>`;
 }
 
@@ -135,15 +136,33 @@ async function bringIn() {
   const added = await shelf.addBookmarks(list);
   for (const item of added) upsertItem(item);
   refresh();
-  toast(`${added.length} ${added.length === 1 ? 'link is' : 'links are'} on your shelf. Now give each one its place.`);
-  Object.assign(imp, { step: 'sort', queue: added.map((item) => item.id), at: 0, folderToo: false });
+  toast(`${added.length} ${added.length === 1 ? 'link is' : 'links are'} on your shelf. Now give each folder its place.`);
+  Object.assign(imp, { step: 'sort', queue: added.map((item) => item.id), skipped: new Set(), single: new Set() });
   drawImport();
 }
 
-// 3. Sort, one at a time
-function importSort() {
-  const left = imp.queue.slice(imp.at).map(findItem).filter((item) => item && item.toSort);
+// 3. Sort: a folder at a time (or one by one)
+function leftToSort() {
+  return imp.queue.map(findItem).filter((item) => item && item.toSort && !imp.skipped.has(item.id));
+}
+
+function currentToSort() {
+  return leftToSort()[0];
+}
+
+// What one pick sorts now: the rest of the folder, or just this link.
+function currentGroup() {
+  const left = leftToSort();
   const item = left[0];
+  if (!item) return [];
+  const folder = left.filter((x) => x.toSort === item.toSort);
+  return folder.length > 1 && !imp.single.has(item.toSort) ? folder : [item];
+}
+
+function importSort() {
+  const left = leftToSort();
+  const group = currentGroup();
+  const item = group[0];
   if (!item) {
     const later = waitingToSort().length;
     return `
@@ -153,54 +172,58 @@ function importSort() {
       </div>
       <footer class="sheet-foot"><span class="spacer"></span><button type="button" class="pill-btn accent" data-imp="close">Done</button></footer>`;
   }
-  const sameFolder = left.filter((x) => x.toSort === item.toSort).length - 1;
+  const whole = group.length > 1;
+  const folderLeft = left.filter((x) => x.toSort === item.toSort).length;
+  // The guess: the category most of the group was guessed into.
+  const votes = {};
+  for (const x of group) votes[x.category] = (votes[x.category] || 0) + 1;
+  const guess = Object.keys(votes).sort((p, q) => votes[q] - votes[p])[0];
   const cats = visibleCategories();
-  return `
-    <div class="sheet-body imp-body">
+  const top = whole ? `
+      <div class="imp-group">
+        <div class="imp-group-head">${icon('folder')}<b>${esc(item.toSort)}</b><span class="count-chip">${group.length} links</span></div>
+        <ul class="imp-titles">${group.slice(0, 4).map((x) => `<li>${esc(x.title || hostOf(x.url))}</li>`).join('')}${group.length > 4 ? `<li class="muted">and ${group.length - 4} more</li>` : ''}</ul>
+      </div>` : `
       <div class="imp-link" style="${colorVar(categoryOf(item).color)}">
         <span class="lpic">${cover(item, 'fill')}</span>
         <span class="lmain"><b>${esc(item.title || hostOf(item.url))}</b><small>${esc(item.siteName || hostOf(item.url))}</small></span>
         <button type="button" class="round-btn sm flat" data-imp="open" title="Open it in your browser">${icon('play')}</button>
-      </div>
+      </div>`;
+  return `
+    <div class="sheet-body imp-body">
       <div class="imp-pick-head">
-        <span class="tag">${icon('folder')}From ${esc(item.toSort)}</span>
-        <span class="tag">${icon('list')}${imp.queue.length - left.length + 1} of ${imp.queue.length}</span>
+        <span class="imp-ask">${whole ? 'Where does this folder go?' : 'Where does this link go?'}</span>
+        <span class="spacer"></span>
+        ${whole ? '' : `<span class="tag">${icon('folder')}${esc(item.toSort)}</span>`}
+        <span class="tag">${icon('list')}${left.length} to sort</span>
       </div>
+      ${top}
       <div class="seg wrap imp-cats" role="group" aria-label="Category">
-        ${cats.map((c, i) => `<button type="button" data-imp="cat" data-cat="${esc(c.id)}" class="${item.category === c.id ? 'on' : ''}" style="${colorVar(c.color)}" title="${i < 9 ? `Key ${i + 1}` : ''}">${icon(c.hidden ? 'eye-slash' : c.icon)}${esc(c.name)}</button>`).join('')}
-        <button type="button" class="seg-new" data-imp="new-cat" title="Make a new category for it">${icon('plus')}New</button>
+        ${cats.map((c, i) => `<button type="button" data-imp="cat" data-cat="${esc(c.id)}" class="${guess === c.id ? 'on' : ''}" style="${colorVar(c.color)}" title="${i < 9 ? `Key ${i + 1}` : ''}">${icon(c.hidden ? 'eye-slash' : c.icon)}${esc(c.name)}</button>`).join('')}
+        <button type="button" class="seg-new" data-imp="new-cat" title="Make a new category for ${whole ? 'this folder' : 'it'}">${icon('plus')}New</button>
       </div>
-      ${sameFolder > 0 ? `<button type="button" class="pill-btn small imp-folder-too ${imp.folderToo ? 'on' : ''}" data-imp="folder-too" aria-pressed="${imp.folderToo}">
-        ${icon(imp.folderToo ? 'check-circle' : 'circle')}The other ${sameFolder} from ${esc(item.toSort)} too</button>` : ''}
     </div>
     <footer class="sheet-foot">
-      <button type="button" class="pill-btn flat" data-imp="remove" title="Take it off your shelf">${icon('trash')}Remove</button>
+      ${whole ? `<button type="button" class="pill-btn flat" data-imp="one-by-one" title="This folder holds different things: give each link its own place">${icon('list')}One by one</button>`
+        : `<button type="button" class="pill-btn flat" data-imp="remove" title="Take it off your shelf">${icon('trash')}Remove</button>
+           ${folderLeft > 1 ? `<button type="button" class="pill-btn flat" data-imp="by-folder" title="Put the ${folderLeft} left in ${esc(item.toSort)} in one place">${icon('folder')}The whole folder</button>` : ''}`}
       <span class="spacer"></span>
-      <button type="button" class="pill-btn" data-imp="skip" title="Leave it for later">Skip</button>
+      <button type="button" class="pill-btn" data-imp="skip" title="Leave ${whole ? 'this folder' : 'it'} for later (S)">Skip</button>
     </footer>`;
 }
 
-function currentToSort() {
-  return imp.queue.slice(imp.at).map(findItem).find((item) => item && item.toSort);
-}
-
 async function sortInto(category) {
-  const item = currentToSort();
-  if (!item) return;
-  const ids = imp.folderToo
-    ? imp.queue.slice(imp.at).map(findItem).filter((x) => x && x.toSort === item.toSort).map((x) => x.id)
-    : [item.id];
+  const ids = currentGroup().map((x) => x.id);
+  if (!ids.length) return;
   const changed = await shelf.sortItems(ids, category);
   for (const x of changed) upsertItem(x);
-  imp.folderToo = false;
   refresh();
   drawImport();
 }
 
+// It stays marked: "Sort N links" brings it back later.
 function skipOne() {
-  const item = currentToSort();
-  if (!item) return;
-  imp.at = imp.queue.indexOf(item.id, imp.at) + 1; // it stays marked: "Sort N links" brings it back later
+  for (const x of currentGroup()) imp.skipped.add(x.id);
   drawImport();
 }
 
@@ -270,8 +293,12 @@ $('#import').addEventListener('click', async (event) => {
   }
   if (what === 'cat') return sortInto(el.dataset.cat);
   if (what === 'new-cat') return newCategoryForLink(el);
-  if (what === 'folder-too') {
-    imp.folderToo = !imp.folderToo;
+  if (what === 'one-by-one') {
+    imp.single.add(currentToSort().toSort);
+    return drawImport();
+  }
+  if (what === 'by-folder') {
+    imp.single.delete(currentToSort().toSort);
     return drawImport();
   }
   if (what === 'skip') return skipOne();
@@ -287,7 +314,7 @@ $('#import').addEventListener('change', (event) => {
   $(`#import [data-imp="folder"][data-i="${box.dataset.i}"]`)?.focus();
 });
 
-// While sorting: 1-9 picks a category, S skips.
+// While sorting: 1-9 picks a category, S skips (the folder, or the link).
 $('#import').addEventListener('keydown', (event) => {
   if (imp.step !== 'sort' || event.target.closest('input') || event.ctrlKey || event.altKey) return;
   const n = Number(event.key);

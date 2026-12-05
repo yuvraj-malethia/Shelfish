@@ -163,10 +163,10 @@ function primaryAction(item) {
   const id = esc(item.id);
   if (item.kind && item.url) {
     const next = item.status === 'want' ? 1 : item.at + (item.total && item.at >= item.total ? 0 : 1);
-    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open (Enter)">${icon('play')}<span>${linkFollows(item) ? `Read ${UNIT_SHORT[item.unit]} ${next}` : `Open ${esc(hostOf(item.url))}`}</span></button>`;
+    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open (Enter)">${icon('play')}<span>${linkFollows(item) ? `Read ${UNIT_SHORT[item.unit]} ${next}` : 'Open'}</span></button>`;
   }
-  if (item.kind) return `<button class="pill-btn primary" data-action="book" data-id="${id}" title="Open its page (Enter)">${icon('book')}<span>Open book page</span></button>`;
-  if (item.url || item.file) return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open (Enter)">${icon('play')}<span>Open${item.url ? ` ${esc(item.siteName || hostOf(item.url))}` : ''}</span></button>`;
+  if (item.kind) return `<button class="pill-btn primary" data-action="book" data-id="${id}" title="Open its page (Enter)">${icon('book')}<span>Open</span></button>`;
+  if (item.url || item.file) return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open${item.url ? ` ${esc(item.siteName || hostOf(item.url))}` : ''} (Enter)">${icon('play')}<span>Open</span></button>`;
   if (item.status === 'want') return `<button class="pill-btn primary" data-action="start" data-id="${id}" title="Start it (Enter)">${icon('play')}<span>Start</span></button>`;
   return `<button class="pill-btn primary" data-action="edit" data-id="${id}" title="Update progress (Enter)">${icon('pencil')}<span>Update</span></button>`;
 }
@@ -209,7 +209,7 @@ function poster(item) {
           <button class="round-btn" data-action="edit" data-id="${id}" title="Edit (E)">${icon('pencil')}</button>
         </div>
       </div>
-      <div class="poster-pic" ${item.kind ? `data-action="book" data-id="${id}"` : ''}>
+      <div class="poster-pic" ${item.kind ? `data-action="book" data-id="${id}" tabindex="0" title="Open its page"` : ''}>
         ${cover(item, 'fill')}
         ${ribbon(item, 'big')}
       </div>
@@ -267,7 +267,8 @@ function coverCard(item) {
   const id = esc(item.id);
   return `
     <article class="cover-card" style="${bookColor(item)}" data-id="${id}">
-      <div class="cc-cover" data-action="book" data-id="${id}" tabindex="0" title="Open its page">${cover(item, 'fill')}</div>
+      <div class="cc-cover" data-action="book" data-id="${id}" tabindex="0" title="Open its page">${cover(item, 'fill')}
+        ${item.url ? `<button class="read-btn" data-action="open" data-id="${id}" title="${esc(readLabel(item))}" aria-label="${esc(readLabel(item))}">${icon('play')}</button>` : ''}</div>
       ${ribbon(item)}
       <div class="hair"><i style="width:${item.total ? percent(item) : 0}%"></i></div>
       <h3>${esc(item.title)}</h3>

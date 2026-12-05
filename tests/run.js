@@ -18,6 +18,10 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const electron = require(path.join(root, 'node_modules', 'electron'));
 const appData = process.env.APPDATA || '';
+// Tests never see your real OneDrive or Google Drive (a backup there would
+// show the Welcome back card); backup-test and restore-test bring fake ones.
+const noClouds = { ...process.env, SHELF_GDRIVE_DIR: '' };
+for (const key of Object.keys(noClouds)) if (/^onedrive/i.test(key)) delete noClouds[key];
 const real = fs.existsSync(path.join(appData, 'Shelfish', 'shelf.json')) ? path.join(appData, 'Shelfish') : path.join(appData, 'Shelf Bookmark');
 // Both folders are checked: a test must never write to either.
 const watched = ['Shelfish', 'Shelf Bookmark'].map((name) => path.join(appData, name, 'shelf.json'));
@@ -51,7 +55,7 @@ for (const test of tests) {
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
       // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
-      env: { ...process.env, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1' },
+      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1' },
       encoding: 'utf8',
       timeout: 300000,
     });

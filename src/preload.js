@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('shelf', {
   skipUpdate: call('update:skip'),
   openLog: call('log:open'),
   reportProblem: call('problem:report'),
+  ideaUrl: call('idea:url'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, info) => fn(info)),
   onNotice: (fn) => ipcRenderer.on('notice', (_e, text) => fn(text)),
   // Where a dropped file is on disk (the page itself can't see paths).

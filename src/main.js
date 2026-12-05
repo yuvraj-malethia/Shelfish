@@ -12,7 +12,7 @@ const { createBackup } = require('./backup');
 const { trimEdges, spineColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate } = require('./updates');
-const { findBrowsers, readChromium, readHtml } = require('./bookmarks');
+const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 
 const QUICK_ADD_KEYS = 'Control+Alt+S';
@@ -442,7 +442,7 @@ function registerHandlers() {
   handle('bookmarks:browsers', () => findBrowsers().map(({ id, name, count }) => ({ id, name, count })));
   handle('bookmarks:read', (_e, id) => {
     const browser = findBrowsers().find((b) => b.id === String(id));
-    return browser ? readChromium(browser.file) : [];
+    return browser ? readBrowser(browser) : [];
   });
   handle('bookmarks:file', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -512,6 +512,7 @@ function registerHandlers() {
     await clipboard.writeText(report); // async in Electron 45
     return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
   });
+  handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
   handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.

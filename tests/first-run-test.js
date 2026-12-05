@@ -26,7 +26,8 @@ app.on('browser-window-created', (_e, win) => {
       check('a new shelf starts with marked examples and the welcome', saved().items.length > 0 && saved().items.every((i) => i.example) && saved().settings.welcome === true);
       check('the welcome is open', await js(`$('#welcome').open`));
       check('Esc does not skip the first-run question', await js(`(() => { $('#welcome').dispatchEvent(new Event('cancel', { cancelable: true })); return $('#welcome').open; })()`));
-      for (let i = 0; i < 3; i++) await js(`document.querySelector('[data-wel="next"]').click()`);
+      // Through every card to the last one.
+      await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);
       check('the last card asks: Start empty or Keep the examples', await js(`!!document.querySelector('[data-wel="empty"]') && !!document.querySelector('[data-wel="keep"]')`));
       await js(`document.querySelector('[data-wel="empty"]').click()`);
       await wait(800);

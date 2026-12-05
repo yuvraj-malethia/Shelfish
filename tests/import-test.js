@@ -1,8 +1,9 @@
-// Import bookmarks: a fake Chrome (with two profiles) stands in for the real
-// browsers (SHELF_BROWSERS_DIR), so your own bookmarks are never read. Checks
-// the folders, that saved links are left out, that imported links wait to be
-// sorted (not on Home, not counted as this week), and the sorter: the guess,
-// number keys, a whole folder at once, a new category, Skip, Remove.
+// Import bookmarks: a fake Chrome (with two profiles) and a fake Firefox stand
+// in for the real browsers (SHELF_BROWSERS_DIR), so your own bookmarks are
+// never read. Checks the folders, that saved links are left out, that imported
+// links wait to be sorted (not on Home, not counted as this week), and the
+// sorter: a folder at a time, number keys, One by one, a new category, Skip,
+// Remove.
 const { app } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -26,11 +27,28 @@ fs.writeFileSync(path.join(chrome, 'Default', 'Bookmarks'), JSON.stringify({ roo
     link('Some podcast', 'https://example.com/podcast-one'),
     folder('Recipes', [link('Bread', 'https://example.com/bread'), link('Soup', 'https://example.com/soup'), link('Cake', 'https://example.com/cake')]),
     folder('Watch later', [link('A documentary', 'https://example.com/doc')]),
+    folder('Mixed', [link('Tool A', 'https://example.com/tool'), link('Song B', 'https://example.com/song')]),
     link('Not a web link', 'javascript:alert(1)'),
   ]),
   other: folder('Other bookmarks', [link('Duplicate of Bread', 'https://www.example.com/bread/')]),
 } }));
 fs.writeFileSync(path.join(chrome, 'Profile 1', 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: folder('Bookmarks bar', [link('Work wiki', 'https://example.com/wiki')]) } }));
+
+// A fake Firefox: its daily backup, squeezed the way Firefox does it (an LZ4
+// block of plain bytes is valid LZ4).
+const ffJson = Buffer.from(JSON.stringify({ title: '', root: 'placesRoot', children: [
+  { title: 'toolbar', root: 'toolbarFolder', children: [
+    { title: 'Firefox one', uri: 'https://example.org/one', dateAdded: (Date.now() - 50 * 86400000) * 1000 },
+    { title: 'Reading', children: [{ title: 'Firefox two', uri: 'https://example.org/two', dateAdded: 1 }] },
+    { title: 'Places query', uri: 'place:sort=8' },
+  ] },
+] }));
+const lz = [0xF0];
+for (let n = ffJson.length - 15; ; n -= 255) { if (n >= 255) lz.push(255); else { lz.push(n); break; } }
+const size = Buffer.alloc(4); size.writeUInt32LE(ffJson.length);
+const ffDir = path.join(fake, 'Mozilla', 'Firefox', 'Profiles', 'ab12cd.default-release', 'bookmarkbackups');
+fs.mkdirSync(ffDir, { recursive: true });
+fs.writeFileSync(path.join(ffDir, 'bookmarks-2026-12-05_3_abc.jsonlz4'), Buffer.concat([Buffer.from('mozLz40\0', 'latin1'), size, Buffer.from(lz), ffJson]));
 
 app.setPath('userData', dir);
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -70,67 +88,75 @@ app.on('browser-window-created', (_e, win) => {
       check('the ... menu has Import bookmarks', await js(`MENU.some(([k, , label]) => k === 'bookmarks' && label === 'Import bookmarks')`));
       await js(`openImport()`); await wait(500);
       const sources = await js(`[...document.querySelectorAll('#import [data-imp="browser"]')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim())`);
-      check('it finds each browser profile, by its name, with a count', sources.length === 2 && sources.some((s) => /Chrome, Homes*7/.test(s)) && sources.some((s) => /Chrome, Works*1/.test(s)), sources.join(' / '));
+      check('it finds each browser profile, by its name, with a count', sources.some((s) => /Chrome, Home\s*9/.test(s)) && sources.some((s) => /Chrome, Work\s*1/.test(s)), sources.join(' / '));
+      check('Firefox too, from its daily backup', sources.some((s) => /Firefox\s*2/.test(s)), sources.join(' / '));
+      const ff = await js(`shelf.readBookmarks('Firefox|ab12cd.default-release')`);
+      check('with its folders and web links only', ff.length === 2 && ff[0].folder === 'Bookmarks Toolbar' && ff[1].folder === 'Reading' && ff[0].addedAt.startsWith(new Date(Date.now() - 50 * 86400000).toISOString().slice(0, 7)));
       check('and offers a bookmarks file for other browsers', await js(`!!document.querySelector('#import [data-imp="file"]')`));
 
       await js(`[...document.querySelectorAll('#import [data-imp="browser"]')].find((b) => b.textContent.includes('Home')).click()`); await wait(500);
       const folders = await js(`[...document.querySelectorAll('#import .imp-folder')].map((f) => f.textContent.replace(/\\s+/g, ' ').trim())`);
-      check('its folders, each with how many', folders.some((f) => /Recipess*3/.test(f)) && folders.some((f) => /Watch laters*1/.test(f)), folders.join(' / '));
+      check('its folders, each with how many', folders.some((f) => /Recipes\s*3/.test(f)) && folders.some((f) => /Watch later\s*1/.test(f)), folders.join(' / '));
       check('a link already on the shelf (and the same link twice) is left out', await js(`document.querySelector('#import .imp-pick-head').textContent.includes('1 already on your shelf')`)
         && !folders.some((f) => /Other bookmarks/.test(f)));
       await js(`[...document.querySelectorAll('#import .imp-folder')].find((f) => f.textContent.includes('Watch later')).querySelector('input').click()`); await wait(200);
-      check('untick a folder: it stays behind', await js(`document.querySelector('[data-imp="bring"]').textContent.trim() === 'Bring in 4 links'`));
+      check('untick a folder: it stays behind', await js(`document.querySelector('[data-imp="bring"]').textContent.trim() === 'Bring in 6 links'`));
       await js(`document.querySelector('[data-imp="bring"]').click()`); await wait(800);
 
       const after = saved();
       const imported = after.items.filter((i) => i.toSort);
-      check('they are on the shelf, waiting to be sorted, with their folder', imported.length === 4 && imported.filter((i) => i.toSort === 'Recipes').length === 3);
+      check('they are on the shelf, waiting to be sorted, with their folder', imported.length === 6 && imported.filter((i) => i.toSort === 'Recipes').length === 3);
       check('they keep the day you bookmarked them', imported.every((i) => new Date(i.createdAt) < new Date(Date.now() - 300 * 86400000)));
       check('and don\'t count as this week in the Log', after.log.length === before.log.length);
       check('Home never deals a link that isn\'t sorted', await js(`!homeItems().some((i) => i.toSort)`));
-      check('the sorter opens on the first one', await js(`document.querySelector('#import [data-step="sort"]') && document.querySelector('#import .imp-link b').textContent.length > 0`));
+      check('the sorter starts with a whole folder', await js(`!!document.querySelector('#import .imp-group') && /Recipes/.test($('#import .imp-group').textContent) && /3 links/.test($('#import .imp-group').textContent)`));
       check('with your categories to pick from, and + New', await js(`document.querySelectorAll('#import .imp-cats [data-imp="cat"]').length === visibleCategories().length && !!document.querySelector('#import [data-imp="new-cat"]')`));
+      check('and no confusing "the other N too" switch', await js(`!document.querySelector('[data-imp="folder-too"]')`));
 
-      // Number keys: 2 = the second category.
-      const first = await js(`currentToSort().id`);
+      // A number key puts the whole folder in that category.
+      const recipes = saved().items.filter((i) => i.toSort === 'Recipes').map((i) => i.id);
       const second = await js(`visibleCategories()[1].id`);
       await js(`document.querySelector('#import .imp-cats button').focus(); 1`);
       await key('2');
-      check('a number key puts it in that category', saved().items.find((i) => i.id === first).category === second && !saved().items.find((i) => i.id === first).toSort);
+      check('one key sorts the whole folder', recipes.length === 3 && saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.category === second && !i.toSort));
 
-      // The rest of a folder at once.
-      await js(`while (currentToSort() && currentToSort().toSort !== 'Recipes') skipOne(); 1`);
-      const recipes = await js(`waitingToSort().filter((i) => i.toSort === 'Recipes').map((i) => i.id)`);
-      check('"the other N from Recipes too" is offered', await js(`/The other ${recipes.length - 1} from Recipes too/.test(document.querySelector('[data-imp="folder-too"]').textContent)`), `(${recipes.length} left in Recipes)`);
-      await js(`document.querySelector('[data-imp="folder-too"]').click()`); await wait(150);
+      // A mixed folder, one by one.
+      check('next folder: Mixed', await js(`/Mixed/.test($('#import .imp-group').textContent)`));
+      await js(`document.querySelector('[data-imp="one-by-one"]').click()`); await wait(200);
+      check('One by one shows a single link', await js(`!!document.querySelector('#import .imp-link') && !document.querySelector('#import .imp-group')`));
+      const one = await js(`currentToSort().id`);
       await js(`document.querySelector('#import .imp-cats [data-cat="learn"]').click()`); await wait(500);
-      check('one pick sorts the whole folder', recipes.length > 1 && saved().items.filter((i) => recipes.includes(i.id)).every((i) => i.category === 'learn' && !i.toSort));
+      check('a pick then sorts only that link', saved().items.find((i) => i.id === one).category === 'learn' && saved().items.filter((i) => i.toSort === 'Mixed').length === 1);
 
-      // Skipped ones wait for later; Home and the Shelf say so.
-      await js(`openSorter()`); await wait(300);
-      const left = await js(`waitingToSort().length`);
+      // Skipped ones wait for later.
+      const skipped = await js(`currentToSort().id`);
       await js(`[...document.querySelectorAll('#import [data-imp]')].find((b) => b.dataset.imp === 'skip').click()`); await wait(300);
-      check('Skip leaves it marked for later', saved().items.filter((i) => i.toSort).length === left);
-      await js(`$('#import').close(); go('home')`); await wait(400);
-      check('Home shows what\'s left to sort, with Sort them', await js(`/From your browser, to sort/.test(document.body.textContent) && !!document.querySelector('[data-action="sort-links"]')`));
-      await js(`go('shelf')`); await wait(300);
-      check('the Shelf offers "Sort N links"', await js(`!$('#sort-links').hidden && $('#sort-links').textContent.includes('Sort ${left}')`));
+      check('Skip leaves it marked for later', !!saved().items.find((i) => i.id === skipped).toSort);
 
       // A new category, made right there.
-      await js(`openSorter()`); await wait(300);
       await js(`document.querySelector('#import [data-imp="new-cat"]').click()`); await wait(100);
       await js(`const b = document.querySelector('#import .new-cat-name'); b.value = 'Podcasts'; b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); 1`); await wait(800);
       const pod = saved().categories.find((c) => c.name === 'Podcasts');
       check('+ New makes a category and puts the link in it', pod && saved().items.some((i) => i.category === pod.id && !i.toSort));
+      check('then: done for now, 1 left for later', await js(`/Done for now. 1 left/.test($('#import').textContent)`));
+
+      await js(`$('#import').close(); go('home')`); await wait(400);
+      check('Home shows what\'s left to sort, with Sort them', await js(`/From your browser, to sort/.test(document.body.textContent) && !!document.querySelector('[data-action="sort-links"]')`));
+      await js(`go('shelf')`); await wait(300);
+      check('the Shelf offers "Sort 1 link"', await js(`!$('#sort-links').hidden && /Sort 1/.test($('#sort-links').textContent)`));
 
       // Remove takes it off the shelf.
       await js(`openSorter()`); await wait(300);
-      const gone = await js(`currentToSort() && currentToSort().id`);
-      if (gone) await js(`document.querySelector('#import [data-imp="remove"]').click()`); await wait(500);
-      check('Remove takes it off the shelf', !gone || !saved().items.some((i) => i.id === gone));
+      check('Sort brings back the skipped one', (await js(`currentToSort() && currentToSort().id`)) === skipped);
+      await js(`document.querySelector('#import [data-imp="remove"]').click()`); await wait(500);
+      check('Remove takes it off the shelf', !saved().items.some((i) => i.id === skipped));
       check('when nothing is left: All sorted', await js(`waitingToSort().length === 0 && /All sorted/.test($('#import').textContent)`));
       await js(`$('#import').close(); 1`); await wait(300);
       check('and the Sort buttons go away', await js(`$('#sort-links').hidden`));
+      // A redraw (as each refreshed preview arrives) must not pull you back up.
+      await js(`go('shelf')`); await wait(300);
+      const down = await js(`window.scrollTo(0, 600); fillShelf(); fillShelf(); Math.round(scrollY)`);
+      check('the Shelf stays where you scrolled while it redraws', down === 600, `(at ${down})`);
       check('no script errors', errors.length === 0, errors.join(' | '));
     } catch (err) {
       fail++;
