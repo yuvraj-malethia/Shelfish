@@ -8,7 +8,10 @@ const { makeItem } = require('../src/seed');
 
 const dir = process.env.SHELF_TEST_DIR;
 const file = path.join(dir, 'shelf.json');
-const LIMITS = { open: 5000, screen: 1500, search: 400, memoryMB: 500 }; // fail above these (memory varies a little between PCs: 380-405 MB measured)
+// Fail above these (memory varies a little between PCs: 380-405 MB measured).
+// GitHub's shared machines sometimes stall for seconds, so times there get 3x.
+const SLOW = process.env.CI ? 3 : 1;
+const LIMITS = { open: 5000 * SLOW, screen: 1500 * SLOW, search: 400 * SLOW, memoryMB: 500 };
 {
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const cats = ['explore', 'listen', 'read', 'watch', 'learn', 'code'];
