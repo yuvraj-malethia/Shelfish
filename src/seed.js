@@ -104,6 +104,7 @@ function makeItem(fields) {
     spineColor: '', spineFor: '', // the Spines look's colour, from the cover in spineFor
     color: '', // your own colour for this book's spine (and its cover when it has no picture)
     example: false, // one of a new shelf's examples (Remove the examples takes them all away)
+    toSort: '', // brought in from a browser and not given its category yet: the browser folder it came from
     createdAt: now, updatedAt: now, openedAt: null, openCount: 0, doneAt: null, fetchedAt: null,
     ...fields,
   };
@@ -155,6 +156,7 @@ function defaultSettings() {
     libraryPiles: true, // Spines: a few books lie flat in a pile
     welcome: false, // true on a brand-new shelf: the window shows the welcome cards once
     welcomeSeen: false, // the welcome was answered once; an untouched shelf without it gets the welcome
+    hints: [], // one-time hints already seen (hints.js); '*' = all, for a shelf that was in use before them
     telegram: { token: '', bot: '', chatId: 0, offset: 0 },
     backup: { folder: '', keep: 30, last: '', lastAt: '', error: '' },
   };

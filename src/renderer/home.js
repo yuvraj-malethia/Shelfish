@@ -28,7 +28,7 @@ function findItem(id) {
 // category that's off Home (you asked for them back).
 function homeItems() {
   const reading = readingSomething();
-  return state.data.items.filter((item) => !['done', 'ref', 'owned'].includes(item.status) && (onHome(item) || (isDue(item) && visible(item)))
+  return state.data.items.filter((item) => !['done', 'ref', 'owned'].includes(item.status) && !item.toSort && (onHome(item) || (isDue(item) && visible(item)))
     && !(reading && item.kind && item.status === 'want') && !isParked(item));
 }
 
@@ -129,6 +129,7 @@ function renderHome(root) {
         </aside>
       </div>
       ${inboxRow()}
+      ${toSortRow()}
       ${rows(item)}
     </section>`;
 }
@@ -141,6 +142,14 @@ function inboxRow() {
   if (!items.length) return '';
   return row(`${icon('telegram')}From your phone<span class="count-chip">${items.length}</span>`, items, 'cards',
     `<button class="pill-btn small" data-action="inbox-keep" title="Move them all onto the shelf">${icon('check')}Keep all</button>`);
+}
+
+// Bookmarks brought in from a browser that haven't got their category yet.
+function toSortRow() {
+  const items = waitingToSort();
+  if (!items.length) return '';
+  return row(`${icon('bookmark')}From your browser, to sort<span class="count-chip">${items.length}</span>`, items.slice(0, 20), 'cards',
+    `<button class="pill-btn small" data-action="sort-links" title="Give each one its category">${icon('tags')}Sort them</button>`);
 }
 
 function timeTile([value, label]) {

@@ -14,7 +14,7 @@ const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CA
 // is managed here.
 const EDITABLE = ['title', 'url', 'note', 'category', 'status', 'time', 'tags', 'progress', 'rating',
   'takeaway', 'image', 'icon', 'siteName', 'description', 'file', 'fileName', 'kind', 'unit', 'at', 'total', 'inbox',
-  'author', 'doneYear', 'later', 'size', 'color'];
+  'author', 'doneYear', 'later', 'size', 'color', 'toSort'];
 const NOTE_KINDS = ['quote', 'favorite', 'note', 'panel'];
 // ref = Reference: a bookmark you keep, nothing to do; owned = On my shelf:
 // a book you have and haven't read (it only shows in the Library)
@@ -325,6 +325,35 @@ function openStore(dir) {
       return item;
     },
 
+    // Many new links at once (bookmarks from a browser), saved in one write.
+    // They keep the date you bookmarked them, so they don't count as this
+    // week's activity in the Log.
+    addItems(inputs) {
+      const added = [];
+      for (const input of inputs) {
+        const item = makeItem(pick(input, ['createdAt']));
+        Object.assign(item, clean(pick(input, EDITABLE)));
+        data.items.unshift(item);
+        added.push(item);
+      }
+      if (added.length) save();
+      return added;
+    },
+
+    // Sorted links: their category, and no longer waiting to be sorted.
+    sortItems(ids, category) {
+      const now = new Date().toISOString();
+      const changed = [];
+      for (const id of ids) {
+        const item = find(id);
+        if (!item) continue;
+        Object.assign(item, { category: String(category), toSort: '', updatedAt: now });
+        changed.push(item);
+      }
+      if (changed.length) save();
+      return changed;
+    },
+
     // Saves the order you dragged cards into (ids first to last). field:
     // 'order' for the Reading screen, 'shelfOrder' for a Shelf category,
     // 'libraryOrder' for the Library.
@@ -436,6 +465,9 @@ function normalise(raw) {
     telegram: { ...defaults.telegram, ...saved.telegram },
     backup: { ...defaults.backup, ...saved.backup },
   };
+  // A shelf in use before the hints existed has seen enough: no hints for it.
+  settings.hints = Array.isArray(saved.hints) ? saved.hints.filter((h) => typeof h === 'string').slice(0, 50)
+    : items.every(isStarter) ? [] : ['*'];
   delete settings.gdrive; // the old Google Drive sign-in (removed in 2.5.0): its sealed key goes too
   return { version: (raw && raw.version) || 1, categories, items, log, settings };
 }
@@ -490,7 +522,7 @@ function clean(fields) {
   if ('color' in out) out.color = /^#[0-9a-f]{6}$/i.test(String(out.color)) ? String(out.color).toLowerCase() : '';
   if ('later' in out) out.later = /^\d{4}-\d{2}-\d{2}$/.test(String(out.later)) ? String(out.later) : '';
   if ('doneYear' in out) out.doneYear = Math.max(-1, Math.min(3000, Math.trunc(Number(out.doneYear) || 0)));
-  for (const key of ['title', 'url', 'note', 'progress', 'takeaway', 'siteName', 'description', 'image', 'icon', 'fileName', 'author']) {
+  for (const key of ['title', 'url', 'note', 'progress', 'takeaway', 'siteName', 'description', 'image', 'icon', 'fileName', 'author', 'toSort']) {
     if (key in out) out[key] = String(out[key] ?? '').trim();
   }
   if ('file' in out) out.file = out.file ? path.basename(String(out.file)) : '';

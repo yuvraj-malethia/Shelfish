@@ -60,7 +60,7 @@ function renderBook(root) {
       <div class="bp-layout">
         <aside class="bp-side">
           <div class="bp-cover-wrap" style="${bookColor(item)}">
-            <div class="bp-cover" data-action="change-cover" data-id="${id}" title="Choose a different cover">${cover(item, 'fill')}</div>
+            <div class="bp-cover" data-action="change-cover" data-id="${id}" title="Choose a different cover" role="button" tabindex="0">${cover(item, 'fill')}</div>
             ${ribbon(item, 'big')}
           </div>
           ${bookControls(item)}

@@ -11,13 +11,14 @@
   <main id="view"></main>
   <nav class="dock" id="dock" aria-label="Screens"></nav>
 
-  <dialog id="editor"></dialog>
-  <dialog id="categories"></dialog>
-  <dialog id="bulk"></dialog>
-  <dialog id="settings"></dialog>
-  <dialog id="lightbox" class="lightbox"></dialog>
-  <dialog id="welcome"></dialog>
-  <dialog id="about"></dialog>
+  <dialog id="editor" aria-label="Add or edit"></dialog>
+  <dialog id="categories" aria-label="Categories"></dialog>
+  <dialog id="bulk" aria-label="Paste your list"></dialog>
+  <dialog id="settings" aria-label="Settings"></dialog>
+  <dialog id="lightbox" class="lightbox" aria-label="Picture"></dialog>
+  <dialog id="welcome" aria-label="Welcome to Shelfish"></dialog>
+  <dialog id="about" aria-label="About Shelfish"></dialog>
+  <dialog id="import" aria-label="Import bookmarks"></dialog>
   <div class="menu" id="menu" hidden></div>
   <div class="drop-hint" id="drop-hint" hidden>Drop it to add it to your shelf</div>
   <div id="toasts" aria-live="polite"></div>
@@ -33,6 +34,8 @@
   <script src="settings.js"></script>
   <script src="welcome.js"></script>
   <script src="about.js"></script>
+  <script src="import.js"></script>
+  <script src="hints.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

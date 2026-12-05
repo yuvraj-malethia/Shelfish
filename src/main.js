@@ -12,6 +12,7 @@ const { createBackup } = require('./backup');
 const { trimEdges, spineColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate } = require('./updates');
+const { findBrowsers, readChromium, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 
 const QUICK_ADD_KEYS = 'Control+Alt+S';
@@ -312,6 +313,11 @@ function registerHandlers() {
     if (key === 'librarySort' && LIBRARY_SORTS.includes(value)) store.setSetting('librarySort', value);
     if (key === 'libraryShow' && ['all', 'read', 'reading', 'unread'].includes(value)) store.setSetting('libraryShow', value);
     if (key === 'libraryPiles' && typeof value === 'boolean') store.setSetting('libraryPiles', value);
+    if (key === 'hintSeen' && typeof value === 'string' && /^[a-z-]{1,24}$/.test(value)) {
+      const seen = store.getAll().settings.hints || [];
+      if (!seen.includes(value) && seen.length < 50) store.setSetting('hints', [...seen, value]);
+    }
+    if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'welcome' && value === false) {
       store.setSetting('welcome', false);
       store.setSetting('welcomeSeen', true);
@@ -430,6 +436,34 @@ function registerHandlers() {
       properties: ['openDirectory', 'createDirectory'],
     });
     return canceled || !filePaths.length ? backup.status() : backup.setFolder(filePaths[0]);
+  });
+
+  // Bookmarks from the browsers on this PC, or from an exported .html file.
+  handle('bookmarks:browsers', () => findBrowsers().map(({ id, name, count }) => ({ id, name, count })));
+  handle('bookmarks:read', (_e, id) => {
+    const browser = findBrowsers().find((b) => b.id === String(id));
+    return browser ? readChromium(browser.file) : [];
+  });
+  handle('bookmarks:file', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose a bookmarks file exported from your browser',
+      filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !filePaths.length) return null;
+    return readHtml(fs.readFileSync(filePaths[0], 'utf8'));
+  });
+  handle('bookmarks:add', (_e, list) => {
+    const added = store.addItems((Array.isArray(list) ? list : []).filter((b) => /^https?:\/\//i.test(String(b && b.url))).map((b) => ({
+      title: b.title, url: b.url, category: b.category, toSort: b.folder || 'Bookmarks', status: 'want', time: 'quick',
+      ...(b.addedAt ? { createdAt: b.addedAt } : {}),
+    })));
+    for (const item of added) queuePreview(item.id);
+    return added;
+  });
+  handle('items:sort', (_e, ids, category) => {
+    if (!store.getAll().categories.some((c) => c.id === category)) return [];
+    return store.sortItems(Array.isArray(ids) ? ids.map(String) : [], category);
   });
 
   handle('item:save', (_e, input) => {

@@ -1134,3 +1134,56 @@ dialog[open] .sheet { animation: pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .about-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; color: var(--ink-2); font-size: 14px; }
 .about-state .i { flex: none; width: 18px; height: 18px; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* Import bookmarks (import.js): where from, which folders, then sort them */
+.sheet.import { width: min(640px, calc(100vw - 48px)); }
+.imp-body { display: grid; gap: 12px; padding: 18px 24px 22px; }
+.imp-source {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px;
+  border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 15px; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.imp-source:hover { border-color: var(--ink); background: var(--surface-2); }
+.imp-source > .i { flex: none; width: 20px; height: 20px; color: var(--accent-text); }
+.imp-source b { flex: 1; min-width: 0; font-weight: 800; }
+.imp-source .go { color: var(--ink-3); }
+.imp-pick-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.imp-folders { display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.imp-folder {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: var(--bw) solid var(--line);
+  border-radius: var(--r); background: var(--surface); cursor: pointer;
+}
+.imp-folder input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.imp-folder .i { flex: none; width: 18px; height: 18px; color: var(--ink-3); }
+.imp-folder b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.imp-link {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 8px 10px 8px 8px; border: var(--bw) solid var(--line); border-left: 4px solid var(--c); border-radius: var(--r); background: var(--surface);
+}
+.imp-link .lmain b { font-size: 16px; }
+.imp-cats { margin-top: 2px; }
+.imp-folder-too { justify-self: start; }
+.imp-folder-too.on { border-color: var(--accent); color: var(--accent-text); }
+.imp-done { justify-items: center; padding: 34px 24px; }
+.imp-done h3 { margin: 0; font-size: 28px; }
+#sort-links[hidden] { display: none; }
+
+/* One-time hints (hints.js): a small dark bubble beside the feature */
+.tip-bubble {
+  position: fixed; z-index: 60; display: flex; align-items: center; gap: 10px;
+  max-width: min(380px, calc(100vw - 24px)); padding: 10px 12px 10px 14px; border-radius: var(--r);
+  background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; line-height: 1.35;
+  box-shadow: var(--shadow-lg); animation: hint-in 0.25s ease;
+}
+.tip-bubble > .i { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.tip-bubble button {
+  flex: none; padding: 6px 10px; border: 0; border-radius: 999px;
+  background: var(--accent); color: #fff; font-weight: 800; white-space: nowrap;
+}
+.tip-bubble::after {
+  content: ''; position: absolute; left: calc(var(--arrow, 50%) - 7px); width: 14px; height: 14px;
+  background: var(--ink); transform: rotate(45deg); border-radius: 2px;
+}
+.tip-bubble.below::after { top: -6px; }
+.tip-bubble.above::after { bottom: -6px; }
+@keyframes hint-in { from { opacity: 0; } }

@@ -321,6 +321,10 @@ let popoverAnchor = null; // the button that opened the menu
 // button that opened it, the click that follows must not open it again.
 let closedFrom = null;
 let closedAt = 0;
+// Whether the last thing used was the keyboard (then a menu takes the focus).
+let usingKeys = false;
+document.addEventListener('keydown', () => { usingKeys = true; }, true);
+document.addEventListener('pointerdown', () => { usingKeys = false; }, true);
 
 function openPopover(anchor, choices, onPick) {
   if (closedFrom === anchor && performance.now() - closedAt < 600) {
@@ -331,11 +335,12 @@ function openPopover(anchor, choices, onPick) {
   popoverAnchor = anchor;
   const box = document.createElement('div');
   box.className = 'popover';
+  box.setAttribute('role', 'menu');
   // With headings, each heading and its choices is a column, so a long menu
   // spreads sideways and never needs scrolling.
   const columns = choices.some((c) => c.heading);
   if (columns) box.classList.add('cols');
-  box.innerHTML = choices.map((c, i) => c.heading ? `${i ? '</div>' : ''}<div class="pop-col"><div class="pop-head">${esc(c.heading)}</div>` : `<button data-i="${i}" class="${c.on ? 'on' : ''}" ${c.style ? `style="${c.style}"` : ''}>${c.icon ? icon(c.icon) : ''}<span>${esc(c.label)}</span>${c.on ? icon('check', 'tick') : ''}</button>`).join('') + (columns ? '</div>' : '');
+  box.innerHTML = choices.map((c, i) => c.heading ? `${i ? '</div>' : ''}<div class="pop-col"><div class="pop-head">${esc(c.heading)}</div>` : `<button data-i="${i}" class="${c.on ? 'on' : ''}" ${c.on === undefined ? 'role="menuitem"' : `role="menuitemradio" aria-checked="${Boolean(c.on)}"`} tabindex="-1" ${c.style ? `style="${c.style}"` : ''}>${c.icon ? icon(c.icon) : ''}<span>${esc(c.label)}</span>${c.on ? icon('check', 'tick') : ''}</button>`).join('') + (columns ? '</div>' : '');
   document.body.append(box);
   const r = anchor.getBoundingClientRect();
   const width = box.offsetWidth;
@@ -347,11 +352,34 @@ function openPopover(anchor, choices, onPick) {
     const btn = event.target.closest('[data-i]');
     if (!btn) return;
     event.stopPropagation();
+    const back = popoverAnchor;
     closePopover();
+    if (back && back.isConnected && !event.detail) back.focus(); // picked with the keyboard
     onPick(choices[Number(btn.dataset.i)]);
+  });
+  // The keyboard: arrows move, Home/End jump, Esc closes and goes back to the
+  // button, Tab just closes.
+  box.addEventListener('keydown', (event) => {
+    const items = [...box.querySelectorAll('[data-i]')];
+    const at = items.indexOf(document.activeElement);
+    const go = (i) => items[(i + items.length) % items.length]?.focus();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') go(at + 1);
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') go(at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(items.length - 1);
+    else if (event.key === 'Escape') {
+      const back = popoverAnchor;
+      closePopover();
+      back?.focus();
+    } else if (event.key === 'Tab') return closePopover();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
   });
   popover = box;
   requestAnimationFrame(() => box.classList.add('open'));
+  // Opened from the keyboard: the focus goes into the menu, on the chosen one.
+  if (usingKeys) (box.querySelector('[data-i].on') || box.querySelector('[data-i]'))?.focus();
 }
 
 function closePopover() {
@@ -372,6 +400,25 @@ document.addEventListener('mousedown', (event) => {
 document.addEventListener('scroll', (event) => {
   if (popover && !popover.contains(event.target)) closePopover();
 }, true);
+
+// --- For screen readers -----------------------------------------------------
+// Chips say which one is on, and buttons that open a menu say so. Kept in step
+// with the page by one watcher, so no screen has to remember it.
+let ariaQueued = false;
+function syncAria() {
+  ariaQueued = false;
+  for (const b of document.querySelectorAll('.seg > button, .seg.wrap > button')) {
+    const on = String(b.classList.contains('on'));
+    if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
+  }
+  for (const b of document.querySelectorAll('[data-action$="-menu"]:not([aria-haspopup])')) b.setAttribute('aria-haspopup', 'menu');
+}
+new MutationObserver(() => {
+  if (!ariaQueued) {
+    ariaQueued = true;
+    queueMicrotask(syncAria);
+  }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
 // --- Toasts ----------------------------------------------------------------
 function toast(message, action) {

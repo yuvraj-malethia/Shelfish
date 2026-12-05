@@ -53,7 +53,7 @@ function guessFromTitle(title) {
     const own = titleWords(c.name).filter((w) => words.includes(w)).length;
     scores.set(c.id, own * (BUILT_IN.has(c.id) ? 1 : 3));
   }
-  editor.wordIndex ||= state.data.items.filter((item) => item.id !== editor.item.id)
+  editor.wordIndex ||= state.data.items.filter((item) => item.id !== editor.item?.id) // (also used by Import bookmarks, with no editor open)
     .map((item) => ({ category: item.category, words: new Set(titleWords(`${item.title} ${item.tags.join(' ')}`)) }));
   for (const w of words) {
     const seen = editor.wordIndex.filter((entry) => entry.words.has(w) && scores.has(entry.category));

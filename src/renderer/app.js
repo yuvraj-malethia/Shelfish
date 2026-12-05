@@ -24,11 +24,12 @@ const DOCK = [['home', 'Home'], ['reading', 'Reading'], ['shelf', 'Shelf'], ['lo
 function render() {
   $('#dock').innerHTML = DOCK.map(([view, label]) => {
     const on = state.view === view || (state.view === 'book' && view === 'reading');
-    return `<button class="${on ? 'on' : ''}" data-nav="${view}" title="${label} (${DOCK.findIndex(([v]) => v === view) + 1})">${icon(on ? `${view}-on` : view)}<span>${label}</span></button>`;
+    return `<button class="${on ? 'on' : ''}" data-nav="${view}" ${on ? 'aria-current="page"' : ''} title="${label} (${DOCK.findIndex(([v]) => v === view) + 1})">${icon(on ? `${view}-on` : view)}<span>${label}</span></button>`;
   }).join('');
   if (state.view !== 'book') closeLookCard();
   VIEWS[state.view]($('#view'));
   markOverflow();
+  hintSoon();
 }
 
 // Tab rows that don't fit scroll sideways; a fade on the edge says there's more.
@@ -209,6 +210,7 @@ document.addEventListener('click', (event) => {
     case 'bulk': return openBulk();
     case 'change-cover': return changeCover(id);
     case 'inbox-keep': return keepInbox();
+    case 'sort-links': return openSorter();
     case 'library-look': return setLibrary('libraryLook', el.dataset.look);
     case 'library-view': return openLibraryView(el);
     case 'reading-tab':
@@ -292,6 +294,7 @@ document.addEventListener('keydown', (event) => {
   } else if (key === 'enter') {
     if (target.matches('.book-cover, .cc-cover')) openBook(target.dataset.id);
     else if (target.matches('.card, .lrow, .done-card')) target.click();
+    else if (target.matches('[role="button"][data-action]')) target.click(); // e.g. the cover on a book's page
     else if (onHomeView && !target.closest('button')) $('.poster-actions .primary')?.click();
   } else if (key === 'd' && onHomeView && state.current) markDone(state.current);
   else if (key === 'e' && onHomeView && state.current) openEditor(findItem(state.current));
@@ -366,6 +369,7 @@ const MENU = [
   ['categories', 'tags', 'Edit categories'],
   ['refresh', 'refresh', 'Refresh link previews'],
   ['export', 'download', 'Export shelf'],
+  ['bookmarks', 'bookmark', 'Import bookmarks'],
   ['import', 'upload', 'Import a file'],
   ['folder', 'folder', 'Show data file'],
   ['about', 'info', 'About Shelfish'],
@@ -416,6 +420,10 @@ document.addEventListener('click', async (event) => {
   try {
     switch (item.dataset.menu) {
       case 'welcome':
+        // Asking how it works: the hints may show again too.
+        state.data.settings.hints = [];
+        hints.shown.clear();
+        shelf.setSetting('hintsReset', true);
         return openWelcome();
       case 'examples': {
         const { data, removed } = await shelf.startEmpty();
@@ -429,6 +437,8 @@ document.addEventListener('click', async (event) => {
           },
         });
       }
+      case 'bookmarks':
+        return openImport();
       case 'settings':
         return openSettings();
       case 'categories':

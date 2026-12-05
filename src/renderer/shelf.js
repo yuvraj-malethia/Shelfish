@@ -37,6 +37,7 @@ function renderShelf(root) {
           <div class="seg" id="status-seg"></div>
           <span class="spacer"></span>
           <span class="muted" id="match-count"></span>
+          <button class="pill-btn small" data-action="sort-links" id="sort-links" hidden title="Give each imported link its category">${icon('bookmark')}<span></span></button>
           <button class="pill-btn small" data-action="categories" title="Rename, recolour, hide or reorder categories">${icon('tags')}Edit categories</button>
         </div>
         <div id="shelf-body"></div>
@@ -77,6 +78,9 @@ function fillShelf() {
   markOverflow();
   $('#status-seg').innerHTML = STATUS_FILTERS.map(([value, label]) =>
     `<button class="${status === value ? 'on' : ''}" data-action="status-filter" data-status="${value}">${label}</button>`).join('');
+  const toSort = waitingToSort().length;
+  $('#sort-links').hidden = !toSort;
+  $('#sort-links span').textContent = `Sort ${toSort} ${toSort === 1 ? 'link' : 'links'}`;
   $('#match-count').textContent = query ? `${pool.length} ${pool.length === 1 ? 'match' : 'matches'}` : '';
 
   const shown = category === 'all' ? cats : cats.filter((c) => c.id === category);

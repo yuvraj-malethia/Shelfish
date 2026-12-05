@@ -154,7 +154,7 @@ function buildSampleShelf(dir) {
     categories: CATEGORIES.map((c) => ({ ...c })),
     items,
     log,
-    settings: { ...defaultSettings(), welcomeSeen: true, weeklyGoal: 3, libraryLook: 'years' },
+    settings: { ...defaultSettings(), welcomeSeen: true, weeklyGoal: 3, libraryLook: 'years', hints: ['*'] },
   };
   fs.writeFileSync(path.join(dir, 'shelf.json'), JSON.stringify(data, null, 2));
   return data;
