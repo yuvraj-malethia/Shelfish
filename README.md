@@ -28,7 +28,7 @@ or Google Drive, it offers to bring that shelf back.
 ## Why you can trust it
 
 - **Your shelf stays on your PC**: no account, no server, no tracking. It's
-  one file in `%APPDATA%\Shelfish` that you can export, back up or delete.
+  one folder, `%APPDATA%\Shelfish`, that you can export, back up or delete.
 - **Open source** under the [MIT license](LICENSE): every line is here to
   read. See [Privacy](#privacy) for exactly what goes out, and
   [SECURITY.md](SECURITY.md) for how it's locked down.
