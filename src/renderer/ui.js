@@ -1,0 +1,401 @@
+// Small shared helpers for the window: icons, escaping, dates, covers, cards,
+// ribbons and toasts. Every screen builds HTML strings with these.
+// ICONS comes from icons.js (generated from Phosphor by scripts/build-assets.js).
+//
+// The Bookmark look: calm grey surfaces, condensed caps for titles and
+// numbers (.cond), one orange accent, and three book objects with one job each:
+// the ribbon (your place), page flags (tabs and moments) and spines/face-out
+// covers (finished books).
+
+const CATEGORY_ICONS = ['compass', 'headphones', 'book', 'tv', 'bulb', 'palette', 'pin', 'music', 'pen', 'code', 'heart', 'globe', 'flask',
+  'cube', 'guitar', 'piano', 'mic', 'film', 'brush', 'camera2', 'game', 'chef', 'plant', 'run', 'barbell', 'puzzle', 'brain', 'atom', 'translate'];
+// Ready-made category colours (the colour picker can also give any other).
+const COLORS = ['teal', 'plum', 'amber', 'red', 'blue', 'olive', 'rose', 'slate'];
+
+// owned = Not now: a book you have and aren't reading now (keeps your page if you started).
+const STATUS_LABELS = { want: 'Want to', doing: 'In progress', done: 'Done', ref: 'Reference', owned: 'Not now' };
+const STATUS_ICONS = { want: 'circle', doing: 'hourglass', done: 'check-circle', ref: 'bookmark', owned: 'shelf' };
+const TIME_LABELS = { quick: 'A few minutes', medium: 'Half an hour', long: 'An evening' };
+const TIME_SHORT = { quick: '5 min', medium: '30 min', long: 'Evening' };
+const UNIT_SHORT = { page: 'p.', chapter: 'ch', volume: 'vol' };
+const UNIT_WORDS = { page: 'pages', chapter: 'chapters', volume: 'volumes' };
+
+function icon(name, cls = '') {
+  return `<svg class="i ${cls}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+}
+
+// The ways to save something, for an empty shelf (Home and the Shelf).
+function firstSteps() {
+  return `
+    <div class="first-steps">
+      <span class="tag">${icon('link')}Copy a link, press N</span>
+      <span class="tag">${icon('paperclip')}Drop or paste a file</span>
+      <span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>
+    </div>`;
+}
+
+function esc(text) {
+  return String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function $(selector, root = document) {
+  return root.querySelector(selector);
+}
+
+// --- Dates -----------------------------------------------------------------
+const DAY = 86_400_000;
+
+// Later: something put off until a day ('YYYY-MM-DD'). Before it, it's parked
+// (Home leaves it alone); from that day on it's due (Home deals it first).
+function isParked(item) {
+  return Boolean(item.later) && item.later > dayKey(new Date());
+}
+
+function isDue(item) {
+  return Boolean(item.later) && item.later <= dayKey(new Date()) && item.status !== 'done' && item.status !== 'ref';
+}
+
+// The quick choices: [label, 'YYYY-MM-DD']. The weekend is the coming
+// Saturday (Sunday if it's Saturday today); next week is next Monday.
+function laterChoices() {
+  const from = (days) => dayKey(Date.now() + days * DAY);
+  const weekday = new Date().getDay(); // 0 = Sunday
+  const toSaturday = weekday === 6 ? 1 : 6 - weekday;
+  return [['Tomorrow', from(1)], ['In 3 days', from(3)], ['This weekend', from(toSaturday)], ['Next week', from(((8 - weekday) % 7) || 7)]];
+}
+
+// "today", "tomorrow", "Sat 31 Oct"
+function laterLabel(day) {
+  if (day <= dayKey(new Date())) return 'today';
+  if (day === dayKey(Date.now() + DAY)) return 'tomorrow';
+  return shortDate(day);
+}
+
+function shortDate(day) {
+  return new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function laterTag(item) {
+  if (!item.later || ['done', 'ref', 'owned'].includes(item.status)) return '';
+  return isDue(item)
+    ? `<span class="tag later due" title="You saved this for ${esc(laterLabel(item.later))}">${icon('hourglass')}For today</span>`
+    : `<span class="tag later" title="Put off with Later: comes back on Home then">${icon('hourglass')}Back ${esc(laterLabel(item.later))}</span>`;
+}
+
+function dayKey(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function daysSince(iso) {
+  return iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / DAY) : 0;
+}
+
+function timeAgo(iso) {
+  const days = Math.floor(daysSince(iso));
+  if (days < 1) {
+    const hours = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
+    return hours < 1 ? 'just now' : hours === 1 ? 'an hour ago' : `${hours} hours ago`;
+  }
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return 'last week';
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 365) return `${Math.floor(days / 30)} months ago`;
+  return days < 730 ? 'a year ago' : `${Math.floor(days / 365)} years ago`;
+}
+
+// "Saturday night", "Monday morning"
+function momentTitle(date = new Date()) {
+  const h = date.getHours();
+  const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+  return `${date.toLocaleDateString('en-GB', { weekday: 'long' })} ${part}`;
+}
+
+// --- Items -----------------------------------------------------------------
+function categoryOf(item) {
+  return state.data.categories.find((c) => c.id === item.category)
+    || { id: item.category, name: 'Other', color: 'slate', icon: 'globe', home: true };
+}
+
+// A book's colour: the one you picked, else its category's.
+function bookColor(item) {
+  return item.color ? `--c: ${item.color}` : colorVar(categoryOf(item).color);
+}
+
+function onHome(item) {
+  return categoryOf(item).home !== false && visible(item);
+}
+
+// Hidden categories (for when someone else uses the app) stay out of every
+// screen until "Show hidden categories" is switched on in the menu.
+function visible(item) {
+  return state.showHidden || !categoryOf(item).hidden;
+}
+
+function visibleCategories() {
+  return state.data.categories.filter((c) => state.showHidden || !c.hidden);
+}
+
+// A category colour is one of the named ones or any #rrggbb from the picker.
+function colorValue(color) {
+  if (/^#[0-9a-f]{6}$/i.test(color || '')) return color;
+  return `var(--${COLORS.includes(color) ? color : 'slate'})`;
+}
+
+function colorVar(color) {
+  return `--c: ${colorValue(color)}`;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function fileUrl(name) {
+  return `shelf-file://files/${encodeURIComponent(name)}`;
+}
+
+function isImageFile(name) {
+  return /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(name || '');
+}
+
+function hash(text) {
+  let h = 2166136261;
+  for (const ch of String(text)) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return h >>> 0;
+}
+
+// YouTube's hqdefault thumbnail is 4:3 with black bars; mqdefault is the same
+// picture in 16:9 without them.
+function pictureSrc(src) {
+  return String(src || '').replace(/(ytimg\.com\/vi\/[^/]+\/)hqdefault\.jpg/, '$1mqdefault.jpg');
+}
+
+// The picture of an item, whole, on its category colour: a book cover stands,
+// a site's preview sits uncropped, a small logo becomes an app icon. Without a
+// picture the category icon is shown on the colour.
+function cover(item, cls = '') {
+  if (!item.image) return `<div class="cover plain ${cls}">${icon(categoryOf(item).icon)}</div>`;
+  let kind = '';
+  if (item.kind) kind = 'bookcover';
+  else if (/^https?:/i.test(item.image)) kind = 'site';
+  else kind = 'shot';
+  return `<div class="cover ${kind} ${cls}"><img src="${esc(pictureSrc(item.image))}" alt="" loading="lazy" draggable="false" data-cover="${esc(item.id || '')}"></div>`;
+}
+
+// A picture that fails to load becomes the category icon; small ones (site
+// logos) are shown like an app icon instead of being stretched.
+document.addEventListener('error', (event) => {
+  const img = event.target;
+  if (img.tagName !== 'IMG') return;
+  if (img.classList.contains('favicon')) return img.remove();
+  if (img.dataset.cover === undefined) return;
+  const item = state.data.items.find((it) => it.id === img.dataset.cover) || {};
+  img.parentElement.classList.add('plain');
+  img.parentElement.classList.remove('site', 'bookcover', 'shot');
+  img.replaceWith(document.createRange().createContextualFragment(icon(categoryOf(item).icon || 'globe')));
+}, true);
+
+document.addEventListener('load', (event) => {
+  const img = event.target;
+  // A logo is small and roughly square; a video thumbnail (320x180) is not.
+  const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  if (img.tagName === 'IMG' && img.dataset.cover !== undefined
+    && !img.parentElement.classList.contains('bookcover') && img.naturalWidth < 320 && ratio > 0.7 && ratio < 1.45) {
+    img.parentElement.classList.add('is-logo');
+  }
+}, true);
+
+function stars(rating) {
+  if (!rating) return '';
+  let out = `<span class="stars" aria-label="${rating} out of 5">`;
+  for (let i = 1; i <= 5; i++) out += icon('star', i <= rating ? 'on' : '');
+  return out + '</span>';
+}
+
+// --- Books and manga: the ribbon --------------------------------------------
+function percent(item) {
+  return item.total ? Math.min(100, Math.round((item.at / item.total) * 100)) : 0;
+}
+
+// The ribbon hanging from a cover: its length is how far you are (with no
+// total, e.g. a series still running, it's the same medium length for all),
+// the number is your place, and a tap moves you on by one (with Undo).
+// A book you haven't started has no ribbon yet: it has a Start button.
+function ribbon(item, cls = '') {
+  if (!item.kind || item.status === 'done' || item.status === 'want' || item.status === 'owned') return '';
+  const unit = UNIT_SHORT[item.unit] || '';
+  const len = item.total ? percent(item) : 40;
+  const tip = `${UNIT_WORDS[item.unit] || 'Place'}: ${item.at}.${item.total ? '' : ' No total yet.'} Tap for +1`;
+  return `<button class="ribbon ${cls}" style="--len:${len}%" data-action="ribbon" data-id="${esc(item.id)}" title="${esc(tip)}" aria-label="${esc(`${item.title}, ${unit} ${item.at}. Add one`)}">
+    <small>${unit}</small><b>${item.at || 0}</b></button>`;
+}
+
+// "ch 59 of 232", "ch 216, still running", "p. 180 of 456"
+function placeText(item) {
+  const unit = UNIT_SHORT[item.unit] || '';
+  if (!item.at) return item.total ? `${item.total} ${UNIT_WORDS[item.unit]}` : 'Not started';
+  return item.total ? `${unit} ${item.at} of ${item.total}` : `${unit} ${item.at}, still running`;
+}
+
+// --- Cards -----------------------------------------------------------------
+// The colour card: the picture whole on the category colour, then the full
+// title, where it's from, and a status chip you can click to change.
+// Hovering shows the quick actions: Open, Done (Not done on a finished one), Move, Edit.
+function tile(item, cls = '') {
+  const cat = categoryOf(item);
+  const id = esc(item.id);
+  const preview = cls.includes('preview');
+  const site = item.siteName || hostOf(item.url) || (item.file ? (item.file.toLowerCase().endsWith('.pdf') ? 'PDF' : 'File') : '');
+  const tags = [];
+  if (item.inbox) tags.push(`<span class="tag new">${icon('telegram')}New</span>`);
+  if (item.kind && item.at && item.status !== 'want') tags.push(`<span class="tag place">${esc(UNIT_SHORT[item.unit] || '')} ${item.at}</span>`);
+  else if (item.status === 'doing' && item.progress) tags.push(`<span class="tag place">${esc(item.progress)}</span>`);
+  if (item.status === 'done' && item.rating) tags.push(stars(item.rating));
+  tags.push(laterTag(item));
+  const bump = item.status === 'doing' && !item.kind && /\d/.test(item.progress)
+    ? `<button class="tag bump" data-action="bump" data-id="${id}" title="Add one to your progress">+1</button>` : '';
+  return `
+    <article class="card ${item.status} ${item.kind ? 'is-book' : ''} ${cls}" style="${colorVar(cat.color)}"
+      data-action="${item.kind && !preview ? 'book' : 'edit'}" data-id="${id}" tabindex="0">
+      <div class="card-pic">${cover(item, 'fill')}${preview ? '' : quickActions(item)}</div>
+      <div class="card-body">
+        <span class="cflag">${icon(cat.icon)}${esc(cat.name)}</span>
+        <h3>${esc(item.title || hostOf(item.url) || 'Untitled')}</h3>
+        <div class="card-meta">
+          ${tags.join('')}${bump}
+          ${preview ? '' : statusChip(item)}
+          ${site ? `<span class="host">${esc(site)}</span>` : ''}
+        </div>
+      </div>
+    </article>`;
+}
+
+// Open, Done, Move to category and Edit, shown on hover.
+function quickActions(item) {
+  const id = esc(item.id);
+  return `<div class="quick">
+    ${item.url || item.file ? `<button class="qa" data-action="open" data-id="${id}" title="Open">${icon('play')}</button>` : ''}
+    ${item.status === 'done' ? `<button class="qa" data-action="undone" data-id="${id}" title="Not done after all">${icon('undo')}</button>`
+    : item.status !== 'ref' ? `<button class="qa" data-action="done" data-id="${id}" title="Mark as done">${icon('check')}</button>` : ''}
+    <button class="qa" data-action="move-menu" data-id="${id}" title="Move to another category">${icon('move')}</button>
+    <button class="qa" data-action="edit" data-id="${id}" title="Edit">${icon('pencil')}</button>
+  </div>`;
+}
+
+// The status, always visible; clicking opens Want to / In progress / Done / Reference.
+function statusChip(item) {
+  return `<button class="status-chip s-${item.status}" data-action="status-menu" data-id="${esc(item.id)}" title="Change status">
+    ${icon(STATUS_ICONS[item.status] || 'circle')}${STATUS_LABELS[item.status] || 'Want to'}${icon('caret-down', 'caret')}</button>`;
+}
+
+// Every screen starts with this: a big condensed title, then the menu and add buttons.
+function pageHead(title, tools = '') {
+  return `
+    <header class="page-head">
+      <h1 class="cond">${esc(title)}</h1>
+      <div class="head-tools">
+        ${tools}
+        <button class="round-btn" data-action="menu" title="More">${icon('more')}</button>
+        <button class="add-btn" data-action="add" title="Add (N)">${icon('plus')}</button>
+      </div>
+    </header>`;
+}
+
+// The weekly goal as three squares, filled for the days you picked something.
+function goalSquares(done, goal) {
+  let out = '';
+  for (let i = 0; i < goal; i++) out += `<i class="${i < done ? 'on' : ''}"></i>`;
+  return `<span class="squares">${out}</span>`;
+}
+
+// --- Small menus (status, move) ------------------------------------------------
+// A list of choices under the button that opened it; picking one runs onPick.
+let popover = null;
+let popoverAnchor = null; // the button that opened the menu
+// The mouse going down outside a menu closes it; when that was on the very
+// button that opened it, the click that follows must not open it again.
+let closedFrom = null;
+let closedAt = 0;
+
+function openPopover(anchor, choices, onPick) {
+  if (closedFrom === anchor && performance.now() - closedAt < 600) {
+    closedFrom = null;
+    return; // a second click on the same button: the menu stays closed
+  }
+  closePopover();
+  popoverAnchor = anchor;
+  const box = document.createElement('div');
+  box.className = 'popover';
+  // With headings, each heading and its choices is a column, so a long menu
+  // spreads sideways and never needs scrolling.
+  const columns = choices.some((c) => c.heading);
+  if (columns) box.classList.add('cols');
+  box.innerHTML = choices.map((c, i) => c.heading ? `${i ? '</div>' : ''}<div class="pop-col"><div class="pop-head">${esc(c.heading)}</div>` : `<button data-i="${i}" class="${c.on ? 'on' : ''}" ${c.style ? `style="${c.style}"` : ''}>${c.icon ? icon(c.icon) : ''}<span>${esc(c.label)}</span>${c.on ? icon('check', 'tick') : ''}</button>`).join('') + (columns ? '</div>' : '');
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect();
+  const width = box.offsetWidth;
+  const left = Math.min(window.innerWidth - width - 12, Math.max(12, r.left));
+  const below = r.bottom + 6 + box.offsetHeight < window.innerHeight;
+  box.style.left = `${left}px`;
+  box.style.top = `${below ? r.bottom + 6 : Math.max(12, r.top - box.offsetHeight - 6)}px`;
+  box.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-i]');
+    if (!btn) return;
+    event.stopPropagation();
+    closePopover();
+    onPick(choices[Number(btn.dataset.i)]);
+  });
+  popover = box;
+  requestAnimationFrame(() => box.classList.add('open'));
+}
+
+function closePopover() {
+  popover?.remove();
+  popover = null;
+  popoverAnchor = null;
+}
+
+document.addEventListener('mousedown', (event) => {
+  if (popover && !event.target.closest('.popover')) {
+    closedFrom = popoverAnchor && popoverAnchor.contains(event.target) ? popoverAnchor : null;
+    closedAt = performance.now();
+    closePopover();
+  }
+}, true);
+// The page scrolling moves the button away, so the menu closes; scrolling
+// inside the menu itself doesn't.
+document.addEventListener('scroll', (event) => {
+  if (popover && !popover.contains(event.target)) closePopover();
+}, true);
+
+// --- Toasts ----------------------------------------------------------------
+function toast(message, action) {
+  // With a dialog open (the picture viewer, Settings) the toast goes inside it,
+  // or it would sit behind it.
+  const dlg = document.querySelector('dialog[open]');
+  let box = $('#toasts');
+  if (dlg) {
+    box = dlg.querySelector(':scope > .toasts') || dlg.appendChild(document.createElement('div'));
+    box.className = 'toasts';
+  }
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span>${esc(message)}</span>`;
+  if (action) {
+    const btn = document.createElement('button');
+    btn.textContent = action.label;
+    btn.onclick = () => {
+      el.remove();
+      action.run();
+    };
+    el.append(btn);
+  }
+  box.append(el);
+  setTimeout(() => el.classList.add('out'), action ? 5500 : 2600);
+  setTimeout(() => el.remove(), action ? 6000 : 3000);
+}

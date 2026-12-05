@@ -1,0 +1,19 @@
+name: Report a problem
+description: Something in Shelfish didn't work.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Shelfish did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from Shelfish
+      description: About Shelfish > Report a problem copies these for you. Paste them here (Ctrl+V). They hold the version, Windows version and recent errors, never your items. Look them over before sending.
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,702 @@
+# Shelfish
+
+A calm Windows app for everything worth your free time: links from reels,
+videos, podcasts, articles, courses, PDFs, screenshots, books and manga. You
+open it **instead of scrolling**, and it hands you **one thing** to look at.
+Books and manga get real covers, a ribbon that marks your place, a page each
+for quotes and characters, and a Library that looks like a real bookshelf,
+with every book at its true size.
+
+It's built for one person (its author), runs entirely on your own PC, has no
+account and no server, and stays light (about 165 MB of memory).
+
+![Home in dark mode](docs/screenshots/dark-home.jpg)
+
+> Version **2.5.0**. Until 2.3.0 the app was called **Shelf Bookmark**; the
+> first start of Shelfish copies that shelf over (the old folder is only read).
+> The ... menu has **About Shelfish**: What's new, Check for updates, Report a
+> problem (the details are copied for you to paste) and the error log.
+
+## Contents
+
+- [Why it exists](#why-it-exists)
+- [The screens at a glance](#the-screens-at-a-glance)
+- [Home](#home)
+- [Adding things](#adding-things)
+- [Statuses: what each one means](#statuses-what-each-one-means)
+- [Later: not now, but not never](#later-not-now-but-not-never)
+- [Reading](#reading)
+- [Library: your whole collection](#library-your-whole-collection)
+- [A book's page](#a-books-page)
+- [Shelf](#shelf)
+- [Log](#log)
+- [The Add / Edit dialog](#the-add--edit-dialog)
+- [Phone inbox and backups](#phone-inbox-and-backups)
+- [Small things worth knowing](#small-things-worth-knowing)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Install and update](#install-and-update)
+- [Your data](#your-data)
+- [Privacy](#privacy)
+- [For developers](#for-developers)
+- [Troubleshooting](#troubleshooting)
+- [Version history](#version-history)
+
+---
+
+## Why it exists
+
+Saving things is easy; coming back to them is not. Most "read later" apps are
+long lists that make you feel behind. Shelf does the opposite:
+
+- **It deals one card**, like a card from a deck, chosen for how much time
+  you have tonight. Things saved long ago and never opened come up more
+  often, so they surface instead of sinking.
+- **It is meant to be fun to come back to**: bold colour cards, page-flag
+  tabs, a ribbon you tap to move your place, a Library you enjoy looking at.
+- **It stays out of the way**: no notifications by default, no streak guilt,
+  no feed. A weekly goal (you pick how many days) is the only nudge.
+
+## The screens at a glance
+
+| | |
+|---|---|
+| **Home**: tonight's pick and rows to browse | **Reading**: books and manga in progress |
+| ![Home](docs/screenshots/light-home.jpg) | ![Reading](docs/screenshots/dark-reading.jpg) |
+| **Library**: every book, here as spines | **A book's page**: moments, characters, gallery |
+| ![Library spines](docs/screenshots/dark-library-spines.jpg) | ![Book page](docs/screenshots/dark-book-page.jpg) |
+| **Shelf**: everything saved, by category | **Log**: your week, a six-month calendar, finished things |
+| ![Shelf](docs/screenshots/dark-shelf.jpg) | ![Log](docs/screenshots/dark-log.jpg) |
+
+The dock at the bottom switches screens (keys **1 2 3 4**). Every screen has
+the same header: a big condensed title, the **...** menu and the **+** (Add)
+button. Light and dark follow Windows, or can be fixed in the menu.
+
+---
+
+## Home
+
+![Home in light mode](docs/screenshots/light-home.jpg)
+
+- **The title is the moment**: "Wednesday evening", "Sunday morning".
+- **Tonight's pick** is a framed poster: category or Book/Manga chip, how long
+  it takes (or your place in a book), for "today" if you put it off with
+  Later, the title, why you saved it (or how many pages are left), and one row
+  of buttons:
+  - **Open** (opens the link, the file, or a manga at the exact chapter: "Read
+    ch 217"), **Another** (Space), **Done** (D), **Later** (the hourglass, L)
+    and **Edit** (E). Enter presses Open.
+  - A long site name shortens with "..." so the buttons always stay on one row.
+- **How long have you got?**: A few minutes / Half an hour / An evening /
+  Surprise me. Picking one always deals a new card that fits.
+- **How the deal works**: older and never-opened things weigh more, things in
+  progress a little more, and the last few cards aren't repeated. Things you
+  saved for today (Later) come first.
+- **The weekly goal pill** (top right) shows "2 of your 7-day goal" as squares.
+  Opening, finishing, moving your place in a book, or writing a note counts.
+
+![Home rows](docs/screenshots/light-home-rows.jpg)
+
+Rows under the poster (each item appears in only one row):
+
+- **From your phone**: links and photos sent from Telegram, with **Keep all**.
+- **Keep going**: books and manga in progress, with their ribbons (tap a
+  ribbon: +1 page or chapter, with Undo).
+- **Also in progress**: other things you started (a course, a series), with a
+  **+1** chip that turns "ep 4" into "ep 5".
+- **Quick ones**: few-minute things, shuffled once a day.
+- **Saved and forgotten**: saved a month or more ago and never opened.
+- **Pick your next book**: appears only when you're reading nothing; it shows
+  your Up next books in your order. While you are reading something, Up next
+  books stay off Home on purpose.
+
+Categories can be switched off for Home (Web design is off by default: it's
+a toolbox, not something to scroll). References and books set to Not now never
+come up on Home.
+
+## Adding things
+
+- **Copy a link, press N** (or **+**, or a drawer's **+ Add** on the Shelf):
+  the link is already filled in. If it's already on your shelf, the box opens
+  empty and says so.
+- **Ctrl+Alt+S from any app** while Shelf is open: adds the copied link, or a
+  screenshot you just took with Win+Shift+S.
+- **Ctrl+V** in Shelf: a copied screenshot becomes an item; a copied link opens
+  Add.
+- **Drop** a file (PDF, picture) or a link from the browser onto the window.
+- **The link fills itself in**: title, picture, site name and description are
+  read from the page (YouTube and Vimeo through oEmbed).
+- **A new category on the spot**: "+ New" at the end of Add/Edit's
+  Category row; type a name, press Enter, and it's made and picked (set its
+  icon and colour later in Edit categories).
+- **Category and length are guessed**, until you pick them yourself:
+  - from the address (YouTube -> Watch, a podcast -> Listen, a course -> Learn,
+    Dribbble/Figma -> Web design, and so on);
+  - **from the title's words**: "How to learn **Japanese** so FAST" goes to your
+    Japanese category, not Learn. Names of categories you made count most;
+    built-in names like "learn" or "watch" count little (they're everyday
+    words); words you've used in a category before count too, but only once
+    they appear in two or more things there. When it isn't clear, it guesses
+    nothing. It says what it guessed ("Put in Japanese, going by the title").
+  - Adding inside a category (a drawer's + Add, Reading's Add) keeps that
+    category, whatever the link looks like.
+- **Paste your list** (Reading screen) adds many books or manga at once, one
+  per line. See [Reading](#reading).
+
+## Statuses: what each one means
+
+| Status | Means | Where it shows |
+|---|---|---|
+| **Want to** | You'd like to get to it. For books: **Up next**, decided to read after the current one | Home, Shelf (Not done), Reading (Up next), Library |
+| **In progress** | Started | Home (Keep going), Shelf, Reading, Library |
+| **Done** | Finished | Shelf (Done), Library, Log |
+| **Reference** | A bookmark you keep, nothing to do (docs, a cheat sheet) | Shelf (Reference) only; never on Home |
+| **Not now** | A book you have and aren't reading now; never started, or paused part-way (it keeps your page). Books and manga only | Library only; never on Home, Reading or Not done. **Continue reading** brings it back |
+
+Change a status from the chip on any card, the Book page, or Edit. A finished
+card has a **Not done** quick action for a mis-click: it goes back to In
+progress (if you'd got somewhere) or Want to, and if you marked it done today
+that day stops counting in the Log.
+
+## Later: not now, but not never
+
+![Later menu](docs/screenshots/light-later-menu.jpg)
+
+For "I want to watch this, but I'm studying for two days":
+
+- On Home press the **hourglass** (or **L**): Tomorrow, In 3 days, This weekend,
+  Next week, or Pick a day. Or set **Come back to it** in Edit.
+  **Remove the day** (in the same menu) cancels it.
+- Until that day it stays off Home and its card says "Back Sat 31 Oct".
+- On the day it's **dealt first**, marked **For today**, even from a category
+  that's switched off for Home (but never from a hidden one).
+- If the Telegram bot is set up here and Shelf is open that day, your phone
+  gets one message listing what you saved for today.
+- Opening it, finishing it, or making it a Reference clears the day.
+
+## Reading
+
+![Reading](docs/screenshots/light-reading.jpg)
+
+Your books and manga in progress (**Reading now**) and **Up next**, with real
+covers. Filter **All / Books / Manga** at the top right.
+
+- **The ribbon** on each cover is your place: its length is how far you are
+  (when the total is known; a series still running gets a medium length), the
+  number is where you are, and a tap moves you on by one, with Undo. A book you
+  haven't started has no ribbon; it has **Start reading**.
+- **- and +** under a cover step by exactly one page or chapter (never past the
+  end); click the number to type it.
+- **Reading link that follows you**: give a manga the link to the chapter
+  you're on (".../one-punch-man-chapter-216/"); when you press +, the number in
+  the link moves too, so the round play button on the cover always opens your
+  chapter. Only the path changes, never the site's address. If a site puts no
+  chapter number in its links, the Book page says the link won't follow.
+- **Drag covers** to arrange Reading now and Up next.
+- Hover a cover for **Edit** and **Choose a different cover**.
+- **Covers are found for you** (no keys needed): Apple Books first (forgiving:
+  "harry potter 3" finds Prisoner of Azkaban), AniList for manga series, Open
+  Library for page counts. Covers are downloaded into your shelf, so they work
+  offline.
+- Monthly stats in one line: pages and chapters read this month, days you read.
+
+**Paste your list** adds many at once, one per line:
+
+![Paste your list](docs/screenshots/dark-paste-your-list.jpg)
+
+- `Berserk - 120`, `Vagabond ch 180 / 327`, `X 120 of 310`, `vol 12 ch 85`,
+  `Atomic Habits p. 45` (a line with "p." is always a book), `1984`.
+- `Dune — Frank Herbert` fills in the author too.
+- Choose **Reading now**, **Want to read**, **Already finished** (each line gets
+  its own year: this year, past years or Earlier) or **Not now**.
+- Covers are found for all of them afterwards.
+
+## Library: your whole collection
+
+The Library holds **every book and manga you have**, whatever its status:
+finished, being read, Up next, and Not now. Statistics in one line: books
+read, pages, chapters, and how many you haven't read yet.
+
+**Three looks** (top right):
+
+| By year | One shelf, by size |
+|---|---|
+| ![By year](docs/screenshots/light-library-by-year.jpg) | ![One shelf by size](docs/screenshots/dark-library-one-shelf-by-size.jpg) |
+
+- **By year**: face-out covers on a shelf per section: **Reading now**, **Up
+  next**, each year you finished books in, **Earlier** (before Shelf), and
+  **Not now**. Under each book: its stars, "Reading, p. 65 of 471",
+  "Up next", "Not now" or "Not now, p. 180 of 456".
+- **One shelf**: everything together.
+- **Spines**: books standing spine-out, like a real bookcase.
+
+![Spines with a cover shown on hover](docs/screenshots/dark-library-spine-hover.jpg)
+
+**Spines**, in detail:
+
+- Each spine is painted in **its cover's main colour** (the colour covering
+  most of the cover, strong colours preferred over greys), or a colour you
+  pick yourself.
+- The title runs down the spine in white or near-black, whichever has more
+  contrast with that colour (measured, not guessed).
+- Height and thickness come from the book's real size; thickness is drawn a
+  little wider than life so the title fits.
+- **Hover any book** (standing or lying) and it lifts, with its cover shown
+  beside it.
+- **Piles**: now and then two books lie flat in a small pile, as on a real
+  shelf (you can switch this off).
+- The shelf board runs the full width of every row.
+
+**The View menu** holds the choices you set once, in three columns that never
+need scrolling:
+
+![View menu](docs/screenshots/dark-library-view-menu.jpg)
+
+- **Show**: All books, Read, Reading now, Up next & Not now.
+- **Order** (One shelf and Spines): Your order, Size (tallest first), Title
+  ("The Housemaid" sorts under H), Author, Rating, Date finished. While
+  sorted, **Make this my order** turns that order into Your order, so you can
+  fine-tune it by dragging.
+- **Piles** (Spines): A few books lying flat, or All standing.
+
+**Real book sizes**: every book is drawn at the same scale (1 cm = 10 px), so a
+pocket book really stands smaller than a hardback.
+
+- Presets: **Pocket** 17.5 x 11, **Paperback** 19.8 x 12.9, **Large** 23.4 x 15.3,
+  **Hardback** 24 x 16, **Manga** 19 x 12.7 (cm).
+- Or **paste Amazon's line** ("Dimensions : 19.5 x 12.5 x 1 cm"): any order,
+  cm, mm or inches. The biggest number becomes the height, then the width,
+  then the thickness.
+- No size yet: it stands as a paperback (manga as a manga volume).
+  Thickness, when not given, is guessed from the page count (456 pages is
+  about 3.2 cm).
+
+**Drag books** to arrange them (in Your order). In By year a finished book can
+be dragged onto another year's shelf, which changes its "Finished in" year
+(with Undo). A book never moves between a year and Reading now / Up next / On
+my shelf by dragging; that's its status.
+
+## A book's page
+
+Click any cover.
+
+![Book page](docs/screenshots/dark-book-page.jpg)
+
+- The cover with its ribbon, the stepper (or Start reading, or stars to rate),
+  and **Read ch 217** / **Open site**, or **Add reading link**.
+- Chips: Book or Manga, author, your place and percent, whether the link
+  follows your chapter, Finished with stars.
+- Three page-flag tabs:
+  - **Moments**: a quote, a favourite chapter or a thought, with where you were
+    and an optional photo.
+  - **Characters**: who is who, where they first appeared, with a picture.
+
+    ![Characters](docs/screenshots/dark-book-characters.jpg)
+  - **Gallery**: manga panels and pages you saved, grouped by chapter. Paste a
+    screenshot (Ctrl+V) or drop pictures on the page. Hover one to edit its
+    chapter and caption or delete it; click one to see it big (arrow keys for
+    the next one, click around it to close).
+
+    ![Book gallery](docs/screenshots/dark-book-gallery.jpg)
+- **Cover, size and colour** (the small button under the cover) opens a card
+  beside it: search another cover, set the real size, pick the book's own
+  colour (used on the spine, and on the cover when it has no picture),
+  or go back to automatic.
+
+  ![Cover, size and colour card](docs/screenshots/dark-book-cover-size-colour.jpg)
+
+The Reading screen's **Gallery** tab shows every saved panel and page, one
+section per book, in chapter order:
+
+![Gallery](docs/screenshots/dark-gallery.jpg)
+
+## Shelf
+
+Everything you saved, in a drawer per category.
+
+![Shelf in light mode](docs/screenshots/light-shelf.jpg)
+
+- **Category page flags** across the top (All, then each category), with
+  counts. **+ New** adds your own category (Bansuri, Rubik's cube...).
+- In All, each drawer shows its first 6 cards and **See all N**.
+- **Status filter**: Not done (Want to + In progress), Want to, In progress,
+  Reference, Done, All. **Each category remembers its own choice** until the
+  app closes; a category of only References opens on Reference. A tab's
+  number is what it opens on, so the numbers don't jump when you filter.
+- **Cards or a list**, chosen per category and remembered.
+
+  ![List view](docs/screenshots/dark-shelf-list.jpg)
+- **Search as you type** (press /), with the matching words highlighted;
+  `#tag` searches tags only.
+
+  ![Search](docs/screenshots/dark-shelf-search.jpg)
+- **Hover a card** for quick actions: Open, Done (or Not done), Move to another
+  category, Edit.
+
+  ![Quick actions](docs/screenshots/dark-shelf-hover-actions.jpg)
+- **Status and Move menus** from the chip on each card.
+
+  ![Status menu](docs/screenshots/dark-status-menu.jpg)
+- **Drag cards** to arrange a category, and **drag the category tabs** to
+  reorder the categories themselves (All stays first).
+- **+ Add** on a drawer adds straight into that category (and still picks up a
+  copied link).
+- An empty filter says why: "Nothing to do here" with **Show 6 references**,
+  or "All done here".
+
+  ![References](docs/screenshots/dark-shelf-references.jpg)
+- **Edit categories**: rename, recolour (any colour, from a picker), pick an
+  icon, reorder, switch off for Home, or **hide** a category from every screen
+  (for when someone else uses the app; the ... menu shows hidden ones again).
+
+  ![Categories](docs/screenshots/dark-categories.jpg)
+
+## Log
+
+![Log](docs/screenshots/light-log.jpg)
+
+- **This week**: days you picked something, against **your goal** (set 1 to 7
+  days with - and + on the card), with the week's days as squares.
+- Your **run of days**, how many things you **finished this month**, and how
+  many you **opened this week**.
+- A **six-month calendar** of the days you opened, read or finished something.
+- **Finished**: everything you finished, with rating and one line to remember
+  it by. **Recently opened** below.
+
+## The Add / Edit dialog
+
+Every field is there, laid out in two columns.
+
+![Edit a book](docs/screenshots/dark-edit-book.jpg)
+
+- **Left, "what it is"**: Link (with a status line: "Found it", "Already on
+  your shelf as..."), Title, Why I saved it, then one row per choice with the
+  name on the left and a hairline between rows: Category, Status, How long,
+  Come back to it, Where I am (for non-books), File, Tags.
+- **For books and manga**: Keep my place (No / Book / Manga), Counting (pages,
+  chapters, volumes), I'm at / Out of, Author, Finished in (for the Library).
+
+  ![Edit, lower half](docs/screenshots/dark-edit-book-bottom.jpg)
+- **Rating** and **One line to remember it by** when it's done.
+- **Right, "how it looks"**: the card's preview, **Change picture**, **Paste
+  picture**, **No picture**, **Trim edges** (cuts a white margin off a cover
+  screenshot; never automatic, since some covers have a light edge by design;
+  Undo puts the picture back), **Open link**,
+  and for books **Cover, size and colour**: cover search, size presets or
+  Amazon's line, and colour.
+- Ctrl+Enter saves; Esc closes. Clicking outside closes only if the press
+  started outside (dragging a text selection out of a field doesn't close it).
+  The dialog opens in place with a fade (no jump).
+
+A link's Edit looks the same without the book parts:
+
+![Edit a link](docs/screenshots/dark-edit-link.jpg)
+
+## Phone inbox and backups
+
+![Settings](docs/screenshots/dark-settings.jpg)
+
+Both are in **Backups and phone inbox** (the ... menu).
+
+- **Backups**, on with no setup: a dated copy every day, even offline; the
+  last 30 days kept; attached files copied once. When the PC has **OneDrive**,
+  the copies go there and reach the cloud by themselves; **Back up to OneDrive
+  / Google Drive** moves them with one click (Google Drive for Desktop must be
+  installed). With neither, they go to Documents, or any folder you pick (a USB
+  drive works). If a backup fails or hasn't run for 7 days, Shelfish says so.
+  **Restore** puts your shelf back from any day's copy (your
+  shelf as it was is kept aside first).
+- **A new PC**: install Shelfish, and the welcome finds your shelf in OneDrive
+  or Google Drive and offers to restore it.
+- **Phone inbox (Telegram)**: make your own bot with @BotFather and paste its
+  key. Share links, reels, photos or a few words to it; they arrive in Home's
+  "From your phone" while Shelfish is open (messages sent while the PC is off
+  wait in Telegram). The first chat that sends /start owns the bot; others are
+  ignored. Instagram reels can't be read by apps, so a reel arrives as a card
+  with your words, "Reel to check". No server: Shelfish just asks Telegram for
+  new messages.
+
+## Small things worth knowing
+
+- **The window reopens the way you left it**: same size and place, maximized
+  if it was (a place on a screen that's no longer connected is ignored).
+- **Undo** after a ribbon tap, a status change, a move, a deleted item, a
+  Later, or dragging a book to another year.
+- **Hidden categories** stay out of every screen and every reminder until
+  "Show hidden categories" in the menu (not saved, off again on restart).
+- **A manga mirror changed its address** (w9 -> w10)? Edit the link once; it
+  keeps following your chapter.
+- **Light**: no GPU process (about half the memory), no tray icon; closing the
+  window quits the app, so Ctrl+Alt+S works only while it's open.
+- **No emoji, no clutter**: one orange accent, condensed caps titles,
+  everything clickable is a button with a clear border.
+- **First launch**: if the original Shelf app is on this PC
+  (`%APPDATA%\Shelf`), its shelf is copied, read only, once; the phone bot
+  comes over paused (**Use it here** in Settings takes it over). On a new PC or
+  another Windows account there's nothing to copy: four welcome cards explain
+  the app, and the last one asks **Start empty** or **Keep the examples** (a
+  few example links and the web design guide). "How Shelf works" in the ...
+  menu shows the cards again.
+- **Updating never resets your shelf**: your data lives in
+  `%APPDATA%\Shelfish`, outside the app, so installing a newer version
+  keeps everything; the welcome only appears when there's no shelf at all.
+
+## Keyboard shortcuts
+
+| Key | Does |
+|---|---|
+| 1 2 3 4 | Home, Reading, Shelf, Log |
+| N | Add (uses a copied link) |
+| Ctrl+V | Add a copied screenshot or link (on a Book page: a gallery picture) |
+| Space | Another card (Home) |
+| Enter | Open the card (Home) |
+| D / E / L | Done / Edit / Later (Home) |
+| / | Search the Shelf |
+| Esc | Close a menu, card or dialog; back from a Book page |
+| Ctrl+Enter | Save in Add / Edit |
+| Ctrl+Alt+S | Add from any app (while Shelf is open) |
+
+## Install and update
+
+Build the installer from this folder:
+
+```
+npm install
+npm run dist
+```
+
+Then run `dist\Shelfish Setup 2.5.0.exe`. It installs for your user only
+(no admin needed) and puts a shortcut on the desktop. Installing a newer
+version over an older one keeps your shelf.
+
+A release can also be built by GitHub: push a tag that matches the version
+(`git tag v2.5.0`, `git push origin v2.5.0`) and `.github/workflows/release.yml`
+puts the installer on a draft release. Publish the draft and every Shelfish
+sees it under Check for updates (the repository has to be public for that).
+
+Windows may show **"Windows protected your PC"** because the installer isn't
+signed with a paid certificate: choose **More info -> Run anyway**.
+
+To run from source instead: `npm start`.
+
+**Giving it to someone else**: the installer is attached to each version on
+the repository's Releases page (or just send them the .exe). On first launch
+they get the welcome cards and choose an empty shelf or the examples; no
+account and no setup are needed. The phone inbox and Google Drive are optional
+extras in Settings.
+
+## Your data
+
+- Everything lives in `%APPDATA%\Shelfish\`: `shelf.json` (with the
+  previous version kept as `shelf.json.bak`) and `files\` (covers, screenshots,
+  PDFs, gallery pictures), plus `logs\shelfish.log` (errors only, never your
+  items).
+- Writes go to a temporary file first, then replace the old one; an unreadable
+  file is set aside as `.broken-<time>` and the backup is used.
+- The ... menu has **Export**, **Import** and **Show data file**. Exports hold
+  your items (not attached files) and never include the bot key or Google
+  secrets.
+- Files nothing uses any more are deleted at startup, and only when they're
+  more than a day old (so Undo still works).
+- Nothing personal is in this repository: the data folder is outside it.
+
+---
+
+## Privacy
+
+- No account, no tracking, no analytics. Your shelf is a file on your PC
+  (`%APPDATA%\Shelfish\shelf.json`).
+- What goes out, and only when you use it: link previews and cover searches
+  (the sites and Apple Books / AniList / Open Library are asked directly),
+  your own Telegram bot (phone inbox), the cloud folder you back up to, and
+  GitHub for Check for updates (once a day, nothing about you is sent).
+- Report a problem copies a few lines (version, Windows version, recent
+  errors) for you to paste; Shelfish never sends them itself.
+
+## For developers
+
+### Stack and rules
+
+- **Electron 45** with plain HTML, CSS and JavaScript: no framework, no
+  bundler, no runtime dependencies. Dev-only packages (Phosphor icons,
+  Fontsource fonts) feed `npm run assets`.
+- The page talks to the main process only through `window.shelf.*`
+  (`src/preload.js`, `contextIsolation` + `sandbox`).
+- Icons are Phosphor SVGs generated into `src/renderer/icons.js` by
+  `scripts/build-assets.js`: add a name there and run `npm run assets`; never
+  hand-write SVG paths.
+- Design rules the author holds to: no emoji; no "small text under big text"
+  (eyebrows, subtitles, number-over-label tiles); one accent (`#ff6436`);
+  Archivo font, `.cond` = condensed caps; 8px corners; tab rows never wrap; an
+  active page flag joins its sheet with no line under it.
+
+### Files
+
+```
+src/main.js           window (size memory), shortcuts, IPC handlers, link previews queue,
+                      the shelf-file:// protocol, Later reminders, cover bytes for tools
+src/preload.js        the only functions the page may call (window.shelf.*)
+src/store.js          shelf.json + files/: load/normalise, saveItem rules, notes, characters,
+                      reorder, spines, settings, watch for outside changes
+src/seed.js           item defaults (makeItem), starter categories, default settings, upgrades
+src/preview.js        a page's title and picture (<meta> tags; oEmbed for YouTube/Vimeo)
+src/covers.js         cover search (Apple Books, AniList, Open Library) and download
+src/cover-tools.js    trim a cover's white margin; a cover's main colour for its spine
+src/telegram.js       phone inbox: long-polls your bot; notify() for Later
+src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
+src/log.js            the error log (logs\shelfish.log)
+src/updates.js        Check for updates (GitHub releases)
+src/gdrive.js         the old Google sign-in, kept for shelves that already use it
+src/renderer/
+  index.html          the page shell and dialogs
+  app.js              state, navigation, every click (data-action), keys, drop/paste
+  home.js             the deal, rows, Later menu, weekly goal
+  reading.js          Reading, Library (sizes, looks, spines, View menu), Gallery,
+                      steppers, drag to arrange, Paste your list, lookFields()
+  book.js             a book's page: moments, characters, gallery, viewer, the look card
+  shelf.js            drawers, flags, per-category status filter, search, list view
+  log.js              week, calendar, finished
+  editor.js           Add/Edit dialog, title guess, cover search, categories dialog
+  settings.js         phone inbox, Drive, backup folder
+  ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
+  icons.js            generated Phosphor icons
+  styles.css          the whole look (light and dark)
+  art/, fonts/        illustrations (shrunk), Archivo and Outfit
+build/                icon and full-size illustrations
+scripts/              build-assets.js, make-icon.js, shots.js (screenshot walk)
+docs/screenshots/     the pictures in this README
+archive/              earlier versions of changed files (not in git)
+```
+
+### Data model (`shelf.json`)
+
+```
+{ version, categories: [...], items: [...], log: [...], settings: {...} }
+```
+
+**Item** (defaults in `seed.js` `makeItem`; only fields in `EDITABLE` in
+`store.js` can be changed through `saveItem`):
+
+| Field | Meaning |
+|---|---|
+| `id`, `createdAt`, `updatedAt` | identity and times |
+| `title`, `url`, `note`, `tags[]` | what it is, why you saved it |
+| `category` | category id (`explore`, `listen`, `read`, `watch`, `learn`, `design`, or `cat-...` for your own) |
+| `status` | `want`, `doing`, `done`, `ref` (Reference), `owned` (shown as **Not now**) |
+| `time` | `quick`, `medium`, `long` |
+| `image`, `icon`, `siteName`, `description` | picture (a web address or `shelf-file://files/<name>`), site details |
+| `file`, `fileName` | an attached file in `files/` |
+| `progress` | free text place ("ep 4"); for books it's derived ("ch 120") |
+| `kind`, `unit`, `at`, `total` | books/manga: `book`/`manga`, `page`/`chapter`/`volume`, where you are, how many (0 = unknown) |
+| `author`, `rating` (0-5), `takeaway` | book details, one line to remember |
+| `doneAt`, `doneYear` | when finished; `doneYear` a year, -1 = Earlier, 0 = use doneAt |
+| `openedAt`, `openCount` | opening history |
+| `later` | `YYYY-MM-DD` put off until (Later) |
+| `size` | `{ h, w, d }` in cm, or null |
+| `color` | your own `#rrggbb` for the spine/cover, or '' |
+| `spineColor`, `spineFor` | the cover's colour and the cover (plus recipe version) it came from |
+| `order`, `shelfOrder`, `libraryOrder` | drag positions on Reading, a Shelf category, the Library (0 = not moved) |
+| `notes[]` | `{ id, at, kind: quote/favorite/note/panel, text, where, photo }` |
+| `characters[]` | `{ id, at, name, about, where, photo }` |
+| `inbox` | arrived from the phone and not looked at yet |
+| `fetchedAt` | when its preview was read |
+
+**Log entries**: `{ at, type, itemId, ... }` with `type` `add`, `open`, `done`,
+`progress` (`value`, `delta`, `unit`) or `note`. Open, done, progress and note
+count as activity for the goal and calendar.
+
+**Settings**: `theme`, `shelfViews` (grid/list per category), `weeklyGoal`,
+`libraryLook` (`years`/`shelf`/`spines`), `librarySort`, `libraryShow`
+(`all`/`read`/`reading`/`unread`), `libraryPiles`, `window` (bounds +
+maximized), `laterReminded`, `telegram`, `backup`, `gdrive`.
+
+**Category**: `{ id, name, color, icon, home, hidden }`; `color` is one of the
+named colours or any `#rrggbb`.
+
+### Behaviour worth knowing before you change code
+
+- `store.saveItem` derives `progress` for books, moves `want` to `doing` when
+  `at` > 0, clamps `at` to `total`, logs progress, makes the reading link follow
+  the chapter (`followChapter`), clears `later` on done/ref/owned, sets/clears
+  `doneAt`, and drops a same-day `done` log entry when something is un-done.
+- `homeItems()` (home.js) decides what Home can deal: not done/ref/owned, on
+  Home (or due from Later), not parked by Later, and not an Up next book while
+  something is being read.
+- The Library (`libraryView` in reading.js) takes every book/manga
+  (`readingItems()`), filtered by `libraryShow`.
+- Dialogs never scroll themselves (`dialog { overflow: visible }`); only
+  `.sheet-body` does. A moving entrance animation once made the dialog jump.
+- The store watches `shelf.json`: when another program writes it, the app
+  reloads and says so.
+
+### Develop and test
+
+```
+npm start         # run from source
+npm test          # run every check in tests/ on a throwaway copy of your shelf
+npm run shots     # walk every screen with throwaway data; screenshots in ./shots
+npm run assets    # rebuild icons.js, fonts and the shrunk illustrations
+npm run icon      # redraw build/icon.png
+npm run dist      # build the installer into dist/
+```
+
+`SHELF_DATA_FROM=path\to\shelf.json npm run shots` starts from a copy of a
+real shelf. `SHELF_TELEGRAM_API`, `SHELF_GOOGLE_FAKE` and `SHELF_UPDATE_API` point the phone
+inbox, Drive and the update check at fake servers.
+
+**Tests** live in `tests/`: `run.js` copies your shelf into a throwaway folder
+for each `*-test.js` (each one starts the real app and clicks through it),
+then checks your real `shelf.json` was not touched. `npm test -- week` runs
+only the files whose name contains "week". `first-run-test.js` uses empty
+folders, as on a brand-new PC.
+
+## Troubleshooting
+
+- **The terminal shows `handshake failed ... net_error -101`** while running
+  from source: a picture's web address couldn't be loaded because the network
+  reset the connection (for example `user-images.githubusercontent.com`, which
+  some Indian internet providers block). Harmless; the card shows without that
+  picture.
+- **"Windows protected your PC"** on install: More info -> Run anyway.
+- **Google Drive says signed out** every 7 days: that's Google's rule for apps
+  in Testing; press Sign in again.
+- **A manga link stopped working**: the site moved to a new address; Edit the
+  link once.
+- **The phone bot does nothing**: only one app can listen to a bot. If the
+  original Shelf is also set up, disconnect it there and press Use it here.
+
+## Version history
+
+- **2.3.0**: a second click on a menu's button closes it (every menu used to
+  reopen); backups on with no setup (Documents), a warning when they stop, and
+  Restore from a backup; Make this my order (Library); a brand-new shelf gets
+  welcome cards and the choice Start empty / Keep the examples; "How Shelf
+  works" in the menu; the tests now live in the project (`npm test`).
+- **2.2.0** (after a week of real use): Done fills the page count; a status
+  you choose is never overruled (Want to on a half-read book used to snap back
+  to In progress); "On my shelf" became **Not now**, which keeps your page and
+  offers Continue reading; I'm at follows Out of as you type (and its limit
+  moves with it); Book counts pages, Manga chapters; Trim edges is never
+  automatic and has Undo; a new cover's spine colour is worked out at once;
+  "Remove the day" (was "Not later after all"); Reference hides How long;
+  **+ New** category right in Add/Edit; drag the Shelf's category tabs to
+  reorder them; a quiet grey frame for dialogs and the dock in dark mode; no
+  sideways scrollbar in Spines.
+- **2.1.0**: the Library holds every book (Show: All, Read, Reading now, Not
+  read yet); Not now; real book sizes and three Library looks (By year,
+  One shelf, Spines) with cover colours, piles and hover covers; the View menu;
+  your own book colour; Trim edges; Later with a day; category from the title;
+  per-category filters; Library drag across years; Edit reorganised into two
+  columns with every field; window size memory; drawer Add uses the copied
+  link; Not done on finished cards; adjustable weekly goal; many small fixes
+  (no dialog jump, Enter on Home, menus that don't close on scroll).
+- **2.0**: the Bookmark look (Archivo, page flags, ribbons, colour cards, the
+  face-out Library), as a separate app next to Shelf 1.7.
+- **1.0-1.7** (the original Shelf): Home deal, reading tracker with covers,
+  book pages, phone inbox, backups, Google Drive, reading links
+  that follow your chapter.
+
+---
+
+Made by Yuvraj Malethia. Open source under the [MIT license](LICENSE). Icons:
+[Phosphor](https://phosphoricons.com) (MIT). Fonts: Archivo and Outfit (SIL
+Open Font License).

@@ -1,0 +1,514 @@
+// All of Shelf's data lives in one JSON file: shelf.json in the app's data
+// folder (%APPDATA%\Shelf). Files you attach (PDFs, screenshots) are copied
+// into the files\ folder next to it. This module is the only code that reads
+// or writes either.
+//
+// Saves write a temp file and then rename it over the real one, so a crash
+// mid-write can't leave half a file. The previous version is kept as shelf.json.bak.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES } = require('./seed');
+
+// Fields the UI is allowed to set on an item. Everything else (dates, counts)
+// is managed here.
+const EDITABLE = ['title', 'url', 'note', 'category', 'status', 'time', 'tags', 'progress', 'rating',
+  'takeaway', 'image', 'icon', 'siteName', 'description', 'file', 'fileName', 'kind', 'unit', 'at', 'total', 'inbox',
+  'author', 'doneYear', 'later', 'size', 'color'];
+const NOTE_KINDS = ['quote', 'favorite', 'note', 'panel'];
+// ref = Reference: a bookmark you keep, nothing to do; owned = On my shelf:
+// a book you have and haven't read (it only shows in the Library)
+const STATUSES = ['want', 'doing', 'done', 'ref', 'owned'];
+const KINDS = ['book', 'manga'];
+const UNITS = { page: 'p.', chapter: 'ch', volume: 'vol' };
+const COLOR_NAMES = ['teal', 'plum', 'amber', 'red', 'blue', 'olive', 'rose', 'slate'];
+const LOG_LIMIT = 5000;
+const SPINE_VERSION = '|2'; // bumped when the spine colour recipe changes, so colours are worked out again
+
+const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
+
+function openStore(dir) {
+  const file = path.join(dir, 'shelf.json');
+  const backup = file + '.bak';
+  const filesDir = path.join(dir, 'files');
+  let lastWrite = 0; // mtime of our own last save, to tell it apart from someone else's
+  let data = load();
+
+  function load() {
+    fs.mkdirSync(filesDir, { recursive: true });
+    let loaded = null;
+    for (const candidate of [file, backup]) {
+      try {
+        loaded = normalise(JSON.parse(fs.readFileSync(candidate, 'utf8')));
+        break;
+      } catch (err) {
+        if (err.code === 'ENOENT') continue;
+        // Unreadable file: keep it aside instead of overwriting it, then try the backup.
+        fs.copyFileSync(candidate, `${candidate}.broken-${Date.now()}`);
+      }
+    }
+    const next = loaded || makeSeed();
+    const upgraded = loaded ? upgrade(next) : false;
+    // A shelf made earlier (an older version, a first start that was closed)
+    // but never used still gets the welcome. An answered welcome never returns.
+    const welcome = loaded && !next.settings.welcomeSeen && !next.settings.welcome && isUntouched(next);
+    if (welcome) {
+      next.settings.welcome = true;
+      for (const item of next.items) item.example = true; // older starters weren't marked
+    }
+    if (!loaded || upgraded || welcome) write(next);
+    removeOrphanFiles(next);
+    return next;
+  }
+
+  function write(next) {
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
+    if (fs.existsSync(file)) fs.copyFileSync(file, backup);
+    fs.renameSync(tmp, file);
+    lastWrite = fs.statSync(file).mtimeMs;
+  }
+
+  function save() {
+    write(data);
+  }
+
+  // Files no item uses any more (deleted item, replaced picture). Only ones
+  // older than a day, so Undo and half-finished adds never lose a file.
+  function removeOrphanFiles(next) {
+    const used = new Set();
+    for (const item of next.items) {
+      if (item.file) used.add(item.file);
+      if (item.image.startsWith('shelf-file://files/')) used.add(decodeURIComponent(item.image.slice(19)));
+      for (const entry of [...item.notes, ...item.characters]) if (entry.photo) used.add(entry.photo);
+    }
+    for (const name of fs.readdirSync(filesDir)) {
+      const full = path.join(filesDir, name);
+      if (!used.has(name) && Date.now() - fs.statSync(full).mtimeMs > ORPHAN_AGE_MS) fs.rmSync(full, { force: true });
+    }
+  }
+
+  function addLog(type, itemId, extra = {}) {
+    data.log.push({ at: new Date().toISOString(), type, itemId, ...extra });
+    if (data.log.length > LOG_LIMIT) data.log.splice(0, data.log.length - LOG_LIMIT);
+  }
+
+  function find(id) {
+    return data.items.find((item) => item.id === id);
+  }
+
+  // "Frankenstein.pdf" -> "m3k9x2-frankenstein.pdf": unique, safe to use in a URL.
+  function storedName(originalName) {
+    const ext = path.extname(originalName).toLowerCase().replace(/[^.a-z0-9]/g, '');
+    const base = path.basename(originalName, path.extname(originalName))
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'file';
+    return `${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}-${base}${ext}`;
+  }
+
+  return {
+    file,
+    filesDir,
+
+    getAll() {
+      return data;
+    },
+
+    // Reads the file again (another program can change it, so it
+    // never saves over something the app wrote in the meantime).
+    reload() {
+      data = load();
+    },
+
+    // Remove the examples: every starter item goes, anything you added stays.
+    // Returns what was taken, so Undo can put it back (putBack).
+    removeExamples() {
+      const removed = data.items.filter(isStarter);
+      data.items = data.items.filter((item) => !isStarter(item));
+      const ids = new Set(data.items.map((item) => item.id));
+      const removedLog = data.log.filter((entry) => entry.itemId && !ids.has(entry.itemId));
+      data.log = data.log.filter((entry) => !entry.itemId || ids.has(entry.itemId));
+      save();
+      return { data, removed: { items: removed, log: removedLog } };
+    },
+
+    putBack(removed) {
+      const have = new Set(data.items.map((item) => item.id));
+      const items = (removed && Array.isArray(removed.items) ? removed.items : []).filter((item) => item && item.id && !have.has(item.id));
+      data.items.push(...normalise({ items }).items); // normalise keeps each item's own id
+      if (removed && Array.isArray(removed.log)) data.log.push(...removed.log);
+      save();
+      return data;
+    },
+
+    // Calls onChange after something other than this store saved shelf.json.
+    watch(onChange) {
+      let timer = null;
+      fs.watch(dir, (_event, name) => {
+        if (name !== 'shelf.json') return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const stat = fs.statSync(file, { throwIfNoEntry: false });
+          if (!stat || stat.mtimeMs === lastWrite) return;
+          data = load();
+          onChange();
+        }, 250);
+      });
+    },
+
+    setSetting(key, value) {
+      data.settings[key] = value;
+      save();
+    },
+
+    filePath(name) {
+      return path.join(filesDir, path.basename(String(name)));
+    },
+
+    // Copies a file the user picked or dropped into the files folder.
+    addFile(sourcePath) {
+      const name = storedName(path.basename(sourcePath));
+      fs.copyFileSync(sourcePath, path.join(filesDir, name));
+      return { file: name, fileName: path.basename(sourcePath) };
+    },
+
+    // Saves a downloaded book or manga cover into the files folder.
+    addCover(bytes, ext) {
+      const name = storedName(`cover${ext}`);
+      fs.writeFileSync(path.join(filesDir, name), bytes);
+      return { file: name, fileName: `cover${ext}` };
+    },
+
+    // Saves a photo sent from the phone (Telegram) into the files folder.
+    addPhoto(bytes, ext) {
+      const d = new Date();
+      const two = (n) => String(n).padStart(2, '0');
+      const fileName = `Phone photo ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}${ext}`;
+      const name = storedName(fileName);
+      fs.writeFileSync(path.join(filesDir, name), bytes);
+      return { file: name, fileName };
+    },
+
+    // Journal entries are saved straight away (not with the editor's Save).
+    addNote(itemId, input) {
+      const item = find(itemId);
+      const text = String(input.text || '').trim().slice(0, 5000);
+      if (!item || (!text && !input.photo)) return null;
+      item.notes.push({
+        id: crypto.randomUUID(),
+        at: new Date().toISOString(),
+        kind: NOTE_KINDS.includes(input.kind) ? input.kind : 'note',
+        text,
+        where: String(input.where || '').trim().slice(0, 60),
+        photo: input.photo ? path.basename(String(input.photo)) : '',
+      });
+      addLog('note', itemId);
+      save();
+      return item;
+    },
+
+    // Changes where a note or picture is from and its words (the picture stays).
+    updateNote(itemId, noteId, input) {
+      const item = find(itemId);
+      const note = item && item.notes.find((n) => n.id === noteId);
+      if (!note) return null;
+      if ('where' in input) note.where = String(input.where || '').trim().slice(0, 60);
+      if ('text' in input) note.text = String(input.text || '').trim().slice(0, 5000);
+      save();
+      return item;
+    },
+
+    deleteNote(itemId, noteId) {
+      const item = find(itemId);
+      if (!item) return null;
+      item.notes = item.notes.filter((note) => note.id !== noteId);
+      save();
+      return item;
+    },
+
+    // Who's who in a book: adds a character, or updates one when input.id matches.
+    saveCharacter(itemId, input) {
+      const item = find(itemId);
+      const name = String(input.name || '').trim().slice(0, 80);
+      if (!item || !name) return null;
+      const fields = {
+        name,
+        about: String(input.about || '').trim().slice(0, 2000),
+        where: String(input.where || '').trim().slice(0, 60),
+        photo: input.photo ? path.basename(String(input.photo)) : '',
+      };
+      const existing = input.id && item.characters.find((c) => c.id === input.id);
+      if (existing) Object.assign(existing, fields);
+      else item.characters.push({ id: crypto.randomUUID(), at: new Date().toISOString(), ...fields });
+      save();
+      return item;
+    },
+
+    deleteCharacter(itemId, characterId) {
+      const item = find(itemId);
+      if (!item) return null;
+      item.characters = item.characters.filter((c) => c.id !== characterId);
+      save();
+      return item;
+    },
+
+    // Saves a pasted screenshot (PNG bytes) into the files folder.
+    addImage(pngBuffer) {
+      const d = new Date();
+      const two = (n) => String(n).padStart(2, '0');
+      const fileName = `Screenshot ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.png`;
+      const name = storedName(fileName);
+      fs.writeFileSync(path.join(filesDir, name), pngBuffer);
+      return { file: name, fileName };
+    },
+
+    // Creates the item if the id is new (this is also how "Undo delete" restores one).
+    saveItem(input) {
+      let item = input.id && find(input.id);
+      const isNew = !item;
+      if (isNew) {
+        item = makeItem(pick(input, ['id', 'createdAt', 'openedAt', 'openCount', 'doneAt', 'fetchedAt']));
+        data.items.unshift(item);
+      }
+      // A restored item (Undo delete) arrives with its old doneAt: keep it, don't log it twice.
+      const wasDone = item.status === 'done' || Boolean(isNew && input.doneAt);
+      const oldUrl = isNew ? null : item.url;
+      const oldAt = item.at;
+      const oldStatus = item.status;
+      Object.assign(item, clean(pick(input, EDITABLE)));
+      if (!isNew) item.example = false; // you changed it: it's yours now, not an example
+      item.updatedAt = new Date().toISOString();
+
+      // Books and manga: the progress text ("ch 120") follows the numbers, and
+      // each change is logged so the Reading screen can count pages/chapters read.
+      // Done means read to the end: the place moves to the last page/chapter.
+      if (item.kind && item.status === 'done' && !wasDone && item.total) item.at = item.total;
+      if (item.kind) {
+        if (!UNITS[item.unit]) item.unit = item.kind === 'book' ? 'page' : 'chapter';
+        if (item.total && item.at > item.total) item.at = item.total; // can't be past the last page
+        item.progress = item.at ? `${UNITS[item.unit]} ${item.at}` : '';
+        // Moving your place forward starts a book, but a status you just chose
+        // yourself (Want to, Not now with pages read) is never overruled.
+        const statusChosen = input.status !== undefined && input.status !== oldStatus;
+        if (item.at > oldAt && ['want', 'owned'].includes(item.status) && !statusChosen) item.status = 'doing';
+        if (!isNew && item.at !== oldAt) addLog('progress', item.id, { value: item.at, delta: item.at - oldAt, unit: item.unit });
+      }
+
+      // The reading link follows your place: going from ch 216 to 217 turns
+      // ".../one-punch-man-chapter-216/" into ".../one-punch-man-chapter-217/".
+      // Only when the link wasn't changed in the same save, and only if the old
+      // number is in it.
+      let followed = false;
+      if (item.kind && item.url && item.url === oldUrl && item.at !== oldAt && oldAt > 0) {
+        const moved = followChapter(item.url, oldAt, item.at);
+        if (moved) {
+          item.url = moved;
+          followed = true;
+        }
+      }
+
+      // A new link needs a new preview, unless the window already fetched one.
+      if (item.url !== oldUrl && !followed) item.fetchedAt = item.siteName || !item.url ? item.updatedAt : null;
+
+      if (['done', 'ref', 'owned'].includes(item.status)) item.later = ''; // nothing to come back to
+      if (item.status === 'done' && !wasDone) {
+        item.doneAt = item.updatedAt;
+        addLog('done', item.id);
+      } else if (item.status !== 'done') {
+        // Un-done the same day (a mis-click): that finish no longer counts in the Log.
+        const today = new Date().toDateString();
+        const i = wasDone ? data.log.findLastIndex((e) => e.type === 'done' && e.itemId === item.id) : -1;
+        if (i >= 0 && new Date(data.log[i].at).toDateString() === today) data.log.splice(i, 1);
+        item.doneAt = null;
+      }
+      if (isNew && !input.createdAt) addLog('add', item.id);
+      save();
+      return item;
+    },
+
+    // Saves the order you dragged cards into (ids first to last). field:
+    // 'order' for the Reading screen, 'shelfOrder' for a Shelf category,
+    // 'libraryOrder' for the Library.
+    reorder(ids, field = 'order') {
+      const key = ['shelfOrder', 'libraryOrder'].includes(field) ? field : 'order';
+      ids.forEach((id, i) => {
+        const item = find(id);
+        if (item) item[key] = i + 1;
+      });
+      save();
+    },
+
+    deleteItem(id) {
+      data.items = data.items.filter((item) => item.id !== id);
+      save();
+    },
+
+    markOpened(id) {
+      const item = find(id);
+      if (!item) return null;
+      item.openedAt = new Date().toISOString();
+      item.openCount = (item.openCount || 0) + 1;
+      item.later = ''; // you came back to it
+      addLog('open', id);
+      save();
+      return item;
+    },
+
+    // Fills in what the link preview found, without overwriting what the user typed.
+    // Spine colours worked out from covers ({ id: '#rrggbb' }); spineFor is the
+    // cover they came from, so a new cover gets a new colour.
+    setSpines(colors) {
+      for (const [id, color] of Object.entries(colors)) {
+        const item = find(id);
+        if (!item) continue;
+        item.spineColor = /^#[0-9a-f]{6}$/.test(color) ? color : '';
+        item.spineFor = `${item.image}${SPINE_VERSION}`;
+      }
+      save();
+    },
+
+    setPreview(id, preview) {
+      const item = find(id);
+      if (!item) return null;
+      if (!item.title || item.title === item.url) item.title = preview.title || item.title;
+      for (const key of ['icon', 'siteName', 'description']) {
+        if (preview[key]) item[key] = preview[key];
+      }
+      // A book's cover is never swapped for the reading site's picture.
+      if (preview.image && !item.image.startsWith('shelf-file:') && !(item.kind && item.image)) item.image = preview.image;
+      item.fetchedAt = new Date().toISOString();
+      save();
+      return item;
+    },
+
+    saveCategories(categories) {
+      data.categories = categories
+        .filter((c) => c && c.id && String(c.name || '').trim())
+        .map((c) => ({
+          id: String(c.id), name: String(c.name).trim().slice(0, 40), color: cleanColor(c.color), icon: c.icon,
+          home: c.home !== false, hidden: Boolean(c.hidden),
+        }));
+      save();
+      return data.categories;
+    },
+
+    // Adds items from an exported file. Items already on the shelf (same id or
+    // same link) are skipped, so importing the same file twice is harmless.
+    // Attached files are not part of an export, so imported items lose them.
+    importData(incoming) {
+      const parsed = normalise(Array.isArray(incoming) ? { items: incoming } : incoming);
+      const ids = new Set(data.items.map((item) => item.id));
+      const urls = new Set(data.items.map((item) => item.url).filter(Boolean));
+      const files = new Set(data.items.map((item) => item.file).filter(Boolean));
+      let added = 0;
+      for (const item of parsed.items) {
+        if (ids.has(item.id) || (item.url && urls.has(item.url)) || (item.file && files.has(item.file))) continue;
+        if (item.file && !fs.existsSync(path.join(filesDir, item.file))) Object.assign(item, { file: '', fileName: '' });
+        data.items.push(item);
+        added += 1;
+      }
+      for (const category of parsed.categories) {
+        if (!data.categories.some((c) => c.id === category.id)) data.categories.push(category);
+      }
+      save();
+      return added;
+    },
+  };
+}
+
+// Makes sure data read from disk (or an import) has every field the app expects.
+function normalise(raw) {
+  const categories = (Array.isArray(raw && raw.categories) && raw.categories.length
+    ? raw.categories : CATEGORIES).map((c) => ({ home: true, ...c }));
+  const items = (Array.isArray(raw && raw.items) ? raw.items : [])
+    .filter((item) => item && (item.title || item.url || item.file))
+    .map((item) => makeItem({
+      ...item,
+      ...clean(pick(item, EDITABLE)),
+      notes: Array.isArray(item.notes) ? item.notes : [],
+      characters: Array.isArray(item.characters) ? item.characters : [],
+    }));
+  const log = Array.isArray(raw && raw.log) ? raw.log : [];
+  const saved = (raw && raw.settings) || {};
+  const defaults = defaultSettings();
+  const settings = {
+    ...defaults,
+    ...saved,
+    telegram: { ...defaults.telegram, ...saved.telegram },
+    backup: { ...defaults.backup, ...saved.backup },
+    gdrive: { ...defaults.gdrive, ...saved.gdrive },
+  };
+  return { version: (raw && raw.version) || 1, categories, items, log, settings };
+}
+
+// Swaps the last `from` in a link's path for `to` ("chapter-216" -> "chapter-217").
+// The site's name is left alone (w76.onepiece-... must not become w77). Returns
+// '' when the number isn't in the link, so the link stays as it was.
+function followChapter(url, from, to) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return '';
+  }
+  const tail = u.pathname + u.search + u.hash;
+  let last = null;
+  for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === from) last = m;
+  if (!last) return '';
+  const start = u.href.length - tail.length;
+  return u.href.slice(0, start) + tail.slice(0, last.index) + String(to) + tail.slice(last.index + last[0].length);
+}
+
+// A category colour: one of the named colours, or any #rrggbb from the picker.
+function cleanColor(color) {
+  const value = String(color || '').trim().toLowerCase();
+  return COLOR_NAMES.includes(value) || /^#[0-9a-f]{6}$/.test(value) ? value : 'slate';
+}
+
+// A book's real size in cm: { h, w, d } (height, width, thickness; d 0 =
+// not known), or null. One decimal, within what a book can be.
+function cleanSize(size) {
+  const n = (value, lo, hi) => {
+    const x = Math.round(Number(value) * 10) / 10;
+    return x >= lo && x <= hi ? x : 0;
+  };
+  const s = size && typeof size === 'object' ? size : {};
+  const h = n(s.h, 5, 60);
+  const w = n(s.w, 3, 50);
+  return h && w ? { h, w, d: n(s.d, 0.1, 20) } : null;
+}
+
+function pick(obj, keys) {
+  const out = {};
+  for (const key of keys) if (obj[key] !== undefined) out[key] = obj[key];
+  return out;
+}
+
+// Trims strings and fixes types so bad input can't break the file.
+function clean(fields) {
+  const out = { ...fields };
+  if ('size' in out) out.size = cleanSize(out.size);
+  if ('color' in out) out.color = /^#[0-9a-f]{6}$/i.test(String(out.color)) ? String(out.color).toLowerCase() : '';
+  if ('later' in out) out.later = /^\d{4}-\d{2}-\d{2}$/.test(String(out.later)) ? String(out.later) : '';
+  if ('doneYear' in out) out.doneYear = Math.max(-1, Math.min(3000, Math.trunc(Number(out.doneYear) || 0)));
+  for (const key of ['title', 'url', 'note', 'progress', 'takeaway', 'siteName', 'description', 'image', 'icon', 'fileName', 'author']) {
+    if (key in out) out[key] = String(out[key] ?? '').trim();
+  }
+  if ('file' in out) out.file = out.file ? path.basename(String(out.file)) : '';
+  if ('tags' in out) {
+    const list = Array.isArray(out.tags) ? out.tags : String(out.tags || '').split(',');
+    out.tags = [...new Set(list.map((t) => String(t).trim().toLowerCase()).filter(Boolean))];
+  }
+  if ('status' in out && !STATUSES.includes(out.status)) out.status = 'want';
+  if ('time' in out && !['quick', 'medium', 'long'].includes(out.time)) out.time = 'quick';
+  if ('rating' in out) out.rating = Math.max(0, Math.min(5, Number(out.rating) || 0));
+  if ('inbox' in out) out.inbox = Boolean(out.inbox);
+  if ('kind' in out && !KINDS.includes(out.kind)) out.kind = '';
+  if ('unit' in out && !UNITS[out.unit]) out.unit = '';
+  // Manga has half chapters (120.5), so one decimal place is kept.
+  for (const key of ['at', 'total']) {
+    if (key in out) out[key] = Math.max(0, Math.min(100000, Math.round((Number(out[key]) || 0) * 10) / 10));
+  }
+  return out;
+}
+
+module.exports = { openStore, followChapter, SPINE_VERSION };

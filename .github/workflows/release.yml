@@ -1,0 +1,29 @@
+# Builds the Windows installer when a version tag is pushed (git tag v2.5.0,
+# git push origin v2.5.0) and puts it on a draft GitHub release. Check the
+# draft, then press Publish: the app's "Check for updates" only sees
+# published releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag matches package.json
+        run: node -e "const v = 'v' + require('./package.json').version; if (v !== process.env.GITHUB_REF_NAME) { console.error(v + ' in package.json, tag is ' + process.env.GITHUB_REF_NAME); process.exit(1); }"
+      - run: npm ci
+      - name: Build and upload the installer
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

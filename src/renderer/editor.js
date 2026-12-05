@@ -1,0 +1,751 @@
+// The add/edit dialog, and the small dialog for editing categories.
+// Pasting a link fetches its title and picture. Category and length are
+// guessed from the address, then the category from the title's words, until
+// you pick them yourself. A file (PDF,
+// screenshot) can be attached instead of, or as well as, a link.
+
+const editor = { item: null, isNew: false, touched: new Set(), seq: 0, timer: null };
+
+// [address pattern, category, length]. Only used when that category exists.
+const GUESSES = [
+  [/youtube\.com|youtu\.be|vimeo\.com|netflix\.com|nebula\.tv|twitch\.tv|hotstar|primevideo/, 'watch', 'medium'],
+  [/spotify\.com\/(show|episode)|podcasts\.apple\.com|pocketcasts|overcast\.fm|bbc\.co\.uk\/(sounds|programmes)|podcast|soundcloud/, 'listen', 'medium'],
+  [/goodreads|gutenberg|mangadex|manga|webtoons|openlibrary|standardebooks|kindle/, 'read', 'long'],
+  [/substack\.com|medium\.com|wikipedia\.org|aeon\.co|\/blog\//, 'read', 'quick'],
+  [/coursera|khanacademy|edx\.org|udemy|brilliant\.org|freecodecamp|codecademy|exercism|ocw\.mit/, 'learn', 'long'],
+  [/dribbble|behance|godly|mobbin|awwwards|figma\.com|codepen|21st\.dev|tailwindcss|ui\./, 'design', 'quick'],
+];
+
+// The categories Shelf comes with; their names are everyday words.
+const BUILT_IN = new Set(['explore', 'listen', 'read', 'watch', 'learn', 'design']);
+
+// Words that say nothing about where something belongs.
+const COMMON_WORDS = new Set(`the and for with how what why who when where this that these those your you are was were
+  from into about over under than then them they their there here have has had will would can could should not but all any
+  its our out get got make made just like more most very best new top one two way ways day days time feel feels ever really
+  too video full part guide free official episode vs easy simple quick minute minutes hour hours`.split(/\s+/));
+
+// "How to learn Japanese so FAST" -> ['learn', 'japanese', 'fast']. A plural
+// counts as its singular ("references" = "reference").
+function titleWords(text) {
+  const words = String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9+#]+/)
+    .filter((w) => w.length > 2 && !COMMON_WORDS.has(w) && !/^\d+$/.test(w))
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+  return [...new Set(words)];
+}
+
+// Which category the title points at, or null when it isn't clear:
+//   - a word of a category you made yourself ("Japanese") counts 3; a word of
+//     a built-in one counts 1, since "learn", "watch" and "read" are everyday
+//     words ("How to learn Japanese" goes to Japanese, not Learn);
+//   - each word also counts for the categories whose saved titles and tags
+//     use it: up to 1 when it's only ever seen there, in two or more things
+//     (one old title with "easy" in it doesn't make "easy" a Learn word).
+// The winner needs 2 points and a 1-point lead. A few hundred word checks:
+// no model, nothing kept in memory after the dialog closes.
+function guessFromTitle(title) {
+  const words = titleWords(title);
+  if (!words.length) return null;
+  const cats = visibleCategories();
+  const scores = new Map(cats.map((c) => [c.id, 0]));
+  for (const c of cats) {
+    const own = titleWords(c.name).filter((w) => words.includes(w)).length;
+    scores.set(c.id, own * (BUILT_IN.has(c.id) ? 1 : 3));
+  }
+  editor.wordIndex ||= state.data.items.filter((item) => item.id !== editor.item.id)
+    .map((item) => ({ category: item.category, words: new Set(titleWords(`${item.title} ${item.tags.join(' ')}`)) }));
+  for (const w of words) {
+    const seen = editor.wordIndex.filter((entry) => entry.words.has(w) && scores.has(entry.category));
+    const perCategory = new Map();
+    for (const entry of seen) perCategory.set(entry.category, (perCategory.get(entry.category) || 0) + 1);
+    for (const [id, n] of perCategory) scores.set(id, scores.get(id) + (n / seen.length) * Math.min(1, n / 2));
+  }
+  const [best, second = ['', 0]] = [...scores].sort((a, b) => b[1] - a[1]);
+  return best[1] >= 2 && best[1] - second[1] >= 1 ? cats.find((c) => c.id === best[0]) : null;
+}
+
+// Sets the category from the title (when you haven't picked one) and says so.
+function useTitleGuess() {
+  if (editor.touched.has('category')) return null;
+  const cat = guessFromTitle(editor.item.title);
+  if (cat && cat.id !== editor.item.category) setDraftField('category', cat.id);
+  return cat;
+}
+
+// The category you're looking at on the Shelf (or the drawer you pressed + Add in).
+function shelfCategory() {
+  return state.view === 'shelf' && state.data.categories.some((c) => c.id === state.filter.category) ? state.filter.category : '';
+}
+
+function blankDraft(prefill) {
+  const inShelf = Boolean(shelfCategory());
+  return {
+    title: '', url: '', note: '', status: 'want', time: 'quick', tags: [], progress: '', rating: 0, takeaway: '', later: '',
+    image: '', icon: '', siteName: '', description: '', file: '', fileName: '',
+    category: inShelf ? state.filter.category : (state.data.categories[0] || {}).id,
+    ...prefill,
+  };
+}
+
+// prefill: { url } for a copied link, { file, fileName } for a dropped or pasted
+// file, { kind } for a new book or manga from the Reading screen.
+function openEditor(existing, prefill = {}) {
+  editor.isNew = !existing;
+  const book = prefill.kind ? {
+    kind: prefill.kind, unit: prefill.kind === 'book' ? 'page' : 'chapter', status: 'doing', time: 'long',
+    category: state.data.categories.some((c) => c.id === 'read') ? 'read' : undefined,
+  } : {};
+  const chosen = prefill.category && state.data.categories.some((c) => c.id === prefill.category) ? { category: prefill.category } : {};
+  editor.item = existing ? structuredClone(existing) : blankDraft({ url: prefill.url || '', ...book, ...chosen });
+  if (!editor.item.category) editor.item.category = state.data.categories[0].id;
+  editor.touched = new Set(existing ? ['title', 'category', 'time'] : []);
+  editor.wordIndex = null;
+  editor.covers = [];
+  // You picked the category by adding inside it: a link's guess must not change it.
+  if (!existing && (chosen.category || shelfCategory() || prefill.kind)) editor.touched.add('category');
+  const dlg = $('#editor');
+  dlg.innerHTML = editorHtml();
+  bindEditor(dlg);
+  drawFileField();
+  drawReadingField();
+  if (prefill.file) attachToDraft(prefill);
+  updateEditorPreview();
+  dlg.showModal();
+  if (prefill.url) loadPreview(prefill.url);
+  $(editor.isNew && !prefill.url && !prefill.file && !prefill.kind ? '[name=url]' : '[name=title]', dlg).focus();
+}
+
+function editorHtml() {
+  const it = editor.item;
+  const seg = (field, options) => `
+    <div class="seg wrap" data-field="${field}">
+      ${options.map(([value, label, extra = '']) => `<button type="button" data-value="${esc(value)}" class="${it[field] === value ? 'on' : ''}" ${extra}>${label}</button>`).join('')}
+    </div>`;
+
+  return `
+    <form class="sheet" id="editor-form" data-status="${it.status}" data-kind="${it.kind || ''}" autocomplete="off">
+      <header class="sheet-head">
+        <h2>${editor.isNew ? 'Add to your shelf' : 'Edit'}</h2>
+        <button type="button" class="round-btn flat" data-ed="close" title="Close (Esc)">${icon('x')}</button>
+      </header>
+      <div class="sheet-body ed-grid">
+        <div class="ed-fields">
+          <label class="field"><span>Link</span>
+            <input name="url" type="text" spellcheck="false" placeholder="Paste a link" value="${esc(it.url)}">
+            <small class="ed-status" id="ed-status"></small>
+          </label>
+          <label class="field"><span>Title</span><input name="title" value="${esc(it.title)}" placeholder="What is it?"></label>
+          <label class="field"><span>Why I saved it</span>
+            <textarea name="note" rows="2" placeholder="${esc(it.description || 'Saw it on a reel about...')}">${esc(it.note)}</textarea></label>
+          <div class="props">
+            <div class="field prop"><span>Category</span><div id="ed-cats">${categorySeg()}</div></div>
+            <div class="field prop"><span>Status</span>
+              ${seg('status', Object.entries(STATUS_LABELS).map(([value, label]) => [value, `${icon(STATUS_ICONS[value])}${label}`]))}</div>
+            <div class="field prop not-ref"><span>How long</span>
+              ${seg('time', Object.entries(TIME_LABELS).map(([value, label]) => [value, `${icon(value)}${label}`]))}</div>
+            <div class="field prop only-todo"><span>Come back to it</span>
+              <div class="later-row">
+                ${seg('later', [['', 'Any time'], ...laterChoices().filter(([label]) => label !== 'In 3 days').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
+                <input name="later" type="date" min="${dayKey(new Date())}" value="${esc(it.later)}" title="Or pick a day">
+              </div></div>
+            <label class="field prop only-doing"><span>Where I am</span>
+              <input name="progress" value="${esc(it.progress)}" placeholder="ch 45, page 120, episode 12"></label>
+            <div class="field prop"><span>File</span><div id="ed-file"></div></div>
+            <label class="field prop"><span>Tags</span>
+              <input name="tags" value="${esc(it.tags.join(', '))}" placeholder="maps, history" spellcheck="false"></label>
+          </div>
+          <div class="reading-box" id="ed-reading"></div>
+          <div class="field prop only-done"><span>Rating</span>
+            <div class="rate" id="rate">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" title="${n} of 5">${icon('star')}</button>`).join('')}</div></div>
+          <label class="field only-done"><span>One line to remember it by</span>
+            <input name="takeaway" value="${esc(it.takeaway)}" placeholder="The bit worth remembering"></label>
+        </div>
+        <aside class="ed-side"><div id="ed-preview"></div><div class="ed-look" id="ed-look"></div></aside>
+      </div>
+      <footer class="sheet-foot">
+        ${editor.isNew ? '' : `<button type="button" class="pill-btn flat danger" data-ed="delete">${icon('trash')}Delete</button>`}
+        <span class="spacer"></span>
+        <button type="button" class="pill-btn" data-ed="close">Cancel</button>
+        <button type="submit" class="pill-btn accent">Save<kbd>Ctrl+Enter</kbd></button>
+      </footer>
+    </form>`;
+}
+
+function bindEditor(dlg) {
+  const form = $('#editor-form', dlg);
+
+  form.addEventListener('input', (event) => {
+    const { name, value } = event.target;
+    if (!name) return;
+    editor.item[name] = value;
+    editor.touched.add(name);
+    event.target.classList.remove('invalid');
+    if (name === 'later') markSeg('later', value);
+    if (name === 'total') followTotal();
+    if (name === 'title' && editor.isNew) useTitleGuess();
+    if (name === 'url') {
+      clearTimeout(editor.timer);
+      editor.timer = setTimeout(() => loadPreview(value), 500);
+    }
+    updateEditorPreview();
+  });
+
+  $('[name=url]', form).addEventListener('blur', (event) => {
+    const fixed = normaliseUrl(event.target.value);
+    if (fixed !== event.target.value) {
+      event.target.value = fixed;
+      editor.item.url = fixed;
+    }
+  });
+
+  form.addEventListener('click', async (event) => {
+    const segButton = event.target.closest('.seg[data-field] button:not([data-ed])');
+    if (segButton) {
+      const field = segButton.parentElement.dataset.field;
+      setDraftField(field, segButton.dataset.value);
+      editor.touched.add(field);
+      return;
+    }
+    const star = event.target.closest('[data-rate]');
+    if (star) {
+      const n = Number(star.dataset.rate);
+      editor.item.rating = editor.item.rating === n ? 0 : n;
+      updateEditorPreview();
+      return;
+    }
+    const action = event.target.closest('[data-ed]')?.dataset.ed;
+    if (action === 'close') dlg.close();
+    if (action === 'delete') deleteFromEditor();
+    if (action === 'open-link') shelf.openLink(normaliseUrl(editor.item.url));
+    if (action === 'open-file') shelf.openFile(editor.item.file);
+    if (action === 'remove-file') detachFromDraft();
+    if (action === 'attach') {
+      const info = await shelf.pickFile();
+      if (info) attachToDraft(info);
+    }
+    if (action === 'pick-image' || action === 'paste-image') {
+      const info = await (action === 'pick-image' ? shelf.pickImage() : shelf.pasteImage());
+      if (info) setPicture(fileUrl(info.file));
+      else if (action === 'paste-image') toast('No picture on the clipboard. Copy one or take a screenshot first.');
+    }
+    if (action === 'reset-image') setPicture('');
+    if (action === 'trim-image') trimPicture();
+    if (action === 'new-cat') askNewCategory(event.target.closest('[data-ed]'));
+    if (action === 'size') setSizePreset(event.target.closest('[data-size]').dataset.size);
+    if (action === 'color-auto') {
+      editor.item.color = '';
+      drawLookField();
+    }
+    if (action === 'find-cover') findCover();
+    const pick = event.target.closest('[data-pick]');
+    if (pick) useCover(editor.covers[Number(pick.dataset.pick)]);
+  });
+
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      saveEditor();
+    }
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveEditor();
+  });
+}
+
+// --- Files --------------------------------------------------------------------
+function attachToDraft({ file, fileName }) {
+  const it = editor.item;
+  if (it.image.startsWith('shelf-file:') || (!it.image && isImageFile(file))) it.image = isImageFile(file) ? fileUrl(file) : '';
+  Object.assign(it, { file, fileName });
+  if (!it.title.trim()) {
+    it.title = fileName.replace(/\.[^.]+$/, '');
+    $('[name=title]').value = it.title;
+  }
+  drawFileField();
+  updateEditorPreview();
+}
+
+function detachFromDraft() {
+  const it = editor.item;
+  if (it.image.startsWith('shelf-file:')) it.image = '';
+  Object.assign(it, { file: '', fileName: '' });
+  drawFileField();
+  updateEditorPreview();
+}
+
+function drawFileField() {
+  const it = editor.item;
+  $('#ed-file').innerHTML = it.file
+    ? `<div class="file-chip">${icon(isImageFile(it.file) ? 'image' : 'pdf')}<span>${esc(it.fileName || it.file)}</span>
+        <button type="button" class="pill-btn small" data-ed="open-file">Open</button>
+        <button type="button" class="round-btn flat small" data-ed="remove-file" title="Remove the file">${icon('x')}</button></div>`
+    : `<button type="button" class="pill-btn" data-ed="attach">${icon('paperclip')}Attach a file or screenshot</button>`;
+}
+
+// The card's picture: one you chose or pasted, or '' for the category illustration.
+function setPicture(src) {
+  editor.item.image = src;
+  updateEditorPreview();
+  showCoverColor();
+}
+
+// A book's colour box shows the new cover's colour as soon as you pick it
+// (unless you chose your own colour).
+async function showCoverColor() {
+  const it = editor.item;
+  if (!it.kind || !it.image) return;
+  const color = await shelf.coverColor(it.image);
+  if (editor.item !== it || !color) return;
+  it.spineColor = color;
+  if (!it.color && $('#ed-color')) $('#ed-color').value = color;
+}
+
+// The category chips, with "+ New" at the end.
+function categorySeg() {
+  const it = editor.item;
+  const chips = state.data.categories.filter((c) => state.showHidden || !c.hidden || c.id === it.category)
+    .map((c) => `<button type="button" data-value="${esc(c.id)}" class="${it.category === c.id ? 'on' : ''}" style="${colorVar(c.color)}">${icon(c.icon)}${esc(c.name)}</button>`);
+  return `<div class="seg wrap" data-field="category">${chips.join('')}
+    <button type="button" class="seg-new" data-ed="new-cat" title="Add a category, e.g. Bansuri or Rubik's cube">${icon('plus')}New</button></div>`;
+}
+
+// "+ New" turns into a name box; Enter makes the category and picks it.
+// Its icon and colour can be changed later in Edit categories.
+function askNewCategory(button) {
+  const box = document.createElement('input');
+  box.className = 'new-cat-name';
+  box.placeholder = 'Category name';
+  box.spellcheck = false;
+  button.replaceWith(box);
+  box.focus();
+  const done = async (save) => {
+    const name = box.value.trim();
+    box.onblur = null;
+    if (save && name) {
+      const id = `cat-${Date.now().toString(36)}`;
+      const list = [...state.data.categories, { id, name, color: COLORS[state.data.categories.length % COLORS.length], icon: 'cube', home: true }];
+      state.data.categories = await shelf.saveCategories(list);
+      $('#ed-cats').innerHTML = categorySeg();
+      setDraftField('category', id);
+      editor.touched.add('category');
+      toast(`New category: ${name}. Its icon and colour can be changed in Edit categories.`);
+    } else {
+      $('#ed-cats').innerHTML = categorySeg();
+    }
+  };
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault(); // not the form's Save
+      done(true);
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      done(false);
+    }
+  });
+  box.onblur = () => done(Boolean(box.value.trim()));
+}
+
+function setDraftField(field, value) {
+  editor.item[field] = value;
+  markSeg(field, value);
+  if (field === 'later') $('#editor-form [name=later]').value = value;
+  if (field === 'status') $('#editor-form').dataset.status = value;
+  if (field === 'status' && value === 'done' && editor.item.kind && Number(editor.item.total)) editor.item.at = editor.item.total;
+  if (field === 'kind') {
+    if (value) editor.item.unit = value === 'book' ? 'page' : 'chapter'; // a book counts pages, a manga chapters
+    if (!value) editor.item.unit = '';
+    $('#editor-form').dataset.kind = value;
+  }
+  if (field === 'kind' || field === 'category' || field === 'status') drawReadingField();
+  updateEditorPreview();
+}
+
+// I'm at can't pass Out of, and that limit moves as you type Out of. A
+// finished book is read to the end, so its place follows Out of too.
+function followTotal() {
+  const it = editor.item;
+  const total = Number(it.total) || 0;
+  const at = $('#editor-form [name=at]');
+  if (!at) return;
+  if (total) at.max = total;
+  else at.removeAttribute('max');
+  if (it.status === 'done' && total) {
+    it.at = total;
+    at.value = total;
+  }
+}
+
+function markSeg(field, value) {
+  const group = $(`#editor-form .seg[data-field="${field}"]`);
+  for (const btn of group.children) btn.classList.toggle('on', btn.dataset.value === value);
+}
+
+// --- Books and manga ------------------------------------------------------------
+// Shown for the Read category (or anything already tracked): book or manga,
+// what you count, where you are, and a cover search.
+function drawReadingField() {
+  const it = editor.item;
+  const box = $('#ed-reading');
+  box.hidden = !(it.kind || it.category === 'read');
+  if (box.hidden) return;
+  const choice = (field, value, label) =>
+    `<button type="button" data-value="${value}" class="${(it[field] || '') === value ? 'on' : ''}">${label}</button>`;
+  box.innerHTML = `
+    <div class="field"><span>Keep my place</span>
+      <div class="seg" data-field="kind">
+        ${choice('kind', '', 'No')}${choice('kind', 'book', `${icon('book')}Book`)}${choice('kind', 'manga', `${icon('manga')}Manga`)}
+      </div>
+    </div>
+    ${it.kind ? `
+      <div class="field"><span>Counting</span>
+        <div class="seg" data-field="unit">
+          ${choice('unit', 'page', 'Pages')}${choice('unit', 'chapter', 'Chapters')}${choice('unit', 'volume', 'Volumes')}
+        </div>
+      </div>
+      <div class="field-pair">
+        <label class="field"><span>I'm at</span><input name="at" type="number" min="0" ${Number(it.total) ? `max="${Number(it.total)}"` : ''} step="any" value="${it.at || ''}" placeholder="0"></label>
+        <label class="field"><span>Out of</span><input name="total" type="number" min="0" step="any" value="${it.total || ''}" placeholder="Not sure"></label>
+      </div>
+      <div class="field-pair">
+        <label class="field"><span>Author</span><input name="author" value="${esc(it.author || '')}" placeholder="Filled in by Find cover"></label>
+        ${it.status === 'done' ? `<label class="field"><span>Finished in (for the Library)</span>
+          <select name="doneYear">${finishedYearOptions(it.doneYear || 0)}</select></label>` : ''}
+      </div>
+` : ''}`;
+  drawLookField();
+}
+
+// The right column under the preview, for a book or manga: Cover (search),
+// Size on your shelf, Colour. Saved with the rest when you press Save.
+function drawLookField() {
+  const it = editor.item;
+  const box = $('#ed-look');
+  if (!box) return;
+  box.hidden = !it.kind;
+  if (!it.kind) return;
+  box.innerHTML = `<h3 class="ed-look-title">Cover, size and colour</h3>${lookFields(it, 'ed', editor.covers || [])}<small class="ed-status" id="ed-size-status"></small>`;
+  $('#ed-cover-q').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      findCover();
+    }
+  });
+  $('#ed-size').addEventListener('input', (event) => {
+    const text = event.target.value.trim();
+    const size = parseSize(text);
+    if (size || !text) it.size = size;
+    showSize(text && !size ? "That doesn't look like a size yet: two or three numbers, e.g. 19.5 x 12.5 x 1 cm." : '');
+  });
+  $('#ed-color').addEventListener('input', (event) => { it.color = event.target.value; });
+  $('#ed-color').addEventListener('change', () => drawLookField()); // shows Automatic
+  showSize();
+}
+
+// A preset keeps a thickness you gave; with none, the Library guesses it from the pages.
+function setSizePreset(key) {
+  const it = editor.item;
+  const preset = SIZES[key];
+  it.size = { h: preset.h, w: preset.w, d: (it.size && it.size.d) || 0 };
+  $('#ed-size').value = sizeText(it.size);
+  showSize();
+}
+
+// Marks the matching preset and says what the Library will use.
+function showSize(problem = '') {
+  const it = editor.item;
+  for (const btn of document.querySelectorAll('#ed-look [data-size]')) btn.classList.toggle('on', samePreset(it.size, SIZES[btn.dataset.size]));
+  const status = $('#ed-size-status');
+  if (!status) return;
+  const guessed = it.size && !it.size.d ? `Thickness about ${estimateDepth(it)} cm${it.unit === 'page' && it.total ? `, from ${it.total} pages` : ''}.` : '';
+  status.textContent = problem || (it.size ? guessed : `Stands as a ${it.kind === 'manga' ? 'manga volume' : 'paperback'} until you set a size.`);
+  status.className = `ed-status ${problem ? 'warn' : ''}`;
+}
+
+// 0 = the day you marked it done; a year; -1 = earlier (finished before Shelf).
+function finishedYearOptions(selected) {
+  const now = new Date().getFullYear();
+  const options = [[0, 'When I marked it done'], ...Array.from({ length: 16 }, (_, i) => [now - i, String(now - i)]), [-1, 'Earlier']];
+  return options.map(([value, label]) => `<option value="${value}" ${Number(selected) === value ? 'selected' : ''}>${label}</option>`).join('');
+}
+
+// Shows the fast results (Apple Books / AniList) at once, then the full set
+// with page counts from Open Library when it answers.
+async function findCover() {
+  const it = editor.item;
+  const query = ($('#ed-cover-q')?.value || it.title).trim();
+  const results = $('#ed-cover-results');
+  if (!results) return;
+  if (!query) return $('#ed-cover-q').focus();
+  const seq = (editor.coverSeq = (editor.coverSeq || 0) + 1);
+  results.innerHTML = `<p class="ed-status">Looking for "${esc(query)}"...</p>`;
+  const show = (list) => {
+    if (seq !== editor.coverSeq || !$('#ed-cover-results')) return;
+    editor.covers = list;
+    results.innerHTML = list.length ? coverPicks(list, 'ed') : '<p class="ed-status warn">No covers found. Try fewer words, use Change picture, or pick a colour.</p>';
+  };
+  if (it.kind === 'book') {
+    const quick = await shelf.searchCovers(query, it.kind, true);
+    if (quick.length) show(quick);
+  }
+  show(await shelf.searchCovers(query, it.kind));
+}
+
+// Takes a search result: its cover (shown right away, then saved locally) and
+// its length if you haven't given one.
+async function useCover(result) {
+  const it = editor.item;
+  it.image = result.thumb || result.image;
+  if (!it.author && result.author) it.author = result.author;
+  if (!Number(it.total) && result.total) {
+    if (result.unit) it.unit = result.unit;
+    it.total = result.total;
+  }
+  if (Number(it.total) && Number(it.at) > Number(it.total)) it.at = it.total;
+  drawReadingField(); // also redraws Cover, size and colour
+  updateEditorPreview();
+  const picked = it.image;
+  const kept = await keepCover(result.image);
+  if (editor.item === it && it.image === picked) {
+    it.image = kept;
+    updateEditorPreview();
+    showCoverColor();
+  }
+}
+
+function updateEditorPreview() {
+  const box = $('#ed-preview');
+  if (!box) return;
+  const it = editor.item;
+  const site = it.siteName || hostOf(normaliseUrl(it.url));
+  box.innerHTML = `
+    ${tile({ ...it, id: it.id || 'draft', title: it.title || site, tags: [] }, 'preview')}
+    <div class="picture-tools">
+      <button type="button" class="pill-btn small" data-ed="pick-image" title="Choose a picture from your PC">${icon('image')}Change picture</button>
+      <button type="button" class="pill-btn small" data-ed="paste-image" title="Use a copied picture or screenshot">${icon('clipboard')}Paste picture</button>
+      ${it.image ? `<button type="button" class="pill-btn small flat" data-ed="reset-image" title="Remove this picture">${icon('undo')}No picture</button>` : ''}
+      ${it.kind && it.image ? `<button type="button" class="pill-btn small flat" data-ed="trim-image" title="Cut off a plain white border around the cover">${icon('crop')}Trim edges</button>` : ''}
+      ${it.url ? `<button type="button" class="pill-btn small flat" data-ed="open-link">${icon('external')}Open link</button>` : ''}
+    </div>`;
+  for (const btn of document.querySelectorAll('#rate button')) {
+    btn.classList.toggle('on', Number(btn.dataset.rate) <= it.rating);
+  }
+}
+
+// Cuts a plain white border off the cover (cover-tools.js), as a new file.
+// quiet: after a paste, say something only if it trimmed.
+// Never automatic: a cover whose design has a light edge would lose part of
+// itself. Undo puts the picture back as it was.
+async function trimPicture() {
+  const it = editor.item;
+  const before = it.image;
+  const saved = await shelf.trimCover(before);
+  if (editor.item !== it) return;
+  if (!saved) return toast('No plain border to trim.');
+  setPicture(fileUrl(saved.file));
+  toast('Trimmed. Save to keep it.', { label: 'Undo', run: () => { if (editor.item === it) setPicture(before); } });
+}
+
+function normaliseUrl(text) {
+  const value = String(text || '').trim();
+  if (!value || /^https?:\/\//i.test(value)) return value;
+  if (/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/.test(value)) return `https://${value}`;
+  return value;
+}
+
+function setEditorStatus(text, kind = '') {
+  const el = $('#ed-status');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `ed-status ${kind}`;
+}
+
+async function loadPreview(raw) {
+  const url = normaliseUrl(raw);
+  const seq = ++editor.seq;
+  // The old link's picture must not stay on a new link (an attached screenshot stays).
+  const keepImage = editor.item.image.startsWith('shelf-file:') ? editor.item.image : '';
+  Object.assign(editor.item, { image: keepImage, icon: '', siteName: '', description: '' });
+  updateEditorPreview();
+  if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(url)) {
+    setEditorStatus(url ? 'That does not look like a link yet.' : '');
+    return;
+  }
+
+  const twin = state.data.items.find((item) => item.url === url && item.id !== editor.item.id);
+  if (twin) setEditorStatus(`Already on your shelf as "${twin.title}".`, 'warn');
+  else setEditorStatus('Looking at the page...');
+  guessFromUrl(url);
+
+  const preview = await shelf.fetchPreview(url);
+  if (seq !== editor.seq || !$('#editor').open) return;
+  if (!preview) {
+    if (!twin) setEditorStatus('Could not reach that page. You can still save it.', 'warn');
+    return;
+  }
+  Object.assign(editor.item, { image: keepImage || preview.image, icon: preview.icon, siteName: preview.siteName, description: preview.description });
+  const title = $('[name=title]');
+  if (!editor.touched.has('title') || !editor.item.title.trim()) {
+    editor.item.title = preview.title || preview.siteName;
+    title.value = editor.item.title;
+  }
+  if (preview.description) $('[name=note]').placeholder = preview.description;
+  const guessed = useTitleGuess();
+  if (!twin) {
+    setEditorStatus(preview.title ? `Found it.${guessed ? ` Put in ${guessed.name}, going by the title.` : ''}` : 'No title on that page. Add one yourself.', preview.title ? 'ok' : '');
+  }
+  updateEditorPreview();
+}
+
+function guessFromUrl(url) {
+  const match = GUESSES.find(([pattern, category]) => pattern.test(url) && state.data.categories.some((c) => c.id === category));
+  if (!match) return;
+  if (!editor.touched.has('category')) setDraftField('category', match[1]);
+  if (!editor.touched.has('time')) setDraftField('time', match[2]);
+}
+
+async function saveEditor() {
+  const it = editor.item;
+  it.url = normaliseUrl(it.url);
+  if (it.url && !/^https?:\/\//i.test(it.url)) {
+    setEditorStatus('That link does not look right. Fix it or clear it.', 'warn');
+    $('[name=url]').classList.add('invalid');
+    return $('[name=url]').focus();
+  }
+  if (!it.title.trim()) it.title = it.siteName || hostOf(it.url) || it.fileName.replace(/\.[^.]+$/, '');
+  if (!it.title.trim()) {
+    $('[name=title]').classList.add('invalid');
+    return $('[name=title]').focus();
+  }
+  it.inbox = false; // you've looked at it now
+  const saved = await shelf.saveItem(it);
+  upsertItem(saved);
+  if (saved.status === 'done') await syncLog();
+  $('#editor').close();
+  if (editor.isNew) {
+    toast('Added to your shelf.');
+    if (state.view === 'home' && !findItem(state.current) && onHome(saved)) setCurrent(saved);
+  } else {
+    toast('Saved.');
+  }
+  refresh();
+}
+
+async function deleteFromEditor() {
+  const item = findItem(editor.item.id);
+  if (!item) return;
+  await shelf.deleteItem(item.id);
+  state.data.items = state.data.items.filter((it) => it.id !== item.id);
+  $('#editor').close();
+  refresh();
+  toast(`Deleted "${item.title}".`, {
+    label: 'Undo',
+    run: async () => {
+      upsertItem(await shelf.saveItem(item));
+      refresh();
+    },
+  });
+}
+
+// --- Categories dialog -----------------------------------------------------
+let categoryDraft = [];
+
+// startNew: opens with an empty new category ready to type its name.
+function openCategories(startNew = false) {
+  categoryDraft = structuredClone(state.data.categories);
+  if (startNew) categoryDraft.push({ id: `cat-${Date.now().toString(36)}`, name: '', color: COLORS[categoryDraft.length % COLORS.length], icon: 'cube', home: true });
+  const dlg = $('#categories');
+  dlg.innerHTML = `
+    <form class="sheet cats" id="cats-form">
+      <header class="sheet-head">
+        <h2>Categories</h2>
+        <button type="button" class="round-btn flat" data-cat-ed="close" title="Close (Esc)">${icon('x')}</button>
+      </header>
+      <div class="sheet-body">
+        <ul class="cat-rows" id="cat-rows"></ul>
+        <button type="button" class="pill-btn add-cat" data-cat-ed="add">${icon('plus')}New category</button>
+      </div>
+      <footer class="sheet-foot">
+        <span class="spacer"></span>
+        <button type="button" class="pill-btn" data-cat-ed="close">Cancel</button>
+        <button type="submit" class="pill-btn accent">Save</button>
+      </footer>
+    </form>`;
+  drawCategoryRows();
+  const form = $('#cats-form');
+
+  form.addEventListener('input', (event) => {
+    const row = event.target.closest('[data-i]');
+    if (!row) return;
+    if (event.target.type === 'color') {
+      // Any colour from the picker; the row and its swatches follow as you drag.
+      categoryDraft[row.dataset.i].color = event.target.value;
+      row.style.cssText = colorVar(event.target.value);
+      for (const s of row.querySelectorAll('.swatch')) s.classList.remove('on');
+      event.target.closest('.swatch-custom').classList.add('on');
+    } else categoryDraft[row.dataset.i].name = event.target.value;
+  });
+
+  form.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    const row = btn.closest('[data-i]');
+    const cat = row && categoryDraft[row.dataset.i];
+    if (btn.dataset.color) cat.color = btn.dataset.color;
+    else if (btn.dataset.catEd === 'hidden') cat.hidden = !cat.hidden;
+    else if (btn.dataset.icon) cat.icon = btn.dataset.icon;
+    else if (btn.dataset.catEd === 'home') cat.home = cat.home === false;
+    else if (btn.dataset.catEd === 'remove') categoryDraft.splice(row.dataset.i, 1);
+    else if (btn.dataset.catEd === 'add') {
+      categoryDraft.push({ id: `cat-${Date.now().toString(36)}`, name: '', color: COLORS[categoryDraft.length % COLORS.length], icon: 'globe', home: true });
+    } else if (btn.dataset.catEd === 'close') return dlg.close();
+    else return;
+    drawCategoryRows();
+    if (btn.dataset.catEd === 'add') $('#cat-rows li:last-child input').focus();
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    state.data.categories = await shelf.saveCategories(categoryDraft);
+    dlg.close();
+    toast('Categories saved.');
+    render();
+  });
+  dlg.showModal();
+  if (startNew) {
+    const input = $('#cat-rows li:last-child input');
+    input.scrollIntoView({ block: 'center' });
+    input.focus();
+  }
+}
+
+function drawCategoryRows() {
+  $('#cat-rows').innerHTML = categoryDraft.map((cat, i) => {
+    const used = state.data.items.filter((item) => item.category === cat.id).length;
+    const home = cat.home !== false;
+    return `
+      <li data-i="${i}" style="${colorVar(cat.color)}">
+        <div class="cat-line">
+          <span class="cat-badge">${icon(cat.icon)}</span>
+          <input value="${esc(cat.name)}" placeholder="Name" maxlength="40">
+          <button type="button" class="pill-btn small ${home ? '' : 'flat'}" data-cat-ed="home" title="${home ? 'Shown on Home: click to keep it only on the Shelf' : 'Only on the Shelf: click to show it on Home too'}">
+            ${icon(home ? 'home' : 'shelf')}${home ? 'On Home' : 'Shelf only'}</button>
+          <button type="button" class="pill-btn small ${cat.hidden ? 'on-warn' : 'flat'}" data-cat-ed="hidden" title="${cat.hidden ? 'Hidden everywhere until you choose Show hidden categories in the menu' : 'Hide it from every screen, for when someone else uses the app'}">
+            ${icon(cat.hidden ? 'eye-slash' : 'eye')}${cat.hidden ? 'Hidden' : 'Visible'}</button>
+          <span class="count-chip">${used}</span>
+          <button type="button" class="round-btn flat small" data-cat-ed="remove" ${used ? 'disabled title="Move or delete its items first"' : 'title="Remove"'}>${icon('trash')}</button>
+        </div>
+        <div class="cat-pick">
+          ${COLORS.map((c) => `<button type="button" class="swatch ${cat.color === c ? 'on' : ''}" style="--c: var(--${c})" data-color="${c}" title="${c}"></button>`).join('')}
+          <label class="swatch swatch-custom ${COLORS.includes(cat.color) ? '' : 'on'}" title="Any colour" style="${COLORS.includes(cat.color) ? '' : colorVar(cat.color)}">
+            ${icon('palette')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
+          <span class="pick-sep"></span>
+          ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${name}">${icon(name)}</button>`).join('')}
+        </div>
+      </li>`;
+  }).join('');
+}

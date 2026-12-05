@@ -1,0 +1,666 @@
+// Electron's main process: opens the window, owns the data file, fetches link
+// previews and answers the requests the window sends through preload.js.
+const { app, BrowserWindow, Menu, ipcMain, shell, dialog, globalShortcut, clipboard, nativeTheme, nativeImage, protocol, net, screen } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { openStore, SPINE_VERSION } = require('./store');
+const { fetchPreview } = require('./preview');
+const { searchCovers, downloadCover } = require('./covers');
+const { createTelegram } = require('./telegram');
+const { createBackup } = require('./backup');
+const { createDrive } = require('./gdrive');
+const { trimEdges, spineColor } = require('./cover-tools');
+const { createLog } = require('./log');
+const { checkForUpdate } = require('./updates');
+const pkg = require('../package.json');
+
+const QUICK_ADD_KEYS = 'Control+Alt+S';
+const PREVIEWS_AT_ONCE = 3;
+const THEMES = ['system', 'light', 'dark'];
+const BACKGROUND = { light: '#f4f5f7', dark: '#0d0e11' };
+const LATER_CHECK_MS = 60 * 60 * 1000; // look once an hour for things saved for today
+const LIBRARY_LOOKS = ['years', 'shelf', 'spines'];
+const LIBRARY_SORTS = ['mine', 'size', 'title', 'author', 'rating', 'finished'];
+
+let win = null;
+let store = null;
+let telegram = null;
+let backup = null;
+let drive = null;
+let rendererErrors = 0;
+const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
+// Opening these runs a program, so an attachment like this is only shown in
+// its folder (a file from the phone or a drop could be anything).
+const RUNS_PROGRAMS = /\.(exe|com|bat|cmd|msi|msix|msp|appx|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|lnk|url|reg|jar|appref-ms|application|gadget|inf|scf|dll|sys|chm|iso|img|vhd|vhdx)$/i;
+
+// Shelfish used to be called Shelf Bookmark. Done before anything else (the
+// sign-in key in "Local State" must be in place before Electron reads it).
+moveOldShelf(app.getPath('userData'));
+const log = createLog(app.getPath('userData'));
+log.info('start', `${log.about(pkg.version).replace(/\n/g, ', ')}`);
+process.on('uncaughtException', (err) => log.error('main', err));
+process.on('unhandledRejection', (err) => log.error('main', err));
+
+// The UI is simple enough to draw without the GPU, and skipping the GPU
+// process roughly halves memory use (measured: ~290 MB -> ~135 MB).
+app.disableHardwareAcceleration();
+
+// Attached files are shown in the window as shelf-file://files/<name>. The
+// handler below only serves files from the shelf's own files folder.
+protocol.registerSchemesAsPrivileged([{ scheme: 'shelf-file', privileges: { standard: true, secure: true } }]);
+
+// Only one Shelf at a time: opening it again just brings the window forward.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', showWindow);
+  app.whenReady().then(start);
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+}
+
+// The first time Shelfish starts on a PC that has a Shelf Bookmark shelf, it
+// copies it over: shelf.json (+ its .bak), the files folder, and "Local State"
+// (Electron's key for the sealed Google sign-in, or it couldn't be read here).
+// The old folder is only read and stays as it was, so nothing can be lost.
+// shelf.json is written last: a copy cut short is simply done again next time.
+function moveOldShelf(dir) {
+  const target = path.join(dir, 'shelf.json');
+  if (fs.existsSync(target)) return;
+  const from = path.join(app.getPath('appData'), 'Shelf Bookmark');
+  if (path.resolve(from).toLowerCase() === path.resolve(dir).toLowerCase() || !fs.existsSync(path.join(from, 'shelf.json'))) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(path.join(from, 'files'))) fs.cpSync(path.join(from, 'files'), path.join(dir, 'files'), { recursive: true, force: false });
+    for (const name of ['shelf.json.bak', 'Local State']) {
+      if (fs.existsSync(path.join(from, name)) && !fs.existsSync(path.join(dir, name))) fs.copyFileSync(path.join(from, name), path.join(dir, name));
+    }
+    const text = fs.readFileSync(path.join(from, 'shelf.json'), 'utf8');
+    let out = text;
+    try {
+      const data = JSON.parse(text);
+      // Backups go to "Shelfish backups" from today (the old copies stay where they are).
+      data.settings = { ...(data.settings || {}), movedFrom: 'Shelf Bookmark', movedAt: new Date().toISOString() };
+      if (data.settings.backup) Object.assign(data.settings.backup, { last: '', lastAt: '', error: '' });
+      out = JSON.stringify(data, null, 2);
+    } catch {
+      // Unreadable: copied as it is; the store falls back to the .bak copy.
+    }
+    fs.writeFileSync(`${target}.moving`, out);
+    fs.renameSync(`${target}.moving`, target);
+  } catch (err) {
+    // Shelfish then starts as a new shelf; the old one is untouched.
+    process.stderr.write(`Couldn't copy the Shelf Bookmark shelf: ${err.message}\n`);
+  }
+}
+
+function start() {
+  store = openStore(app.getPath('userData'));
+  nativeTheme.themeSource = store.getAll().settings.theme;
+  protocol.handle('shelf-file', (request) => {
+    const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
+    // A missing file (e.g. after restoring an old backup) is a plain 404; the
+    // page then falls back to the illustration.
+    return net.fetch(pathToFileURL(store.filePath(name)).toString())
+      .catch(() => new Response('Not found', { status: 404 }));
+  });
+  Menu.setApplicationMenu(null);
+  registerHandlers();
+  createWindow();
+  // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
+  globalShortcut.register(QUICK_ADD_KEYS, async () => {
+    showWindow();
+    win.webContents.send('quick-add', { url: await clipboardUrl(), hasImage: await clipboard.has('image/png') });
+  });
+  // Another program changed shelf.json while the app was open: show it.
+  store.watch(() => {
+    queueMissingPreviews();
+    send('data:changed');
+  });
+  // Things shared from the phone: fetch their previews and show them.
+  telegram = createTelegram({
+    store,
+    onSaved: () => {
+      queueMissingPreviews();
+      send('data:changed');
+    },
+    onStatus: () => send('telegram:status', telegram.status()),
+  });
+  telegram.start();
+  remindLater();
+  setInterval(remindLater, LATER_CHECK_MS);
+  backup = createBackup(store);
+  // A copy every day with no setup: into OneDrive when this PC has it (so it
+  // reaches the cloud), else Documents, unless you chose another folder.
+  // SHELF_BACKUP_DIR is for tests.
+  if (!store.getAll().settings.backup.folder) backup.setFolder(process.env.SHELF_BACKUP_DIR || backup.defaultFolder(app.getPath('documents')));
+  backup.schedule();
+  drive = createDrive(store);
+  drive.schedule();
+  // A new version on the release page: say so once a day (a minute after start).
+  setTimeout(announceUpdate, 60000);
+  setInterval(announceUpdate, UPDATE_CHECK_MS);
+}
+
+async function announceUpdate() {
+  const result = await checkForUpdate();
+  if (result.error) return log.info('update', result.error);
+  if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
+}
+
+// Later: on the day you picked, one message to your phone listing what you
+// saved for that day (each thing once). Only while Shelf is open and the bot
+// is set up here; Home deals those things first either way.
+async function remindLater() {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const { items, settings, categories } = store.getAll();
+  const since = settings.laterReminded || '';
+  if (since >= today) return;
+  const hidden = new Set(categories.filter((c) => c.hidden).map((c) => c.id)); // hidden stays hidden, here too
+  const due = items.filter((item) => item.later && item.later > since && item.later <= today
+    && item.status !== 'done' && item.status !== 'ref' && !hidden.has(item.category));
+  if (!due.length) return;
+  const lines = due.slice(0, 10).map((item) => `- ${item.title}${item.url ? `\n  ${item.url}` : ''}`);
+  if (await telegram.notify(`Saved for today:\n${lines.join('\n')}`)) store.setSetting('laterReminded', today);
+}
+
+// A book got a new cover: work out its spine colour now (not the next time
+// Spines is opened) and tell the window.
+async function refreshSpine(id) {
+  const item = store.getAll().items.find((it) => it.id === id);
+  if (!item || !item.image) return;
+  const bytes = await coverBytes(item.image);
+  store.setSpines({ [id]: bytes ? spineColor(bytes) : '' });
+  send('item:updated', store.getAll().items.find((it) => it.id === id));
+}
+
+// A cover's bytes: a file in the shelf (shelf-file://files/x.jpg) or a web address.
+async function coverBytes(image) {
+  if (image.startsWith('shelf-file:')) {
+    const name = decodeURIComponent(new URL(image).pathname).replace(/^\/+/, '');
+    return fs.promises.readFile(store.filePath(name)).catch(() => null);
+  }
+  if (!/^https?:\/\//i.test(image)) return null;
+  const res = await net.fetch(image, { signal: AbortSignal.timeout(10000) }).catch(() => null);
+  return res && res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+function send(channel, ...args) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
+}
+
+// The window opens the way you left it: same size and place, maximized if it
+// was. A place on a screen that's no longer connected is forgotten.
+function lastWindow() {
+  const saved = store.getAll().settings.window || {};
+  const b = saved.bounds;
+  const valid = b && [b.x, b.y, b.width, b.height].every(Number.isFinite);
+  const onScreen = valid && screen.getAllDisplays().some(({ workArea: a }) =>
+    b.x < a.x + a.width - 100 && b.x + b.width > a.x + 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 100);
+  return { bounds: onScreen ? b : { width: 1180, height: 800 }, maximized: Boolean(saved.maximized) };
+}
+
+function createWindow() {
+  const icon = path.join(__dirname, '..', 'build', 'icon.png');
+  const last = lastWindow();
+  win = new BrowserWindow({
+    ...last.bounds,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Shelfish',
+    show: false,
+    icon: fs.existsSync(icon) ? icon : undefined,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once('ready-to-show', () => {
+    if (last.maximized) win.maximize();
+    win.show();
+    queueMissingPreviews();
+  });
+
+  // Errors in the window go to the log; a crashed window is loaded again.
+  win.webContents.on('console-message', (event) => {
+    if (event.level !== 'error' || /net::|Failed to load resource/.test(event.message) || rendererErrors >= 50) return;
+    rendererErrors += 1;
+    log.error('window', `${event.message} (${path.basename(String(event.sourceId || ''))}:${event.lineNumber})`);
+  });
+  win.webContents.on('render-process-gone', (_e, details) => {
+    log.error('window', `The window stopped (${details.reason}, exit ${details.exitCode}); loading it again.`);
+    if (details.reason !== 'clean-exit' && !win.isDestroyed()) win.reload();
+  });
+  win.on('unresponsive', () => log.error('window', 'The window stopped responding.'));
+
+  win.on('close', () => {
+    store.setSetting('window', { bounds: win.getNormalBounds(), maximized: win.isMaximized() });
+  });
+
+  // Links never open inside the app; they go to the normal browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file:')) {
+      event.preventDefault();
+      openExternal(url);
+    }
+  });
+}
+
+function showWindow() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function registerHandlers() {
+  ipcMain.handle('data:get', () => store.getAll());
+  ipcMain.handle('categories:save', (_e, list) => store.saveCategories(list));
+  ipcMain.handle('item:delete', (_e, id) => store.deleteItem(id));
+  ipcMain.handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
+  ipcMain.handle('setting:set', (_e, key, value) => {
+    // Only the small view preferences the page may change on its own.
+    if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
+    if (key === 'weeklyGoal' && Number.isInteger(value) && value >= 1 && value <= 7) store.setSetting('weeklyGoal', value);
+    if (key === 'libraryLook' && LIBRARY_LOOKS.includes(value)) store.setSetting('libraryLook', value);
+    if (key === 'librarySort' && LIBRARY_SORTS.includes(value)) store.setSetting('librarySort', value);
+    if (key === 'libraryShow' && ['all', 'read', 'reading', 'unread'].includes(value)) store.setSetting('libraryShow', value);
+    if (key === 'libraryPiles' && typeof value === 'boolean') store.setSetting('libraryPiles', value);
+    if (key === 'welcome' && value === false) {
+      store.setSetting('welcome', false);
+      store.setSetting('welcomeSeen', true);
+    }
+  });
+  ipcMain.handle('note:add', (_e, itemId, note) => store.addNote(itemId, note || {}));
+  ipcMain.handle('note:update', (_e, itemId, noteId, input) => store.updateNote(itemId, noteId, input || {}));
+  ipcMain.handle('note:delete', (_e, itemId, noteId) => store.deleteNote(itemId, noteId));
+  ipcMain.handle('character:save', (_e, itemId, character) => store.saveCharacter(itemId, character || {}));
+  ipcMain.handle('character:delete', (_e, itemId, characterId) => store.deleteCharacter(itemId, characterId));
+  // Several pictures at once (Gallery: manga panels, page photos).
+  ipcMain.handle('images:pick', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Add pictures',
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
+      properties: ['openFile', 'multiSelections'],
+    });
+    return canceled ? [] : filePaths.map((p) => store.addFile(p));
+  });
+
+  // Phone inbox (Telegram).
+  ipcMain.handle('telegram:status', () => telegram.status());
+  ipcMain.handle('telegram:connect', async (_e, token) => {
+    try {
+      return await telegram.connect(token);
+    } catch (err) {
+      return { ...telegram.status(), error: `That key didn't work: ${err.message}` };
+    }
+  });
+  ipcMain.handle('telegram:disconnect', () => telegram.disconnect());
+  ipcMain.handle('telegram:resume', () => telegram.resume());
+
+  // Daily backup.
+  ipcMain.handle('backup:status', () => backup.status());
+  ipcMain.handle('backup:now', () => backup.run(true));
+  // The welcome on a new PC: a backup from your other PC in OneDrive or Google
+  // Drive? The page only learns the day, the count and the cloud's name.
+  ipcMain.handle('backup:found', () => {
+    if (!store.getAll().settings.welcome) return null;
+    const found = backup.findInClouds();
+    return found ? { day: found.day, count: found.count, cloud: found.cloud.name } : null;
+  });
+  ipcMain.handle('backup:restore-found', () => {
+    if (!store.getAll().settings.welcome) return { restored: false };
+    const found = backup.findInClouds();
+    if (!found) return { restored: false, error: 'That backup is gone.' };
+    const parsed = JSON.parse(fs.readFileSync(found.file, 'utf8'));
+    const s = parsed.settings || {};
+    // Made safe for this PC: the phone bot waits until you press Use it here
+    // (two PCs can't both listen to it), a Google sign-in from the other PC
+    // can't be read here, the window place belongs to the other screen, and
+    // backups keep going to the cloud folder the shelf came from.
+    if (s.telegram && s.telegram.token) s.telegram.paused = true;
+    if (s.gdrive) Object.assign(s.gdrive, { clientSecret: '', refresh: '', email: '', uploaded: [], last: '', lastAt: '', error: '' });
+    s.window = null;
+    s.backup = { ...(s.backup || {}), folder: found.cloud.path, last: '', lastAt: '', error: '' };
+    Object.assign(s, { welcome: false, welcomeSeen: true });
+    parsed.settings = s;
+    restoreShelf(found.file, parsed);
+    return { restored: true, count: parsed.items.length, day: found.day, cloud: found.cloud.name };
+  });
+  // Puts a backup in place of the shelf: the current shelf is kept aside first,
+  // and pictures the backup has that are missing here are copied back.
+  function restoreShelf(from, parsed) {
+    fs.copyFileSync(store.file, `${store.file}.before-restore-${Date.now()}`);
+    const filesBackup = path.join(path.dirname(path.dirname(from)), 'files');
+    if (fs.existsSync(filesBackup)) {
+      for (const name of fs.readdirSync(filesBackup)) {
+        const target = path.join(store.filesDir, name);
+        if (!fs.existsSync(target)) fs.copyFileSync(path.join(filesBackup, name), target);
+      }
+    }
+    fs.writeFileSync(store.file, JSON.stringify(parsed, null, 2));
+    store.reload();
+  }
+  // Restore: pick a backup's shelf.json yourself (Settings).
+  ipcMain.handle('backup:restore', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Restore your shelf from a backup',
+      defaultPath: backup.root() || app.getPath('documents'),
+      filters: [{ name: 'Shelf backup (shelf.json)', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !filePaths.length) return { restored: false };
+    const from = filePaths[0];
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(from, 'utf8'));
+      if (!Array.isArray(parsed.items)) throw new Error('no items');
+    } catch {
+      return { restored: false, error: 'That file is not a Shelf backup.' };
+    }
+    const day = path.basename(path.dirname(from));
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['Restore', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      message: 'Replace your shelf with this backup?',
+      detail: `${parsed.items.length} things, from ${day}. Your shelf as it is now is kept first, as a copy in the data folder (shelf.json.before-restore-...).`,
+    });
+    if (response !== 0) return { restored: false };
+    restoreShelf(from, parsed);
+    return { restored: true, count: parsed.items.length, day };
+  });
+  // The welcome's "Start empty" and the menu's "Remove the examples".
+  ipcMain.handle('shelf:start-empty', () => store.removeExamples());
+  ipcMain.handle('shelf:put-back', (_e, removed) => store.putBack(removed));
+  ipcMain.handle('gdrive:status', () => drive.status());
+  ipcMain.handle('gdrive:now', () => drive.backup(true));
+  ipcMain.handle('gdrive:disconnect', () => drive.disconnect());
+  ipcMain.handle('gdrive:connect', async (_e, clientId, clientSecret) => {
+    try {
+      return await drive.signIn(clientId, clientSecret);
+    } catch (err) {
+      return { ...drive.status(), error: err.message };
+    }
+  });
+  // Google signs test apps out after 7 days: the saved key signs back in.
+  ipcMain.handle('gdrive:reconnect', async () => {
+    try {
+      return await drive.reconnect();
+    } catch (err) {
+      return { ...drive.status(), error: err.message };
+    }
+  });
+  ipcMain.handle('backup:open', () => backup.root() && shell.openPath(backup.root()));
+  ipcMain.handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
+  ipcMain.handle('backup:choose', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose where backups go (a USB drive, or a OneDrive or Google Drive folder)',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return canceled || !filePaths.length ? backup.status() : backup.setFolder(filePaths[0]);
+  });
+
+  ipcMain.handle('item:save', (_e, input) => {
+    const item = store.saveItem(input);
+    if (item.url && !item.fetchedAt) queuePreview(item.id);
+    if (item.kind && item.image && item.spineFor !== `${item.image}${SPINE_VERSION}`) refreshSpine(item.id);
+    return item;
+  });
+
+  // A cover's colour without saving anything (Edit shows it as soon as you pick a cover).
+  ipcMain.handle('covers:color', async (_e, image) => {
+    const bytes = await coverBytes(String(image || ''));
+    return bytes ? spineColor(bytes) : '';
+  });
+
+  // Opens the link in the browser, or the attached file in its usual app.
+  ipcMain.handle('item:open', (_e, id) => {
+    const item = store.markOpened(id);
+    if (item && item.url) openExternal(item.url);
+    else if (item && item.file) openAttachment(item.file);
+    return item;
+  });
+
+  ipcMain.handle('link:open', (_e, url) => openExternal(url));
+  ipcMain.handle('file:open', (_e, name) => openAttachment(String(name || '')));
+
+  // About: version, What's new, updates, the error log, Report a problem.
+  ipcMain.handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '' }));
+  ipcMain.handle('about:seen', () => {
+    store.setSetting('seenVersion', pkg.version);
+    return true;
+  });
+  ipcMain.handle('update:check', () => checkForUpdate());
+  ipcMain.handle('update:skip', (_e, version) => {
+    store.setSetting('updateSkipped', String(version || ''));
+    return true;
+  });
+  ipcMain.handle('log:open', () => {
+    fs.mkdirSync(log.dir, { recursive: true });
+    return shell.openPath(log.dir);
+  });
+  // The report is copied for you to paste into a message: you see all of it,
+  // nothing is sent by Shelfish itself.
+  ipcMain.handle('problem:report', async () => {
+    const report = `${log.about(pkg.version)}\n\nRecent log:\n${log.recent(60) || '(empty)'}`;
+    await clipboard.writeText(report); // async in Electron 45
+    return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
+  });
+  ipcMain.handle('clipboard:url', () => clipboardUrl());
+
+  // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.
+  ipcMain.handle('file:pick', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Attach a file', properties: ['openFile'] });
+    return canceled || !filePaths.length ? null : store.addFile(filePaths[0]);
+  });
+  ipcMain.handle('file:add', (_e, sourcePath) => {
+    const stat = fs.statSync(String(sourcePath), { throwIfNoEntry: false });
+    return stat && stat.isFile() ? store.addFile(sourcePath) : null;
+  });
+  ipcMain.handle('clipboard:image', async () => {
+    const png = await clipboardPng();
+    return png ? store.addImage(png) : null;
+  });
+  // A picture for an item's card, picked from disk.
+  ipcMain.handle('image:pick', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose a picture',
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
+      properties: ['openFile'],
+    });
+    return canceled || !filePaths.length ? null : store.addFile(filePaths[0]);
+  });
+
+  // 'system' follows Windows; the page's CSS follows whatever this is set to.
+  ipcMain.handle('theme:set', (_e, theme) => {
+    if (!THEMES.includes(theme)) return;
+    nativeTheme.themeSource = theme;
+    store.setSetting('theme', theme);
+    win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light);
+  });
+
+  ipcMain.handle('preview:fetch', async (_e, url) => {
+    try {
+      return await fetchPreview(url, userAgent());
+    } catch {
+      return null;
+    }
+  });
+
+  // Book and manga covers by title; [] when offline or nothing found.
+  ipcMain.handle('covers:search', async (_e, query, kind, quick) => {
+    try {
+      return await searchCovers(query, kind, Boolean(quick));
+    } catch {
+      return [];
+    }
+  });
+  // Keeps a copy of a chosen cover in the files folder; null if it can't be fetched.
+  ipcMain.handle('covers:save', async (_e, url) => {
+    try {
+      const cover = await downloadCover(url);
+      return cover ? store.addCover(cover.bytes, cover.ext) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // A cover without its plain light border (a screenshot's white margin),
+  // saved as a new file; null when there was nothing to cut.
+  ipcMain.handle('covers:trim', async (_e, image) => {
+    const bytes = await coverBytes(String(image || ''));
+    const trimmed = bytes && trimEdges(bytes);
+    return trimmed ? store.addCover(trimmed, '.jpg') : null;
+  });
+
+  // Spine colours for the Library's Spines look, worked out once per cover.
+  ipcMain.handle('covers:spines', async (_e, ids) => {
+    const colors = {};
+    for (const id of Array.isArray(ids) ? ids.map(String) : []) {
+      const item = store.getAll().items.find((it) => it.id === id);
+      if (!item || !item.image) continue;
+      const bytes = await coverBytes(item.image);
+      colors[id] = bytes ? spineColor(bytes) : '';
+    }
+    store.setSpines(colors);
+    return colors;
+  });
+
+  ipcMain.handle('previews:refresh', () => {
+    for (const item of store.getAll().items) if (item.url) queuePreview(item.id);
+  });
+
+  ipcMain.handle('data:folder', () => shell.showItemInFolder(store.file));
+
+  ipcMain.handle('data:export', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Export your shelf',
+      defaultPath: path.join(app.getPath('documents'), `shelf-${day}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (canceled || !filePath) return null;
+    // Your bot's key and Google sign-in stay out of exports.
+    const all = store.getAll();
+    const settings = {
+      ...all.settings,
+      telegram: { ...all.settings.telegram, token: '' },
+      gdrive: { ...all.settings.gdrive, clientSecret: '', refresh: '' },
+    };
+    fs.writeFileSync(filePath, JSON.stringify({ ...all, settings }, null, 2));
+    return filePath;
+  });
+
+  ipcMain.handle('data:import', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Import a shelf export',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (canceled || !filePaths.length) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
+    } catch {
+      throw new Error('That file is not valid JSON.');
+    }
+    const added = store.importData(parsed);
+    queueMissingPreviews();
+    return { added };
+  });
+}
+
+// --- Link previews -------------------------------------------------------
+// Items saved without a preview (the starter list, or anything added offline)
+// are fetched in the background, a few at a time, and the window is told
+// about each one as it arrives.
+const queue = [];
+let running = 0;
+
+function queueMissingPreviews() {
+  for (const item of store.getAll().items) {
+    if (item.url && !item.fetchedAt) queuePreview(item.id);
+  }
+}
+
+function queuePreview(id) {
+  if (!queue.includes(id)) queue.push(id);
+  pump();
+}
+
+function pump() {
+  while (running < PREVIEWS_AT_ONCE && queue.length) {
+    const id = queue.shift();
+    const item = store.getAll().items.find((it) => it.id === id);
+    if (!item || !item.url) continue;
+    running += 1;
+    fetchPreview(item.url, userAgent())
+      .then((preview) => {
+        const updated = store.setPreview(id, preview);
+        if (updated && win && !win.isDestroyed()) win.webContents.send('item:updated', updated);
+      })
+      .catch(() => {}) // offline or timed out: left unfetched, tried again next launch
+      .finally(() => {
+        running -= 1;
+        pump();
+      });
+  }
+}
+
+// --- Helpers ---------------------------------------------------------------
+// An attached file opens in its usual app, unless opening it would run a
+// program: that kind is shown in its folder, with a note saying why.
+function openAttachment(name) {
+  const file = store.filePath(name);
+  if (!fs.existsSync(file)) {
+    send('notice', 'That file is missing (maybe it was in an old backup).');
+    return 'missing';
+  }
+  if (RUNS_PROGRAMS.test(file)) {
+    shell.showItemInFolder(file);
+    send('notice', 'Files that run programs are shown in their folder, not opened.');
+    return 'shown';
+  }
+  shell.openPath(file).then((error) => error && log.error('open', error));
+  return 'opened';
+}
+
+function openExternal(url) {
+  if (/^https?:\/\//i.test(String(url))) shell.openExternal(url);
+}
+
+// Electron 45's clipboard is async (like the browser's navigator.clipboard).
+async function clipboardUrl() {
+  const text = String((await clipboard.readText()) || '').trim();
+  return /^https?:\/\/\S+$/i.test(text) ? text : '';
+}
+
+// The picture on the clipboard (e.g. a Win+Shift+S screenshot) as PNG bytes, or null.
+async function clipboardPng() {
+  for (const item of await clipboard.read()) {
+    const type = item.types.find((t) => t === 'image/png') || item.types.find((t) => t.startsWith('image/'));
+    if (!type) continue;
+    const bytes = Buffer.from(await (await item.getType(type)).arrayBuffer());
+    if (type === 'image/png') return bytes;
+    const image = nativeImage.createFromBuffer(bytes);
+    return image.isEmpty() ? null : image.toPNG();
+  }
+  return null;
+}
+
+// A normal Chrome user agent (Electron's own adds "Electron/.." which some sites refuse).
+function userAgent() {
+  return app.userAgentFallback.replace(/\s(shelf|Electron)\/\S+/gi, '');
+}

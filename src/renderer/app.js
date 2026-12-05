@@ -1,0 +1,518 @@
+// Starts the window: loads the shelf, switches screens, and handles every
+// click on an element with data-action="...", the keyboard shortcuts, and
+// links or files that are dropped or pasted onto the window.
+
+const state = {
+  data: { items: [], categories: [], log: [] },
+  view: 'home',
+  time: 'any', // the "How long have you got?" choice on Home
+  current: null, // id of the card on Home
+  recent: [], // last few drawn ids, so Another doesn't repeat them
+  // status: the filter of the category showing; statusBy: each category's own
+  // choice (All has one too), kept until the app closes.
+  filter: { category: 'all', status: 'active', statusBy: {}, query: '' },
+  readingKind: 'all', // Reading screen filter: all, book, manga
+  readingTab: 'reading', // Reading screen tab: reading, library, gallery
+  bookId: null, // the open Book page
+  bookTab: 'moments', // its tab: moments, characters, gallery
+  showHidden: false, // hidden categories shown (menu switch; off again on restart)
+};
+
+const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
+const DOCK = [['home', 'Home'], ['reading', 'Reading'], ['shelf', 'Shelf'], ['log', 'Log']];
+
+function render() {
+  $('#dock').innerHTML = DOCK.map(([view, label]) => {
+    const on = state.view === view || (state.view === 'book' && view === 'reading');
+    return `<button class="${on ? 'on' : ''}" data-nav="${view}" title="${label} (${DOCK.findIndex(([v]) => v === view) + 1})">${icon(on ? `${view}-on` : view)}<span>${label}</span></button>`;
+  }).join('');
+  if (state.view !== 'book') closeLookCard();
+  VIEWS[state.view]($('#view'));
+  markOverflow();
+}
+
+// Tab rows that don't fit scroll sideways; a fade on the edge says there's more.
+function markOverflow() {
+  for (const row of document.querySelectorAll('.flags')) {
+    const update = () => {
+      row.classList.toggle('more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+      row.classList.toggle('more-left', row.scrollLeft > 2);
+    };
+    update();
+    row.onscroll = update;
+    row.onwheel = (event) => {
+      if (row.scrollWidth <= row.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      row.scrollLeft += event.deltaY;
+    };
+  }
+}
+window.addEventListener('resize', () => markOverflow());
+
+// Like render(), but on the Shelf screen only the cards are redrawn, so the
+// search box keeps its focus and text.
+function refresh() {
+  if (state.view === 'shelf' && $('#grid')) fillShelf();
+  else render();
+}
+
+let refreshTimer = null;
+function refreshSoon() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refresh, 150);
+}
+
+async function go(view) {
+  if (view === 'log') await syncLog();
+  state.view = view;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function upsertItem(item) {
+  const i = state.data.items.findIndex((it) => it.id === item.id);
+  if (i >= 0) state.data.items[i] = item;
+  else state.data.items.unshift(item);
+}
+
+// The main process writes the log (opens, finishes); fetch it after those.
+async function syncLog() {
+  state.data.log = (await shelf.getData()).log;
+}
+
+// --- Actions -----------------------------------------------------------------
+// prefill.category: the Shelf drawer you pressed + Add in.
+async function addNew(prefill = {}) {
+  // A link you just copied (from a reel, a chat...) is filled in for you.
+  const url = await shelf.clipboardUrl();
+  const twin = url && state.data.items.find((item) => item.url === url);
+  openEditor(null, { ...prefill, url: twin ? '' : url });
+  if (twin) toast(`The copied link is already on your shelf as "${twin.title}".`);
+}
+
+async function addFromFile(info) {
+  if (!info) return;
+  if ($('#editor').open) attachToDraft(info);
+  else openEditor(null, info);
+}
+
+async function openItem(id) {
+  const item = await shelf.openItem(id);
+  if (!item) return;
+  upsertItem(item);
+  await syncLog();
+  toast(item.url ? `Opened ${item.siteName || hostOf(item.url)} in your browser.` : `Opened ${item.fileName || item.title}.`);
+  refresh();
+}
+
+async function updateItem(id, changes) {
+  const saved = await shelf.saveItem({ ...findItem(id), ...changes });
+  upsertItem(saved);
+  return saved;
+}
+
+async function markDone(id) {
+  const saved = await updateItem(id, { status: 'done' });
+  await syncLog();
+  toast(`Done: ${saved.title}`, { label: 'Rate it', run: () => openEditor(findItem(id)) });
+  if (state.view === 'home' && id === state.current) drawNext();
+  else refresh();
+}
+
+// Done by mistake: back to In progress if you'd got somewhere, else Want to.
+async function markUndone(id) {
+  const item = findItem(id);
+  const status = (item.kind && item.at > 0) || item.progress ? 'doing' : 'want';
+  const saved = await updateItem(id, { status });
+  await syncLog();
+  toast(`${STATUS_LABELS[status]}: ${saved.title}`);
+  refresh();
+}
+
+// Later: not now, but on a day you pick. Until then Home leaves it alone; on
+// the day it's the first card (and your phone gets a message if the bot is here).
+function openLaterMenu(anchor, id) {
+  const item = findItem(id);
+  const choices = laterChoices().map(([label, day]) => ({ value: day, label: `${label}, ${shortDate(day)}`, icon: 'hourglass', on: item.later === day }));
+  choices.push({ value: 'pick', label: 'Pick a day...', icon: 'pencil' });
+  if (item.later) choices.push({ value: '', label: 'Remove the day', icon: 'x' });
+  openPopover(anchor, choices, async ({ value }) => {
+    if (value === 'pick') {
+      openEditor(item);
+      return $('#editor [name=later]').focus();
+    }
+    const before = item.later || '';
+    const saved = await updateItem(id, { later: value });
+    toast(value ? `Comes back ${laterLabel(value)}: ${saved.title}` : `No longer put off: ${saved.title}`,
+      { label: 'Undo', run: async () => { await updateItem(id, { later: before }); refresh(); } });
+    if (state.view === 'home' && id === state.current && value) drawNext();
+    else refresh();
+  });
+}
+
+// "Keep all": everything from the phone moves out of the inbox onto the shelf.
+async function keepInbox() {
+  for (const item of state.data.items.filter((it) => it.inbox)) upsertItem(await updateItem(item.id, { inbox: false }));
+  toast('Moved to your shelf.');
+  refresh();
+}
+
+async function startItem(id) {
+  const was = findItem(id).at;
+  await updateItem(id, { status: 'doing' });
+  toast(was ? 'Back to it. It waits for you under Keep going.' : 'Started. It waits for you under Keep going.');
+  refresh();
+}
+
+// "ch 45" -> "ch 46". Books and manga move by their unit; anything else adds
+// one to the last number in its progress text.
+async function bump(id) {
+  const item = findItem(id);
+  if (item.kind) return stepProgress(id, 1);
+  const progress = item.progress.replace(/(\d+)(?!.*\d)/, (n) => String(Number(n) + 1));
+  await updateItem(id, { progress });
+  toast(`Now at ${progress}.`);
+  refresh();
+}
+
+document.addEventListener('click', (event) => {
+  const nav = event.target.closest('[data-nav]');
+  if (nav) return go(nav.dataset.nav);
+
+  const el = event.target.closest('[data-action]');
+  if (!el || el.closest('dialog')) return;
+  const id = el.dataset.id;
+  switch (el.dataset.action) {
+    case 'add': return addNew();
+    case 'menu': return toggleMenu(el);
+    case 'open': return openItem(id);
+    case 'edit': return openEditor(findItem(id));
+    case 'draw': return drawNext();
+    case 'done': return markDone(id);
+    case 'undone': return markUndone(id);
+    case 'start': return startItem(id);
+    case 'bump': return bump(id);
+    case 'ribbon': return ribbonStep(id);
+    case 'status-menu': return openStatusMenu(el, id);
+    case 'move-menu': return openMoveMenu(el, id);
+    case 'later-menu': return openLaterMenu(el, id);
+    case 'add-in': return addNew({ category: el.dataset.cat });
+    case 'shelf-view': return setShelfView(el.dataset.cat, el.dataset.view);
+    case 'step': return stepProgress(id, Number(el.dataset.dir));
+    case 'goal-step':
+      state.data.settings.weeklyGoal = Math.min(7, Math.max(1, weeklyGoal() + Number(el.dataset.dir)));
+      shelf.setSetting('weeklyGoal', state.data.settings.weeklyGoal);
+      return render();
+    case 'set-at': return editProgressInline(el);
+    case 'rate': return rateItem(id, Number(el.dataset.rating));
+    case 'add-link': return addReadingLink(id);
+    case 'bulk': return openBulk();
+    case 'change-cover': return changeCover(id);
+    case 'inbox-keep': return keepInbox();
+    case 'library-look': return setLibrary('libraryLook', el.dataset.look);
+    case 'library-view': return openLibraryView(el);
+    case 'reading-tab':
+      state.readingTab = el.dataset.tab;
+      return render();
+    case 'show-hidden':
+      state.showHidden = !state.showHidden;
+      closeMenu();
+      toast(state.showHidden ? 'Showing hidden categories.' : 'Hidden categories are hidden again.');
+      return render();
+    case 'add-book': return openEditor(null, { kind: el.dataset.kind || (state.readingKind === 'book' ? 'book' : 'manga') });
+    case 'reading-kind':
+      state.readingKind = el.dataset.kind;
+      return render();
+    case 'categories': return openCategories();
+    case 'new-category': return openCategories(true);
+    case 'scroll': {
+      const track = el.closest('.row').querySelector('.row-track');
+      return track.scrollBy({ left: Number(el.dataset.dir) * track.clientWidth * 0.8, behavior: 'smooth' });
+    }
+    case 'time':
+      // Always deal a new card, even when the one showing would also fit.
+      state.time = el.dataset.time;
+      return drawNext();
+    case 'theme':
+      state.data.settings.theme = el.dataset.theme;
+      for (const btn of el.parentElement.children) btn.classList.toggle('on', btn === el);
+      return shelf.setTheme(el.dataset.theme);
+    case 'cat-filter':
+      showCategory(el.dataset.tab || el.dataset.cat);
+      if (state.view !== 'shelf') return go('shelf');
+      fillShelf();
+      return window.scrollTo({ top: 0, behavior: 'smooth' });
+    case 'status-filter':
+      state.filter.status = el.dataset.status;
+      state.filter.statusBy[state.filter.category] = el.dataset.status;
+      return fillShelf();
+    case 'clear-search':
+      state.filter.query = '';
+      return render();
+    default:
+      return bookAction(el.dataset.action, el); // the Book page's own buttons (book.js)
+  }
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.id === 'search') {
+    state.filter.query = event.target.value;
+    fillShelf();
+  }
+});
+
+// --- Keyboard ----------------------------------------------------------------
+document.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return;
+  const target = event.target;
+  const typing = target.closest('input, textarea, select');
+  if (event.key === 'Escape') {
+    closePopover();
+    closeLookCard();
+    if (typing) target.blur();
+    else if (state.view === 'book' && $('#menu').hidden) go('reading');
+    return closeMenu();
+  }
+  if (typing || event.ctrlKey || event.altKey || event.metaKey) return;
+
+  const onHomeView = state.view === 'home';
+  const key = event.key.toLowerCase();
+  if (key === '1') go('home');
+  else if (key === '2') go('reading');
+  else if (key === '3') go('shelf');
+  else if (key === '4') go('log');
+  else if (key === 'n') addNew();
+  else if (key === '/') {
+    event.preventDefault();
+    if (state.view !== 'shelf') go('shelf').then(() => $('#search').focus());
+    else $('#search').focus();
+  } else if (key === ' ' && onHomeView) {
+    event.preventDefault();
+    drawNext();
+  } else if (key === 'enter') {
+    if (target.matches('.book-cover, .cc-cover')) openBook(target.dataset.id);
+    else if (target.matches('.card, .lrow, .done-card')) target.click();
+    else if (onHomeView && !target.closest('button')) $('.poster-actions .primary')?.click();
+  } else if (key === 'd' && onHomeView && state.current) markDone(state.current);
+  else if (key === 'e' && onHomeView && state.current) openEditor(findItem(state.current));
+  else if (key === 'l' && onHomeView && state.current) openLaterMenu($('.poster [data-action="later-menu"]'), state.current);
+});
+
+// --- Drop and paste: links, files and screenshots ------------------------------
+// Only things dragged in from outside (files, links) count here; dragging a
+// card to rearrange it is handled in reading.js. A drag that starts inside the
+// window (e.g. a Library cover, which the browser drags as a picture with its
+// address) never counts, or "Drop it to add it" showed up for your own books.
+let dragInside = false;
+document.addEventListener('dragstart', () => { dragInside = true; });
+document.addEventListener('dragend', () => { dragInside = false; });
+// dragend can be lost when the dragged card is redrawn; going to another app
+// (to drag a file in from there) or clicking clears it too.
+window.addEventListener('blur', () => { dragInside = false; });
+document.addEventListener('mousedown', () => { dragInside = false; });
+const fromOutside = (event) => !dragInside && [...event.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list');
+let dragDepth = 0;
+document.addEventListener('dragenter', (event) => {
+  event.preventDefault();
+  if (!fromOutside(event)) return;
+  dragDepth += 1;
+  $('#drop-hint').hidden = false;
+});
+document.addEventListener('dragleave', (event) => {
+  if (!fromOutside(event)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) $('#drop-hint').hidden = true;
+});
+document.addEventListener('dragover', (event) => event.preventDefault());
+document.addEventListener('drop', async (event) => {
+  event.preventDefault();
+  if (!fromOutside(event)) return;
+  dragDepth = 0;
+  $('#drop-hint').hidden = true;
+  // On a Book page, dropped pictures go into its Gallery.
+  if (state.view === 'book' && !$('#editor').open) {
+    const pictures = [...event.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
+    if (pictures.length) {
+      const saved = [];
+      for (const f of pictures) saved.push(await shelf.addFile(shelf.pathForFile(f)));
+      return addPanels(state.bookId, saved.filter(Boolean));
+    }
+  }
+  const file = event.dataTransfer.files[0];
+  if (file) return addFromFile(await shelf.addFile(shelf.pathForFile(file)));
+  const url = (event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain')).trim().split('\n')[0];
+  if (/^https?:\/\//i.test(url) && !$('#editor').open) openEditor(null, { url });
+});
+
+// Ctrl+V outside a text box: a screenshot becomes a new item, a link opens the add dialog.
+document.addEventListener('paste', async (event) => {
+  if (event.target.closest('input, textarea') || document.querySelector('dialog[open]')) return;
+  const types = [...event.clipboardData.items].map((entry) => entry.type);
+  if (types.some((type) => type.startsWith('image/'))) {
+    event.preventDefault();
+    const info = await shelf.pasteImage();
+    // On a Book page a pasted screenshot is a Gallery panel; elsewhere a new item.
+    if (state.view === 'book' && info) return addPanels(state.bookId, [info]);
+    return addFromFile(info);
+  }
+  const text = event.clipboardData.getData('text').trim();
+  if (/^https?:\/\/\S+$/i.test(text)) openEditor(null, { url: text });
+});
+
+// --- Menu --------------------------------------------------------------------
+const MENU = [
+  ['welcome', 'bulb', 'How Shelfish works'],
+  ['settings', 'gear', 'Backups and phone inbox'],
+  ['categories', 'tags', 'Edit categories'],
+  ['refresh', 'refresh', 'Refresh link previews'],
+  ['export', 'download', 'Export shelf'],
+  ['import', 'upload', 'Import a file'],
+  ['folder', 'folder', 'Show data file'],
+  ['about', 'info', 'About Shelfish'],
+];
+
+const THEMES = [['system', 'monitor', 'Auto'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']];
+
+function toggleMenu(button) {
+  const menu = $('#menu');
+  if (!menu.hidden) return closeMenu();
+  const theme = state.data.settings.theme;
+  menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
+    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? 'Follow Windows' : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
+    + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}</button>`).join('')
+    + (state.data.items.some((item) => item.example)
+      ? `<button data-menu="examples">${icon('trash')}Remove the examples</button>` : '')
+    + (state.data.categories.some((c) => c.hidden)
+      ? `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? 'Hide hidden categories' : 'Show hidden categories'}</button>` : '')
+    + `<div class="menu-keys">
+        <p>${icon('keyboard')}Shortcuts</p>
+        <dl>
+          <dt>N</dt><dd>Add (uses a copied link)</dd>
+          <dt>Ctrl+V</dt><dd>Add a copied screenshot or link</dd>
+          <dt>Space</dt><dd>Another card</dd>
+          <dt>Enter</dt><dd>Open the card</dd>
+          <dt>D / E</dt><dd>Done / Edit</dd>
+          <dt>/</dt><dd>Search</dd>
+          <dt>1 2 3 4</dt><dd>Home, Reading, Shelf, Log</dd>
+          <dt>${esc(shelf.quickAddKeys)}</dt><dd>Add from any app</dd>
+        </dl>
+      </div>`;
+  const box = button.getBoundingClientRect();
+  menu.style.top = `${box.bottom + window.scrollY + 10}px`;
+  menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
+  menu.hidden = false;
+}
+
+function closeMenu() {
+  $('#menu').hidden = true;
+}
+
+document.addEventListener('click', async (event) => {
+  if (event.target.closest('[data-action="menu"], [data-action="theme"], [data-action="show-hidden"]')) return;
+  const item = event.target.closest('[data-menu]');
+  if (!event.target.closest('#menu')) return closeMenu();
+  if (!item) return;
+  closeMenu();
+  try {
+    switch (item.dataset.menu) {
+      case 'welcome':
+        return openWelcome();
+      case 'examples': {
+        const { data, removed } = await shelf.startEmpty();
+        state.data = data;
+        render();
+        return toast(`Removed ${removed.items.length} example${removed.items.length === 1 ? '' : 's'}. Your own things stay.`, {
+          label: 'Undo',
+          run: async () => {
+            state.data = await shelf.putBack(removed);
+            render();
+          },
+        });
+      }
+      case 'settings':
+        return openSettings();
+      case 'categories':
+        return openCategories();
+      case 'refresh':
+        await shelf.refreshPreviews();
+        return toast('Fetching fresh previews in the background.');
+      case 'export': {
+        const file = await shelf.exportData();
+        return file && toast('Exported your shelf.');
+      }
+      case 'import': {
+        const result = await shelf.importData();
+        if (!result) return;
+        state.data = await shelf.getData();
+        render();
+        return toast(result.added ? `Added ${result.added} ${result.added === 1 ? 'item' : 'items'}.` : 'Nothing new in that file.');
+      }
+      case 'folder':
+        return shelf.showDataFolder();
+      case 'about':
+        return openAbout();
+    }
+  } catch (err) {
+    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+  }
+});
+
+// Clicking the dimmed area around a dialog closes it (only if the press also
+// started there, so selecting text and letting go outside doesn't close it).
+for (const dlg of document.querySelectorAll('dialog')) {
+  let pressedOutside = false;
+  dlg.addEventListener('mousedown', (event) => {
+    pressedOutside = event.target === dlg;
+  });
+  dlg.addEventListener('click', (event) => {
+    if (dlg.id === 'welcome' && welcome.firstRun) return; // answer the question first
+    if (pressedOutside && event.target === dlg) dlg.close();
+  });
+}
+
+// --- Events from the main process ---------------------------------------------
+shelf.onItemUpdated((item) => {
+  upsertItem(item);
+  refreshSoon();
+});
+
+// Another program changed the shelf while the app was open.
+shelf.onDataChanged(async () => {
+  const before = state.data.items.length;
+  state.data = await shelf.getData();
+  const added = state.data.items.length - before;
+  if (!$('#editor').open) refresh();
+  toast(added > 0 ? `${added} new on your shelf.` : 'Your shelf was updated.');
+});
+
+// Ctrl+Alt+S from any app: a copied link, or a screenshot taken with Win+Shift+S.
+shelf.onQuickAdd(async ({ url, hasImage }) => {
+  if ($('#editor').open) return;
+  if (url) {
+    const known = state.data.items.some((item) => item.url === url);
+    return openEditor(null, { url: known ? '' : url });
+  }
+  if (hasImage) return addFromFile(await shelf.pasteImage());
+  openEditor(null);
+});
+
+async function init() {
+  state.data = await shelf.getData();
+  render();
+  if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
+  showWhatsNew();
+  // The daily backup failed or hasn't run for a week: say so, once per start.
+  setTimeout(async () => {
+    const b = await shelf.backupStatus();
+    const days = b.lastAt ? daysSince(b.lastAt) : Infinity;
+    if (!b.folder || (!b.error && days <= 7)) return;
+    toast(b.error ? `Your daily backup didn't work: ${b.error}` : `No backup for ${Math.floor(days)} days.`, { label: 'Open Settings', run: openSettings });
+  }, 20000);
+  // Google signs test apps out every 7 days: say so, with the fix one click away.
+  setTimeout(async () => {
+    const drive = await shelf.driveStatus();
+    if (drive.expired) toast('Google Drive signed Shelfish out, as it does every 7 days.', { label: 'Sign in again', run: openSettings });
+  }, 30000);
+}
+
+init();
