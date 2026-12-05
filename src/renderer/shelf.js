@@ -53,8 +53,15 @@ function fillShelf() {
   const query = state.filter.query.trim();
   const cats = visibleCategories();
   const pool = state.data.items.filter((item) => visible(item) && matchesStatus(item, status) && matchesQuery(item));
-  const count = (id) => state.data.items.filter((item) => visible(item) && (id === 'all' || item.category === id)
-    && matchesStatus(item, defaultStatus(id)) && matchesQuery(item)).length;
+  // One pass over everything for all the tab numbers (each category on its own default filter).
+  const defaults = Object.fromEntries(['all', ...cats.map((c) => c.id)].map((id) => [id, defaultStatus(id)]));
+  const counts = Object.fromEntries(Object.keys(defaults).map((id) => [id, 0]));
+  for (const item of state.data.items) {
+    if (!visible(item) || !matchesQuery(item)) continue;
+    if (matchesStatus(item, defaults.all)) counts.all += 1;
+    if (item.category in counts && matchesStatus(item, defaults[item.category])) counts[item.category] += 1;
+  }
+  const count = (id) => counts[id];
 
   const tabs = [['all', 'All', 'squares-four', count('all')],
     ...cats.map((c) => [c.id, c.name, c.hidden ? 'eye-slash' : c.icon, count(c.id), colorVar(c.color)])];
@@ -180,10 +187,21 @@ function matchesQuery(item) {
     const tag = query.slice(1);
     return item.tags.some((t) => t.startsWith(tag));
   }
-  const haystack = [item.title, item.note, item.url, item.siteName, item.takeaway, item.progress, item.fileName, item.author, item.tags.join(' ')]
-    .join(' ')
-    .toLowerCase();
+  const haystack = searchText(item);
   return query.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+// The words search looks in, kept per item until it changes (a saved item
+// arrives as a new object, so it gets its words worked out again).
+const searchTexts = new WeakMap();
+function searchText(item) {
+  let text = searchTexts.get(item);
+  if (text === undefined) {
+    text = [item.title, item.note, item.url, item.siteName, item.takeaway, item.progress, item.fileName, item.author, item.tags.join(' ')]
+      .join(' ').toLowerCase();
+    searchTexts.set(item, text);
+  }
+  return text;
 }
 
 // Cards you dragged keep their place; new ones (0) come first. Otherwise

@@ -744,6 +744,10 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.88); }
 .view-seg button { padding: 0 9px; }
 .as-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .as-list { display: grid; gap: 6px; }
+/* A big category has hundreds of cards: the ones far off screen aren't laid
+   out until you scroll near them (nothing sticks out of a card or row). */
+.as-grid > .card { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+.as-list > .lrow { content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .see-all {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 0; border: 0; background: none;
   color: var(--ink-2); font-weight: 800; font-size: 14px;
