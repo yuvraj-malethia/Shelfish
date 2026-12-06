@@ -47,3 +47,16 @@ code { font-size: 0.9em; background: var(--card); border: 1px solid var(--line);
 .foot span { margin-right: auto; }
 .hero .warn { max-width: 640px; margin-top: 18px; font-size: 15px; line-height: 1.55; }
 .hero .warn a { color: var(--accent); }
+/* A look inside: one row per screen, picture and words taking turns left and right. */
+.tour { margin: 56px 0 24px; }
+.tour > h2 { font-size: 40px; margin-bottom: 28px; }
+.tour-row { display: grid; grid-template-columns: 3fr 2fr; gap: 32px; align-items: center; margin-bottom: 44px; }
+.tour-row:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
+.tour-row:nth-of-type(even) img { order: 2; }
+.tour-row img { display: block; width: 100%; height: auto; border: 2px solid var(--line); border-radius: 8px; }
+.tour-row h3 { font-stretch: 62%; font-weight: 900; text-transform: uppercase; font-size: 30px; line-height: 1; margin: 0 0 10px; }
+.tour-row p { margin: 0; color: var(--soft); }
+@media (max-width: 760px) {
+  .tour-row, .tour-row:nth-of-type(even) { grid-template-columns: 1fr; gap: 14px; }
+  .tour-row:nth-of-type(even) img { order: 0; }
+}
