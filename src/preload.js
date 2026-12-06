@@ -19,10 +19,6 @@ contextBridge.exposeInMainWorld('shelf', {
   saveCharacter: call('character:save'),
   deleteCharacter: call('character:delete'),
   pickImages: call('images:pick'),
-  telegramStatus: call('telegram:status'),
-  telegramConnect: call('telegram:connect'),
-  telegramDisconnect: call('telegram:disconnect'),
-  telegramResume: call('telegram:resume'),
   backupStatus: call('backup:status'),
   backupNow: call('backup:now'),
   backupOpen: call('backup:open'),
@@ -43,7 +39,6 @@ contextBridge.exposeInMainWorld('shelf', {
   bookmarksFile: call('bookmarks:file'),
   addBookmarks: call('bookmarks:add'),
   sortItems: call('items:sort'),
-  onTelegramStatus: (fn) => ipcRenderer.on('telegram:status', (_e, status) => fn(status)),
   openItem: call('item:open'),
   openLink: call('link:open'),
   openFile: call('file:open'),
@@ -79,5 +74,6 @@ contextBridge.exposeInMainWorld('shelf', {
   platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
   onQuickAdd: (fn) => ipcRenderer.on('quick-add', (_e, clip) => fn(clip)),
+  onPreviewsDone: (fn) => ipcRenderer.on('previews:done', () => fn()),
   onDataChanged: (fn) => ipcRenderer.on('data:changed', () => fn()),
 });

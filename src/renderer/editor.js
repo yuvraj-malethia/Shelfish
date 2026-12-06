@@ -115,6 +115,11 @@ function openEditor(existing, prefill = {}) {
   updateEditorPreview();
   dlg.showModal();
   if (prefill.url) loadPreview(prefill.url);
+  if (prefill.focus === 'takeaway' && $('[name=takeaway]', dlg)) {
+    const field = $('[name=takeaway]', dlg);
+    field.scrollIntoView({ block: 'center' });
+    return field.focus();
+  }
   $(editor.isNew && !prefill.url && !prefill.file && !prefill.kind ? '[name=url]' : '[name=title]', dlg).focus();
 }
 

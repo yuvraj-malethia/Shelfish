@@ -91,7 +91,7 @@ or Google Drive, it offers to bring that shelf back.
 - [Shelf](#shelf)
 - [Log](#log)
 - [The Add / Edit dialog](#the-add--edit-dialog)
-- [Phone inbox and backups](#phone-inbox-and-backups)
+- [Backups](#backups)
 - [Small things worth knowing](#small-things-worth-knowing)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Install and update](#install-and-update)
@@ -160,7 +160,6 @@ button. Light and dark follow Windows, or can be fixed in the menu.
 
 Rows under the poster (each item appears in only one row):
 
-- **From your phone**: links and photos sent from Telegram, with **Keep all**.
 - **Keep going**: books and manga in progress, with their ribbons (tap a
   ribbon: +1 page or chapter, with Undo).
 - **Also in progress**: other things you started (a course, a series), with a
@@ -242,8 +241,6 @@ For "I want to watch this, but I'm studying for two days":
 - Until that day it stays off Home and its card says "Back Sat 31 Oct".
 - On the day it's **dealt first**, marked **For today**, even from a category
   that's switched off for Home (but never from a hidden one).
-- If the Telegram bot is set up here and Shelf is open that day, your phone
-  gets one message listing what you saved for today.
 - Opening it, finishing it, or making it a Reference clears the day.
 
 ## Reading
@@ -472,11 +469,11 @@ A link's Edit looks the same without the book parts:
 
 ![Edit a link](docs/screenshots/dark-edit-link.jpg)
 
-## Phone inbox and backups
+## Backups
 
 ![Settings](docs/screenshots/dark-settings.jpg)
 
-Both are in **Backups and phone inbox** (the ... menu).
+All in **Backups** (the ... menu).
 
 - **Backups**, on with no setup: a dated copy every day, even offline; the
   last 30 days kept; attached files copied once. When the PC has **OneDrive**,
@@ -494,13 +491,6 @@ Both are in **Backups and phone inbox** (the ... menu).
 - **A new PC**: install Shelfish, and the welcome finds your shelf in OneDrive
   or a Google Drive folder and offers to restore it, or **Restore from Google
   Drive** signs in and brings back the newest copy there.
-- **Phone inbox (Telegram)**: make your own bot with @BotFather and paste its
-  key. Share links, reels, photos or a few words to it; they arrive in Home's
-  "From your phone" while Shelfish is open (messages sent while the PC is off
-  wait in Telegram). The first chat that sends /start owns the bot; others are
-  ignored. Instagram reels can't be read by apps, so a reel arrives as a card
-  with your words, "Reel to check". No server: Shelfish just asks Telegram for
-  new messages.
 
 ## Small things worth knowing
 
@@ -523,8 +513,7 @@ Both are in **Backups and phone inbox** (the ... menu).
 - **No emoji, no clutter**: one orange accent, condensed caps titles,
   everything clickable is a button with a clear border.
 - **First launch**: if the original Shelf app is on this PC
-  (`%APPDATA%\Shelf`), its shelf is copied, read only, once; the phone bot
-  comes over paused (**Use it here** in Settings takes it over). On a new PC or
+  (`%APPDATA%\Shelf`), its shelf is copied, read only, once. On a new PC or
   another Windows account there's nothing to copy: four welcome cards explain
   the app, and the last one asks **Start empty** or **Keep the examples** (a
   few example links and the web design guide). "How Shelf works" in the ...
@@ -632,7 +621,7 @@ version may come later.
   (`%APPDATA%\Shelfish\shelf.json`).
 - What goes out, and only when you use it: link previews and cover searches
   (the sites and Apple Books / AniList / Open Library are asked directly),
-  your own Telegram bot (phone inbox), the cloud folder you back up to, your
+  the cloud folder you back up to, your
   own Google Drive if you sign in (only files Shelfish made; see the
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
   and GitHub for Check for updates (once a day, nothing about you is sent).
@@ -668,7 +657,6 @@ src/seed.js           item defaults (makeItem), starter categories, default sett
 src/preview.js        a page's title and picture (<meta> tags; oEmbed for YouTube/Vimeo)
 src/covers.js         cover search (Apple Books, AniList, Open Library) and download
 src/cover-tools.js    trim a cover's white margin; a cover's main colour for its spine
-src/telegram.js       phone inbox: long-polls your bot; notify() for Later
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
 src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out
 src/google-app.js     Shelfish's Google client: not in the public code; release builds add it
@@ -687,7 +675,7 @@ src/renderer/
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
-  settings.js         phone inbox, Drive, backup folder
+  settings.js         Drive, backup folder
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
   styles.css          the whole look (light and dark)
@@ -777,8 +765,8 @@ npm run dist      # build the installer into dist/
 ```
 
 `SHELF_DATA_FROM=path\to\shelf.json npm run shots` starts from a copy of a
-real shelf. `SHELF_TELEGRAM_API` and `SHELF_UPDATE_API` point the phone
-inbox and the update check at fake servers.
+real shelf. `SHELF_UPDATE_API` points the update
+check at a fake server.
 
 **Tests** live in `tests/`: `run.js` builds a sample shelf
 (`sample-shelf.js`: public-domain books, well-known links, plain covers) in a
@@ -801,11 +789,7 @@ ones I know about. If you find another, please
 
 - **The Windows installer isn't code-signed yet**, so Edge and Windows warn
   before it runs (see ["Run anyway"](#run-anyway-the-warnings-youll-see-and-why)).
-- **No Mac version and no phone app yet.** From a phone you can send links
-  through the [phone inbox](#phone-inbox-and-backups).
-- **The phone inbox only listens while Shelfish is open.** Links you send
-  while it's closed arrive the next time you open it (Telegram keeps them
-  for about a day).
+- **No Mac version and no phone app yet.**
 - **Two computers don't sync yet.** Windows and Linux on the same PC (or two
   PCs) each keep their own shelf. You can move a shelf with a backup and
   Restore. Sync is planned.
@@ -830,11 +814,16 @@ ones I know about. If you find another, please
 - **"Windows protected your PC"** on install: More info -> Run anyway.
 - **A manga link stopped working**: the site moved to a new address; Edit the
   link once.
-- **The phone bot does nothing**: only one app can listen to a bot. If the
-  original Shelf is also set up, disconnect it there and press Use it here.
 
 ## Version history
 
+- **3.1.4**: a new version is hard to miss: Shelfish checks every 6 hours,
+  the message stays until you close it, and the ... button gets an orange dot.
+  Smoother screens: pages and the dock no longer shift when a scrollbar
+  appears, How Shelfish works and About don't blink, Refresh link previews
+  no longer stutters. On the Log, "Add a line to remember it by" takes you to
+  that line. Clearer words when GitHub can't be reached. The phone inbox
+  (Telegram bot) is removed.
 - **3.1.3**: **Check for updates works.** In 3.0.0 to 3.1.2 it always said
   "No release page is set up", so if you have one of those, download the new
   version from the website once; from 3.1.3 on, Shelfish tells you itself.

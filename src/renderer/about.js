@@ -5,6 +5,13 @@
 // Newest first. Plain sentences, one per change people will notice.
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {
+  '3.1.4': [
+    'New versions are hard to miss: Shelfish checks every 6 hours, the message stays until you close it, and the ... button gets an orange dot.',
+    "Smoother: pages no longer shift when a scrollbar appears, and How Shelfish works and About don't blink.",
+    'Refresh link previews no longer makes the app stutter.',
+    'On the Log, click "Add a line to remember it by" to write that line.',
+    'The phone inbox (Telegram bot) is removed.',
+  ],
   // 3.0.0 to 3.1.2 couldn't announce updates, so most people skip 3.1.2: list both.
   '3.1.3': [
     'Check for updates works now. Before, it always said "No release page is set up", so Shelfish never told you about a new version.',
@@ -19,18 +26,22 @@ const about = { version: '', state: '' };
 
 async function openAbout() {
   const info = await shelf.aboutGet();
-  Object.assign(about, { version: info.version, state: '' });
+  Object.assign(about, { version: info.version, state: state.update ? updateLine(state.update) : '' });
   drawAbout();
   const dlg = $('#about');
   if (!dlg.open) dlg.showModal();
   shelf.aboutSeen();
 }
 
+function updateLine(r) {
+  return `${icon('download')}Shelfish ${esc(r.latest)} is out. <button type="button" class="link-btn" data-about="download" data-url="${esc(r.url)}">Download it</button>`;
+}
+
 function drawAbout() {
   const notes = WHATS_NEW[about.version] || [];
   const short = about.version.split('.').slice(0, 2).join('.');
   $('#about').innerHTML = `
-    <div class="sheet about">
+    <div class="sheet about${$('#about').open ? ' again' : ''}">
       <div class="welcome-card">
         <span class="welcome-icon" style="--c: var(--accent)">${icon('bookmark')}</span>
         <h2 class="cond">Shelfish ${esc(about.version)}</h2>
@@ -43,13 +54,21 @@ function drawAbout() {
           <button type="button" class="pill-btn" data-about="idea">${icon('bulb')}Suggest an idea</button>
           <button type="button" class="pill-btn flat" data-about="log">${icon('folder')}Error log</button>
         </div>
-        ${about.state ? `<p class="about-state">${about.state}</p>` : ''}
+        <p class="about-state" aria-live="polite">${about.state}</p>
       </div>
       <footer class="sheet-foot">
         <span class="spacer"></span>
         <button type="button" class="pill-btn accent" data-about="close">Done</button>
       </footer>
     </div>`;
+}
+
+// A button's answer goes into the status line only, so the dialog doesn't
+// redraw (it blinked) or change size (it jumped).
+function showAboutState() {
+  const line = $('#about .about-state');
+  if (line) line.innerHTML = about.state;
+  else drawAbout();
 }
 
 async function aboutClick(event) {
@@ -59,18 +78,22 @@ async function aboutClick(event) {
   if (action === 'log') return shelf.openLog();
   if (action === 'update') {
     about.state = `${icon('refresh')}Checking...`;
-    drawAbout();
+    showAboutState();
     const r = await shelf.checkUpdate();
     if (r.error) about.state = esc(r.error);
-    else if (r.newer) about.state = `${icon('download')}Shelfish ${esc(r.latest)} is out. <button type="button" class="link-btn" data-about="download" data-url="${esc(r.url)}">Download it</button>`;
+    else if (r.newer) {
+      about.state = updateLine(r);
+      state.update = r;
+      document.body.classList.add('update-ready');
+    }
     else about.state = `${icon('check-circle')}You have the newest version.`;
-    return drawAbout();
+    return showAboutState();
   }
   if (action === 'download') return shelf.openLink(event.target.closest('[data-url]').dataset.url);
   if (action === 'idea') {
     const url = await shelf.ideaUrl();
     about.state = `${icon('bulb')}GitHub opens an idea form: what you'd like, or what you don't like. Every note is read.`;
-    drawAbout();
+    showAboutState();
     return shelf.openLink(url);
   }
   if (action === 'report') {
@@ -78,7 +101,7 @@ async function aboutClick(event) {
     about.state = url
       ? `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing.`
       : `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. Paste them into your message, with what you were doing.`;
-    drawAbout();
+    showAboutState();
     if (url) shelf.openLink(url);
   }
 }
@@ -97,8 +120,16 @@ async function showWhatsNew() {
   }, 1200);
 }
 
-// A newer version on the release page (checked by main.js once a day).
-shelf.onUpdate((info) => toast(`Shelfish ${info.latest} is out.`, { label: 'Download', run: () => shelf.openLink(info.url) }));
+// A newer version on the release page (main.js checks a minute after start,
+// then every 6 hours). The message stays until it's closed, the ... button
+// gets an orange dot, and the menu and About say "Update ready".
+function updateReady(info) {
+  const known = state.update && state.update.latest === info.latest;
+  state.update = info;
+  document.body.classList.add('update-ready');
+  if (!known) toast(`Shelfish ${info.latest} is out.`, { label: 'Download', run: () => shelf.openLink(info.url), stay: true });
+}
+shelf.onUpdate(updateReady);
 
 // Notes from main.js (e.g. why a file was shown in its folder).
 shelf.onNotice((text) => toast(text));

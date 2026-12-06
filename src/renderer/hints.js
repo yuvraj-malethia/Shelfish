@@ -34,7 +34,7 @@ const HINTS = [
   },
   {
     id: 'more-ways', views: ['shelf', 'log'], at: () => $('#view [data-action="menu"]'), used: '[data-action="menu"]',
-    text: 'Links from your phone (your own Telegram bot) and your browser bookmarks come in through this menu.',
+    text: 'Your browser bookmarks, backups and settings are in this menu.',
   },
 ];
 

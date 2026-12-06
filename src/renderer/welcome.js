@@ -35,10 +35,6 @@ const WELCOME_CARDS = [
     'View, Spines stands them on a shelf; drag them into your own order.',
     'Click a cover for its page: quotes, favourite chapters, who is who, panels.',
   ]],
-  ['telegram', 'blue', 'From your phone', [
-    'Make your own Telegram bot in two minutes: ... menu, Backups and phone inbox.',
-    'Send it a reel, a link or a photo: it waits on your shelf when you open Shelfish.',
-  ]],
   ['folder', 'amber', 'Your shelf stays yours', [
     'Everything is kept on this PC. No account, no tracking.',
     'A copy is saved every day into a folder you choose; Settings can restore it.',
@@ -61,7 +57,7 @@ function drawFound() {
   const { day, count, cloud } = welcome.found;
   const when = new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   $('#welcome').innerHTML = `
-    <div class="sheet welcome">
+    <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
       <div class="welcome-card">
         <span class="welcome-icon" style="--c: var(--blue)">${icon('cloud')}</span>
         <h2 class="cond">Welcome back</h2>
@@ -77,7 +73,6 @@ function drawFound() {
 
 function drawWelcome() {
   if (welcome.found) return drawFound();
-  const [iconName, color, title, lines] = WELCOME_CARDS[welcome.step];
   const last = welcome.step === WELCOME_CARDS.length - 1;
   const dots = WELCOME_CARDS.map((_, i) => `<i class="${i === welcome.step ? 'on' : ''}"></i>`).join('');
   let buttons;
@@ -90,13 +85,18 @@ function drawWelcome() {
   } else {
     buttons = '<button type="button" class="pill-btn accent" data-wel="close">Done</button>';
   }
-  $('#welcome').innerHTML = `
-    <div class="sheet welcome">
-      <div class="welcome-card">
+  // Every card is drawn in the same place and only the current one is shown,
+  // so the dialog keeps one size and Next / Back never move. No fade when
+  // going from card to card (it looked like a blink).
+  const cards = WELCOME_CARDS.map(([iconName, color, title, lines], i) => `
+      <div class="welcome-card${i === welcome.step ? '' : ' off'}"${i === welcome.step ? '' : ' aria-hidden="true"'}>
         <span class="welcome-icon" style="--c: var(--${color})">${icon(iconName)}</span>
         <h2 class="cond">${esc(title)}</h2>
         <ul class="welcome-steps">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
-      </div>
+      </div>`).join('');
+  $('#welcome').innerHTML = `
+    <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
+      <div class="welcome-cards">${cards}</div>
       <footer class="sheet-foot">
         ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}Back</button>`
           : welcome.google ? `<button type="button" class="pill-btn flat" data-wel="drive" title="Used Shelfish before? Bring back the copy in your Google Drive">${icon('google')}Restore from Google Drive</button>` : ''}

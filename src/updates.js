@@ -46,7 +46,10 @@ async function checkForUpdate() {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Shelfish' },
     });
     if (res.status === 404) return { current, error: 'No releases to check against yet.' };
-    if (!res.ok) return { current, error: `The update server answered ${res.status}.` };
+    // GitHub answers 403 / 429 when it has been asked too often from this
+    // internet connection: nothing is wrong with the app, so say so plainly.
+    if (res.status === 403 || res.status === 429) return { current, error: 'GitHub is busy right now, so the check couldn\'t finish. Try again in an hour.' };
+    if (!res.ok) return { current, error: `GitHub couldn't answer right now (error ${res.status}). Try again later.` };
     const release = await res.json();
     const latest = String(release.tag_name || '').replace(/^v/i, '');
     // Only ever open the project's own release pages.
@@ -54,7 +57,7 @@ async function checkForUpdate() {
     const safeUrl = url.startsWith(`https://github.com/${publish.owner}/${publish.repo}/`) ? url : '';
     return { current, latest, url: safeUrl, newer: Boolean(latest && safeUrl && newer(latest, current)) };
   } catch (err) {
-    return { current, error: 'Couldn\'t reach the update server (offline?).' };
+    return { current, error: 'Couldn\'t reach GitHub. Check your internet connection and try again.' };
   }
 }
 

@@ -144,7 +144,7 @@ function finishedRow(finished) {
       <div class="done-body">
         <h3>${esc(item.title)}</h3>
         ${item.rating ? stars(item.rating) : ''}
-        <p class="takeaway">${item.takeaway ? esc(item.takeaway) : 'Add a line to remember it by'}</p>
+        <button type="button" class="takeaway" data-action="takeaway" data-id="${esc(item.id)}" title="Write your one line">${item.takeaway ? esc(item.takeaway) : 'Add a line to remember it by'}</button>
       </div>
     </article>`).join('');
   return `

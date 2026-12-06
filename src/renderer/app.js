@@ -205,6 +205,7 @@ document.addEventListener('click', (event) => {
     case 'menu': return toggleMenu(el);
     case 'open': return openItem(id);
     case 'edit': return openEditor(findItem(id));
+    case 'takeaway': return openEditor(findItem(id), { focus: 'takeaway' }); // Log: straight to "One line to remember it by"
     case 'draw': return drawNext();
     case 'done': return markDone(id);
     case 'undone': return markUndone(id);
@@ -393,7 +394,7 @@ document.addEventListener('paste', async (event) => {
 // --- Menu --------------------------------------------------------------------
 const MENU = [
   ['welcome', 'bulb', 'How Shelfish works'],
-  ['settings', 'gear', 'Backups and phone inbox'],
+  ['settings', 'gear', 'Backups'],
   ['categories', 'tags', 'Edit categories'],
   ['refresh', 'refresh', 'Refresh link previews'],
   ['export', 'download', 'Export shelf'],
@@ -411,7 +412,7 @@ function toggleMenu(button) {
   const theme = state.data.settings.theme;
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
     `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? `Follow ${OS_NAME}` : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
-    + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}</button>`).join('')
+    + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}${key === 'about' && state.update ? '<span class="count-chip update-chip">Update ready</span>' : ''}</button>`).join('')
     + `<button data-menu="trash">${icon('trash')}Trash${state.data.trash && state.data.trash.length ? `<span class="count-chip">${state.data.trash.length}</span>` : ''}</button>`
     + (state.data.items.some((item) => item.example)
       ? `<button data-menu="examples">${icon('trash')}Remove the examples</button>` : '')
@@ -515,6 +516,13 @@ for (const dlg of document.querySelectorAll('dialog')) {
 shelf.onItemUpdated((item) => {
   upsertItem(item);
   refreshSoon();
+});
+
+// Refresh link previews finished: one redraw for all of them.
+shelf.onPreviewsDone(async () => {
+  state.data = await shelf.getData();
+  if (!$('#editor').open) refresh();
+  toast('Link previews are up to date.');
 });
 
 // Another program changed the shelf while the app was open.

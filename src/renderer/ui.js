@@ -447,6 +447,16 @@ function toast(message, action) {
     el.append(btn);
   }
   box.append(el);
+  // stay: kept until you press its button or the x (an update must not be missed).
+  if (action && action.stay) {
+    const close = document.createElement('button');
+    close.className = 'toast-x';
+    close.title = 'Close';
+    close.innerHTML = icon('x');
+    close.onclick = () => el.remove();
+    el.append(close);
+    return el;
+  }
   setTimeout(() => el.classList.add('out'), action ? 5500 : 2600);
   setTimeout(() => el.remove(), action ? 6000 : 3000);
 }

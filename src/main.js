@@ -7,7 +7,6 @@ const { pathToFileURL } = require('url');
 const { openStore, SPINE_VERSION } = require('./store');
 const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
-const { createTelegram } = require('./telegram');
 const { createBackup } = require('./backup');
 const { createDrive } = require('./gdrive');
 const { trimEdges, spineColor } = require('./cover-tools');
@@ -20,17 +19,15 @@ const QUICK_ADD_KEYS = 'Control+Alt+S';
 const PREVIEWS_AT_ONCE = 3;
 const THEMES = ['system', 'light', 'dark'];
 const BACKGROUND = { light: '#f4f5f7', dark: '#0d0e11' };
-const LATER_CHECK_MS = 60 * 60 * 1000; // look once an hour for things saved for today
 const LIBRARY_LOOKS = ['years', 'shelf', 'spines'];
 const LIBRARY_SORTS = ['mine', 'size', 'title', 'author', 'rating', 'finished'];
 
 let win = null;
 let store = null;
-let telegram = null;
 let backup = null;
 let drive = null; // Google Drive backups (gdrive.js)
 let rendererErrors = 0;
-const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000; // four times a day while open
 // Opening these runs a program, so an attachment like this is only shown in
 // its folder (a file from the phone or a drop could be anything).
 const RUNS_PROGRAMS = /\.(exe|com|bat|cmd|msi|msix|msp|appx|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|lnk|url|reg|jar|appref-ms|application|gadget|inf|scf|dll|sys|chm|iso|img|vhd|vhdx)$/i;
@@ -129,18 +126,6 @@ function start() {
     queueMissingPreviews();
     send('data:changed');
   });
-  // Things shared from the phone: fetch their previews and show them.
-  telegram = createTelegram({
-    store,
-    onSaved: () => {
-      queueMissingPreviews();
-      send('data:changed');
-    },
-    onStatus: () => send('telegram:status', telegram.status()),
-  });
-  telegram.start();
-  remindLater();
-  setInterval(remindLater, LATER_CHECK_MS);
   backup = createBackup(store);
   // A copy every day with no setup: into OneDrive when this PC has it (so it
   // reaches the cloud), else Documents, unless you chose another folder.
@@ -158,23 +143,6 @@ async function announceUpdate() {
   const result = await checkForUpdate();
   if (result.error) return log.info('update', result.error);
   if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
-}
-
-// Later: on the day you picked, one message to your phone listing what you
-// saved for that day (each thing once). Only while Shelf is open and the bot
-// is set up here; Home deals those things first either way.
-async function remindLater() {
-  const d = new Date();
-  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const { items, settings, categories } = store.getAll();
-  const since = settings.laterReminded || '';
-  if (since >= today) return;
-  const hidden = new Set(categories.filter((c) => c.hidden).map((c) => c.id)); // hidden stays hidden, here too
-  const due = items.filter((item) => item.later && item.later > since && item.later <= today
-    && item.status !== 'done' && item.status !== 'ref' && !hidden.has(item.category));
-  if (!due.length) return;
-  const lines = due.slice(0, 10).map((item) => `- ${item.title}${item.url ? `\n  ${item.url}` : ''}`);
-  if (await telegram.notify(`Saved for today:\n${lines.join('\n')}`)) store.setSetting('laterReminded', today);
 }
 
 // A book got a new cover: work out its spine colour now (not the next time
@@ -440,18 +408,6 @@ function registerHandlers() {
     });
     return canceled ? [] : filePaths.map((p) => store.addFile(p));
   });
-
-  // Phone inbox (Telegram).
-  handle('telegram:status', () => telegram.status());
-  handle('telegram:connect', async (_e, token) => {
-    try {
-      return await telegram.connect(token);
-    } catch (err) {
-      return { ...telegram.status(), error: `That key didn't work: ${err.message}` };
-    }
-  });
-  handle('telegram:disconnect', () => telegram.disconnect());
-  handle('telegram:resume', () => telegram.resume());
 
   // Daily backup.
   handle('backup:status', () => backup.status());
@@ -754,8 +710,12 @@ function registerHandlers() {
     return colors;
   });
 
+  // Refresh all: the screen is redrawn once at the end, not after every link
+  // (redrawing for each one made the app stutter for a few seconds).
   handle('previews:refresh', () => {
+    bulk = true;
     for (const item of store.getAll().items) if (item.url) queuePreview(item.id);
+    if (!running && !queue.length) bulk = false;
   });
 
   handle('data:folder', () => shell.showItemInFolder(store.file));
@@ -805,6 +765,7 @@ function registerHandlers() {
 // about each one as it arrives.
 const queue = [];
 let running = 0;
+let bulk = false; // a Refresh link previews is running
 
 function queueMissingPreviews() {
   for (const item of store.getAll().items) {
@@ -826,12 +787,16 @@ function pump() {
     fetchPreview(item.url, userAgent())
       .then((preview) => {
         const updated = store.setPreview(id, preview);
-        if (updated && win && !win.isDestroyed()) win.webContents.send('item:updated', updated);
+        if (updated && !bulk) send('item:updated', updated);
       })
       .catch(() => {}) // offline or timed out: left unfetched, tried again next launch
       .finally(() => {
         running -= 1;
         pump();
+        if (bulk && !running && !queue.length) {
+          bulk = false;
+          send('previews:done');
+        }
       });
   }
 }

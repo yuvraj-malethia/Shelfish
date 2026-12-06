@@ -1,6 +1,6 @@
 // Settings: backups (a folder, ideally inside OneDrive or Google Drive for
 // Desktop, which then upload it), Google Drive (sign in with Google, no app
-// needed) and the phone inbox (your Telegram bot).
+// needed).
 
 async function openSettings() {
   const dlg = $('#settings');
@@ -13,7 +13,6 @@ async function openSettings() {
       <div class="sheet-body settings-body">
         <section class="set-section" id="set-backup"></section>
         <section class="set-section" id="set-google"></section>
-        <section class="set-section" id="set-telegram"></section>
       </div>
     </div>`;
   dlg.onclick = settingsClick;
@@ -21,7 +20,6 @@ async function openSettings() {
   googleNow = await shelf.googleStatus();
   drawBackup(await shelf.backupStatus());
   drawGoogle(googleNow);
-  drawTelegram(await shelf.telegramStatus());
 }
 
 let googleNow = { connected: false };
@@ -65,45 +63,6 @@ function drawGoogle(status) {
 
 function lastCopy(iso) {
   return iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-}
-
-function drawTelegram(status) {
-  const box = $('#set-telegram');
-  if (!box) return;
-  let body;
-  if (!status.connected) {
-    body = `
-      <ol class="steps">
-        <li>In Telegram, open <b>@BotFather</b> and send <b>/newbot</b>. Pick any name, e.g. "My Shelf".</li>
-        <li>BotFather replies with a key (a long line like <code>123456:ABC-...</code>). Copy it.</li>
-        <li>Paste it here and press Connect.</li>
-      </ol>
-      <div class="set-row">
-        <input id="tg-token" type="password" spellcheck="false" placeholder="Paste the bot key">
-        <button type="button" class="pill-btn accent" data-set="tg-connect">Connect</button>
-      </div>`;
-  } else if (status.paused) {
-    // Copied from the original Shelf: the bot still answers there. Only one app
-    // can listen to a bot at a time.
-    body = `
-      <p class="set-state">${icon('telegram')}Your bot <b>@${esc(status.bot)}</b> still belongs to the original Shelf. To get things from your phone here instead, disconnect it there first (Settings, Phone inbox), then press Use it here.</p>
-      <div class="set-row">
-        <button type="button" class="pill-btn accent" data-set="tg-resume">${icon('telegram')}Use it here</button>
-        <button type="button" class="pill-btn flat" data-set="tg-disconnect">Forget it</button>
-      </div>`;
-  } else if (!status.paired) {
-    body = `
-      <p class="set-state">${icon('telegram')}Connected to <b>@${esc(status.bot)}</b>. One last step: open it in Telegram and send <b>/start</b>.</p>
-      <div class="set-row"><button type="button" class="pill-btn flat" data-set="tg-disconnect">Disconnect</button></div>`;
-  } else {
-    body = `
-      <p class="set-state ok">${icon('check-circle')}Ready. Share links, reels, photos or a few words to <b>@${esc(status.bot)}</b> and they show up on Home under "From your phone".</p>
-      <div class="set-row"><button type="button" class="pill-btn flat" data-set="tg-disconnect">Disconnect</button></div>`;
-  }
-  box.innerHTML = `
-    <h3>${icon('telegram')}Phone inbox</h3>
-    ${body}
-    ${status.error ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
 }
 
 function drawBackup(status) {
@@ -151,13 +110,6 @@ async function settingsClick(event) {
   if (button) button.disabled = true;
   try {
     if (action === 'close') return dlg.close();
-    if (action === 'tg-connect') {
-      const token = $('#tg-token').value.trim();
-      if (!token) return $('#tg-token').focus();
-      drawTelegram(await shelf.telegramConnect(token));
-    }
-    if (action === 'tg-disconnect') drawTelegram(await shelf.telegramDisconnect());
-    if (action === 'tg-resume') drawTelegram(await shelf.telegramResume());
     if (action === 'bk-choose') drawBackup(await shelf.backupChoose());
     if (action === 'bk-cloud') {
       const status = await shelf.backupCloud(button.dataset.cloud);
@@ -209,7 +161,3 @@ async function settingsClick(event) {
   }
 }
 
-// Pairing happens in Telegram; update the dialog when it does.
-shelf.onTelegramStatus((status) => {
-  if ($('#settings').open) drawTelegram(status);
-});
