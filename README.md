@@ -12,7 +12,8 @@ with every book at its true size.
 > and decided to share it, free and open source. It's made by one person, not
 > a company, so if something breaks or feels wrong, please tell me
 > ([Report a problem](https://github.com/yuvraj-malethia/Shelfish/issues/new/choose),
-> or the **...** menu > About Shelfish > Report a problem).
+> or the **...** menu > About Shelfish > Report a problem). What it can't do
+> yet is listed under [Known issues](#known-issues).
 
 ![Home in dark mode](docs/screenshots/dark-home.jpg)
 
@@ -99,6 +100,7 @@ or Google Drive, it offers to bring that shelf back.
 - [Your data](#your-data)
 - [Privacy](#privacy)
 - [For developers](#for-developers)
+- [Known issues](#known-issues)
 - [Troubleshooting](#troubleshooting)
 - [Version history](#version-history)
 
@@ -593,7 +595,7 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./shelfish.deb`. It
   adds Shelfish to your app menu. On Ubuntu 24.04 and newer, use the .deb:
   Ubuntu blocks the sandbox an AppImage needs.
-- Your shelf is kept in `~/.config/Shelfish` instead of `%APPDATA%Shelfish`.
+- Your shelf is kept in `~/.config/Shelfish` instead of `%APPDATA%\Shelfish`.
 - **Backups**: a folder of your choice, or Sign in with Google for Drive.
   There is no official OneDrive app for Linux; if you sync one with an
   unofficial tool into `~/OneDrive`, Shelfish offers it like on Windows.
@@ -791,6 +793,33 @@ fails if a screen takes over 1.5 s to draw, search over 0.4 s (three times that
 on GitHub, whose shared machines sometimes stall), or the app
 over 500 MB of memory. GitHub runs
 every test on each push and pull request (`.github/workflows/test.yml`).
+
+## Known issues
+
+Shelfish is new and made by one person, so it has rough edges. These are the
+ones I know about. If you find another, please
+[report it](https://github.com/yuvraj-malethia/Shelfish/issues/new/choose).
+
+- **The Windows installer isn't code-signed yet**, so Edge and Windows warn
+  before it runs (see ["Run anyway"](#run-anyway-the-warnings-youll-see-and-why)).
+- **No Mac version and no phone app yet.** From a phone you can send links
+  through the [phone inbox](#phone-inbox-and-backups).
+- **The phone inbox only listens while Shelfish is open.** Links you send
+  while it's closed arrive the next time you open it (Telegram keeps them
+  for about a day).
+- **Two computers don't sync yet.** Windows and Linux on the same PC (or two
+  PCs) each keep their own shelf. You can move a shelf with a backup and
+  Restore. Sync is planned.
+- **Ctrl+Alt+S only works while Shelfish is open**, and on Linux only on X11
+  desktops (most Wayland desktops don't allow it).
+- **Some books don't find a cover or page count**, mostly rare or local
+  editions. Use Paste picture and type the pages yourself.
+- **A manga link follows your chapter number**, which works on most reading
+  sites. A site that writes chapters differently, or a half chapter like
+  120.5, may need the link edited once.
+- **Linux has been tried by hand only on EndeavourOS (KDE).** Other
+  distributions are covered by the automatic tests, not by a person yet.
+- **English only.**
 
 ## Troubleshooting
 
