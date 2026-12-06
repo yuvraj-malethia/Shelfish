@@ -410,7 +410,7 @@ function toggleMenu(button) {
   if (!menu.hidden) return closeMenu();
   const theme = state.data.settings.theme;
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
-    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? 'Follow Windows' : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
+    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? `Follow ${OS_NAME}` : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
     + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}</button>`).join('')
     + `<button data-menu="trash">${icon('trash')}Trash${state.data.trash && state.data.trash.length ? `<span class="count-chip">${state.data.trash.length}</span>` : ''}</button>`
     + (state.data.items.some((item) => item.example)

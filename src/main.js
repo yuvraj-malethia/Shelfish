@@ -34,6 +34,8 @@ const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000;
 // Opening these runs a program, so an attachment like this is only shown in
 // its folder (a file from the phone or a drop could be anything).
 const RUNS_PROGRAMS = /\.(exe|com|bat|cmd|msi|msix|msp|appx|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|lnk|url|reg|jar|appref-ms|application|gadget|inf|scf|dll|sys|chm|iso|img|vhd|vhdx)$/i;
+// Linux adds its own runnable files (scripts, AppImages, packages).
+const RUNS_ON_LINUX = /\.(sh|bash|zsh|fish|run|bin|appimage|desktop|deb|rpm|py|pl|rb)$/i;
 
 // Shelfish used to be called Shelf Bookmark. Done before anything else (the
 // key in "Local State" must be in place before Electron reads it).
@@ -772,7 +774,7 @@ function openAttachment(name) {
     send('notice', 'That file is missing (maybe it was in an old backup).');
     return 'missing';
   }
-  if (RUNS_PROGRAMS.test(file)) {
+  if (RUNS_PROGRAMS.test(file) || (process.platform === 'linux' && RUNS_ON_LINUX.test(file))) {
     shell.showItemInFolder(file);
     send('notice', 'Files that run programs are shown in their folder, not opened.');
     return 'shown';

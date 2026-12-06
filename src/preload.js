@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld('shelf', {
   // Where a dropped file is on disk (the page itself can't see paths).
   pathForFile: (file) => webUtils.getPathForFile(file),
   quickAddKeys: 'Ctrl+Alt+S',
+  platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
   onQuickAdd: (fn) => ipcRenderer.on('quick-add', (_e, clip) => fn(clip)),
   onDataChanged: (fn) => ipcRenderer.on('data:changed', () => fn()),

@@ -44,7 +44,7 @@ function createLog(dataDir) {
     about(version) {
       return [
         `Shelfish ${version}`,
-        `Windows ${os.release()} (${os.arch()})`,
+        `${process.platform === 'linux' ? 'Linux' : 'Windows'} ${os.release()} (${os.arch()})`,
         `Electron ${process.versions.electron}`,
       ].join('\n');
     },

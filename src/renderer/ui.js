@@ -7,6 +7,9 @@
 // the ribbon (your place), page flags (tabs and moments) and spines/face-out
 // covers (finished books).
 
+// 'Windows' or 'Linux', for the few words that name the system.
+const OS_NAME = window.shelf.platform === 'linux' ? 'Linux' : 'Windows';
+
 const CATEGORY_ICONS = ['compass', 'headphones', 'book', 'tv', 'bulb', 'palette', 'pin', 'music', 'pen', 'code', 'heart', 'globe', 'flask',
   'cube', 'guitar', 'piano', 'mic', 'film', 'brush', 'camera2', 'game', 'chef', 'plant', 'run', 'barbell', 'puzzle', 'brain', 'atom', 'translate'];
 // Ready-made category colours (the colour picker can also give any other).

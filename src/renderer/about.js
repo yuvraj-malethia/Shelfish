@@ -67,8 +67,8 @@ async function aboutClick(event) {
   if (action === 'report') {
     const { url } = await shelf.reportProblem();
     about.state = url
-      ? `${icon('clipboard')}The details (version, Windows, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing.`
-      : `${icon('clipboard')}The details (version, Windows, recent errors) are copied. Paste them into your message, with what you were doing.`;
+      ? `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing.`
+      : `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. Paste them into your message, with what you were doing.`;
     drawAbout();
     if (url) shelf.openLink(url);
   }

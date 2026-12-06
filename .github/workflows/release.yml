@@ -1,5 +1,5 @@
-# Builds the Windows installer when a version tag is pushed (git tag v2.5.0,
-# git push origin v2.5.0) and puts it on a draft GitHub release. Check the
+# Builds the Windows installer, then the Linux AppImage and .deb, when a version tag is pushed (git tag v3.1.0,
+# git push origin v3.1.0) and puts them on one draft GitHub release. Check the
 # draft, then press Publish: the app's "Check for updates" only sees
 # published releases.
 name: Release
@@ -37,5 +37,31 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       - name: Build and upload the installer
         run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Linux (AppImage + .deb), added to the same draft release. It runs after
+  # the Windows job, so the two never race to create the release, and a
+  # Linux problem can't stop the Windows installer.
+  linux:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: Add the Google client
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ]; then echo "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing"; exit 1; fi
+          node -e "require('fs').writeFileSync('src/google-app.js', 'module.exports = ' + JSON.stringify({ clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }) + ';\n')"
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      - name: Build and upload the AppImage and .deb
+        run: npx electron-builder --linux --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

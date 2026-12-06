@@ -19,3 +19,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  # The same tests on Linux, as a separate job: a Linux failure never hides
+  # the Windows result. xvfb gives Electron a screen; GitHub's Ubuntu doesn't
+  # allow Chromium's sandbox there, so tests run without it.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: xvfb-run -a npm test
+        env:
+          ELECTRON_DISABLE_SANDBOX: 1

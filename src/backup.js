@@ -36,6 +36,12 @@ function cloudFolders() {
     const home = process.env.USERPROFILE || '';
     if (home) add('gdrive', 'Google Drive', path.join(home, 'Google Drive', 'My Drive'));
     if (home && !found.some((f) => f.id === 'gdrive')) add('gdrive', 'Google Drive', path.join(home, 'Google Drive'));
+    // Linux has no official OneDrive or Drive app; the common unofficial ones
+    // (onedrive, rclone, Insync) sync into a folder in your home.
+    if (process.platform === 'linux' && process.env.HOME) {
+      add('onedrive', 'OneDrive', path.join(process.env.HOME, 'OneDrive'));
+      for (const name of ['Google Drive', 'GoogleDrive', 'gdrive']) add('gdrive', 'Google Drive', path.join(process.env.HOME, name));
+    }
   }
   return found.filter((f, i) => found.findIndex((g) => g.id === f.id) === i); // one of each
 }

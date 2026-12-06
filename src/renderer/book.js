@@ -583,7 +583,7 @@ async function bookAction(action, el) {
     }
     case 'panel-paste': {
       const info = await shelf.pasteImage();
-      return info ? addPanels(item.id, [info]) : toast('No picture on the clipboard. Take a screenshot first (Win+Shift+S).');
+      return info ? addPanels(item.id, [info]) : toast(`No picture on the clipboard. Take a screenshot first${OS_NAME === 'Windows' ? ' (Win+Shift+S)' : ''}.`);
     }
     case 'lightbox': {
       const owner = findItem(el.dataset.id);
