@@ -209,7 +209,8 @@ function lastWindow() {
 
 // Tests (SHELF_QUIET_WINDOW=1, set by tests/run.js) open the window far off
 // screen, without taking focus or a taskbar button, so they don't get in the
-// way of whatever you're doing. It still draws as usual.
+// way of whatever you're doing. It still draws as usual. Not on Linux: there
+// a window that far off stops drawing, and tests run on an unseen screen anyway.
 const QUIET = process.env.SHELF_QUIET_WINDOW === '1';
 
 function createWindow() {
@@ -217,7 +218,7 @@ function createWindow() {
   const last = lastWindow();
   win = new BrowserWindow({
     ...last.bounds,
-    ...(QUIET ? { x: -10000, y: -10000, skipTaskbar: true } : {}),
+    ...(QUIET ? { ...(process.platform === 'linux' ? {} : { x: -10000, y: -10000 }), skipTaskbar: true } : {}),
     minWidth: 760,
     minHeight: 560,
     title: 'Shelfish',

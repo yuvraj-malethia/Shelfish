@@ -100,7 +100,7 @@ app.on('browser-window-created', (_e, win) => {
       await wait(800);
       check('an error in the window is logged', fs.readFileSync(log, 'utf8').includes('phase3 test error'));
       const { report } = await js(`shelf.reportProblem()`);
-      check('Report a problem copies version, Windows and the recent errors', report.includes(`Shelfish ${version}`) && report.includes('Windows') && report.includes('phase3 test error'));
+      check('Report a problem copies version, the system and the recent errors', report.includes(`Shelfish ${version}`) && report.includes(process.platform === 'linux' ? 'Linux' : 'Windows') && report.includes('phase3 test error'));
       check('the report has no user name or data path', !report.toLowerCase().includes(os.userInfo().username.toLowerCase()) && !report.includes(appData));
       check('and it is put on the clipboard', copied[copied.length - 1] === report);
       await js(`document.querySelector('[data-about="report"]').click()`);
@@ -115,7 +115,8 @@ app.on('browser-window-created', (_e, win) => {
       check('an attachment that runs a program is only shown in its folder', (await js(`shelf.openFile('phase3-run-me.bat')`)) === 'shown' && shown.some((f) => f.endsWith('phase3-run-me.bat')) && !opened.some((f) => f.endsWith('.bat')));
       check('with a note saying why', await js(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('run programs'))`));
       check('a PDF opens in its usual app', (await js(`shelf.openFile('phase3-notes.pdf')`)) === 'opened' && opened.some((f) => f.endsWith('phase3-notes.pdf')));
-      check('a path outside the files folder can\'t be opened', (await js(`shelf.openFile('..\\\\..\\\\Shelf Bookmark\\\\files\\\\phase3-notes.pdf')`)) === 'opened'
+      const up = process.platform === 'win32' ? '\\\\' : '/'; // the system's own folder separator
+      check('a path outside the files folder can\'t be opened', (await js(`shelf.openFile('..${up}..${up}Shelf Bookmark${up}files${up}phase3-notes.pdf')`)) === 'opened'
         && opened.every((f) => path.dirname(f) === path.join(newDir, 'files')));
       check('the menu has About Shelfish', await js(`MENU.some(([key, , label]) => key === 'about' && label === 'About Shelfish')`));
     } catch (err) {

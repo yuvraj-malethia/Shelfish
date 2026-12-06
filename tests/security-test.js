@@ -3,7 +3,7 @@
 // navigated away or open other windows. Runs on the sample shelf, with a fake
 // bot key added so there is something to leak, and an old Google sign-in
 // (from before 2.5.0) that must be dropped.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -20,6 +20,11 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0; let fail = 0;
 const check = (label, ok, extra = '') => { ok ? pass++ : fail++; console.log(ok ? 'PASS' : 'FAIL', label, extra); };
+
+// Links are only noted, never opened in a real browser (on Linux the browser
+// it started kept the test from finishing).
+const browsed = [];
+shell.openExternal = async (url) => { browsed.push(url); };
 
 require(path.join(__dirname, '..', 'src', 'main.js'));
 
