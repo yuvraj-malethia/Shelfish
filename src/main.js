@@ -55,7 +55,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'shelf-file', privileges: { stan
 
 // Linux desktops match a window to its menu entry by this name (on Wayland the
 // app id), so the taskbar shows Shelfish's icon instead of a blank one.
-if (process.platform === 'linux' && !process.env.CHROME_DESKTOP) process.env.CHROME_DESKTOP = 'shelfish.desktop';
+// (Electron sets its own name here first, so this always replaces it.)
+if (process.platform === 'linux') process.env.CHROME_DESKTOP = 'shelfish.desktop';
 
 // Only one Shelf at a time: opening it again just brings the window forward.
 if (!app.requestSingleInstanceLock()) {
