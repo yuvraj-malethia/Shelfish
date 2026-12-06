@@ -53,6 +53,10 @@ app.disableHardwareAcceleration();
 // handler below only serves files from the shelf's own files folder.
 protocol.registerSchemesAsPrivileged([{ scheme: 'shelf-file', privileges: { standard: true, secure: true } }]);
 
+// Linux desktops match a window to its menu entry by this name (on Wayland the
+// app id), so the taskbar shows Shelfish's icon instead of a blank one.
+if (process.platform === 'linux' && !process.env.CHROME_DESKTOP) process.env.CHROME_DESKTOP = 'shelfish.desktop';
+
 // Only one Shelf at a time: opening it again just brings the window forward.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -113,6 +117,7 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   registerHandlers();
   createWindow();
+  if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
   globalShortcut.register(QUICK_ADD_KEYS, async () => {
     showWindow();
@@ -213,8 +218,72 @@ function lastWindow() {
 // a window that far off stops drawing, and tests run on an unseen screen anyway.
 const QUIET = process.env.SHELF_QUIET_WINDOW === '1';
 
+// Linux: the picture for the window and the app menu. Running from the code it's
+// build/icon.png; inside an AppImage or an installed package it's next to the app.
+function linuxIcon() {
+  const dir = process.env.APPDIR || '';
+  return [
+    path.join(__dirname, '..', 'build', 'icon.png'),
+    dir && path.join(dir, 'usr', 'share', 'icons', 'hicolor', '512x512', 'apps', 'shelfish.png'),
+    dir && path.join(dir, 'shelfish.png'),
+    '/usr/share/icons/hicolor/512x512/apps/shelfish.png',
+  ].find((f) => f && fs.existsSync(f)) || '';
+}
+
+// Linux AppImage: it never installs itself, so the first time it asks to add
+// Shelfish to the app menu (~/.local/share/applications/shelfish.desktop and
+// its icon). Then it opens from the menu like any app, no terminal. Once added,
+// each start keeps the entry pointing at this AppImage, in case it was moved.
+async function offerAppMenu() {
+  const image = process.env.APPIMAGE;
+  const home = process.env.HOME;
+  if (process.platform !== 'linux' || !image || !home) return;
+  const share = process.env.XDG_DATA_HOME || path.join(home, '.local', 'share');
+  const entry = path.join(share, 'applications', 'shelfish.desktop');
+  const iconFile = path.join(share, 'icons', 'hicolor', '512x512', 'apps', 'shelfish.png');
+  const add = () => {
+    fs.mkdirSync(path.dirname(entry), { recursive: true });
+    fs.mkdirSync(path.dirname(iconFile), { recursive: true });
+    const src = linuxIcon();
+    if (src) fs.copyFileSync(src, iconFile);
+    fs.writeFileSync(entry, [
+      '[Desktop Entry]',
+      'Type=Application',
+      'Name=Shelfish',
+      'Comment=Save the things worth your free time, then do them one at a time.',
+      `Exec="${image.replace(/(["`$\\])/g, '\\$1')}" %U`,
+      `Icon=${src ? iconFile : 'shelfish'}`,
+      'Terminal=false',
+      'Categories=Office;',
+      '',
+    ].join('\n'));
+  };
+  try {
+    if (fs.existsSync(entry)) {
+      if (!fs.readFileSync(entry, 'utf8').includes(`"${image.replace(/(["`$\\])/g, '\\$1')}"`)) add();
+      return;
+    }
+    if (store.getAll().settings.appMenuAsked) return;
+    store.setSetting('appMenuAsked', true);
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'question',
+      buttons: ['Add to app menu', 'Not now'],
+      defaultId: 0,
+      cancelId: 1,
+      message: 'Add Shelfish to your app menu?',
+      detail: 'Then you open it from the menu like any other app, without the terminal. The menu points at this file, so keep Shelfish.AppImage where it is.',
+    });
+    if (response !== 0) return;
+    add();
+    send('notice', 'Shelfish is in your app menu now.');
+  } catch (err) {
+    log.error('app menu', err);
+    send('notice', 'Shelfish couldn\'t add itself to the app menu.');
+  }
+}
+
 function createWindow() {
-  const icon = path.join(__dirname, '..', 'build', 'icon.png');
+  const icon = process.platform === 'linux' ? linuxIcon() : path.join(__dirname, '..', 'build', 'icon.png');
   const last = lastWindow();
   win = new BrowserWindow({
     ...last.bounds,

@@ -1,7 +1,7 @@
 {
   "name": "shelfish",
   "productName": "Shelfish",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Shelfish: save the things worth your free time, then do them one at a time.",
   "main": "src/main.js",
   "author": "Yuvraj Malethia",
@@ -45,7 +45,8 @@
     "linux": {
       "target": [
         "AppImage",
-        "deb"
+        "deb",
+        "pacman"
       ],
       "icon": "build/linux/icon.png",
       "category": "Office",
@@ -63,6 +64,20 @@
     },
     "deb": {
       "artifactName": "shelfish.deb"
+    },
+    "pacman": {
+      "artifactName": "shelfish.pacman",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libxss",
+        "libxtst",
+        "libnotify",
+        "xdg-utils",
+        "at-spi2-core",
+        "libsecret"
+      ]
     },
     "electronDist": "node_modules/electron/dist",
     "publish": [

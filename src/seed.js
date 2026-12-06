@@ -156,6 +156,7 @@ function defaultSettings() {
     libraryPiles: true, // Spines: a few books lie flat in a pile
     welcome: false, // true on a brand-new shelf: the window shows the welcome cards once
     welcomeSeen: false, // the welcome was answered once; an untouched shelf without it gets the welcome
+    appMenuAsked: false, // Linux AppImage: asked once to add Shelfish to the app menu (main.js offerAppMenu)
     hints: [], // one-time hints already seen (hints.js); '*' = all, for a shelf that was in use before them
     telegram: { token: '', bot: '', chatId: 0, offset: 0 },
     backup: { folder: '', keep: 30, last: '', lastAt: '', error: '' },

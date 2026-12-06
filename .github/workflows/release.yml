@@ -1,4 +1,4 @@
-# Builds the Windows installer, then the Linux AppImage and .deb, when a version tag is pushed (git tag v3.1.0,
+# Builds the Windows installer, then the Linux AppImage, .deb and .pacman, when a version tag is pushed (git tag v3.1.0,
 # git push origin v3.1.0) and puts them on one draft GitHub release. Check the
 # draft, then press Publish: the app's "Check for updates" only sees
 # published releases.
@@ -61,7 +61,9 @@ jobs:
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      - name: Build and upload the AppImage and .deb
+      # bsdtar, which the Arch package (.pacman) is made with.
+      - run: sudo apt-get install -y libarchive-tools
+      - name: Build and upload the AppImage, .deb and .pacman
         run: npx electron-builder --linux --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
