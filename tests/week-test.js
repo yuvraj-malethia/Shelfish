@@ -162,7 +162,7 @@ app.on('browser-window-created', (_e, win) => {
       // Library scrollbar, dark frame
       await js(`go('reading').then(() => { state.readingTab = 'library'; setLibrary('libraryLook', 'spines'); })`);
       await wait(2000);
-      check('Library Spines: no sideways scrollbar', await js(`document.documentElement.scrollWidth === document.documentElement.clientWidth`), await js(`document.documentElement.scrollWidth + ' vs ' + document.documentElement.clientWidth`));
+      check('Library Spines: no sideways scrollbar', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), await js(`document.documentElement.scrollWidth + ' vs ' + document.documentElement.clientWidth`));
       await shot('03-spines-no-scrollbar');
       check('17. dark mode: the dock frame is a quiet grey', (await js(`getComputedStyle($('#dock')).borderTopColor`)) === 'rgb(85, 85, 79)');
       await js(`openEditor(findItem('${hp}'))`);
