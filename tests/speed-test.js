@@ -11,7 +11,10 @@ const file = path.join(dir, 'shelf.json');
 // Fail above these (memory varies a little between PCs: 380-405 MB measured).
 // GitHub's shared machines sometimes stall for seconds, so times there get 3x.
 const SLOW = process.env.CI ? 3 : 1;
-const LIMITS = { open: 5000 * SLOW, screen: 1500 * SLOW, search: 400 * SLOW, memoryMB: 500 };
+const LIMITS = { open: 5000 * SLOW, screen: 1500 * SLOW, search: 400 * SLOW, memoryMB: process.platform === 'linux' ? 900 : 500 };
+// Windows reports each process's own (private) memory. Linux only gives the
+// total, which counts the shared Electron libraries again in every process,
+// so the same app shows ~770 MB there: it gets its own limit.
 {
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const cats = ['explore', 'listen', 'read', 'watch', 'learn', 'code'];
