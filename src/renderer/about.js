@@ -4,7 +4,11 @@
 
 // Newest first. Plain sentences, one per change people will notice.
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
-const WHATS_NEW = {};
+const WHATS_NEW = {
+  '3.1.2': [
+    "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself.",
+  ],
+};
 
 const about = { version: '', state: '' };
 

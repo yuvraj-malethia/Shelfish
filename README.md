@@ -836,6 +836,9 @@ ones I know about. If you find another, please
 
 ## Version history
 
+- **3.1.2**: a link pasted into Title (easy to do, since Add opens with the
+  copied link already in Link) no longer stops the page's real title from
+  filling in. Shelfish is now under the GPL-3.0 license.
 - **3.1.1**: Linux feels like a real app: an Arch package (`.pacman`), the
   AppImage offers to add itself to your app menu, and the taskbar shows
   Shelfish's icon.
