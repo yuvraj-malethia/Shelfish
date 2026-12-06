@@ -84,7 +84,9 @@ $('#about').addEventListener('click', aboutClick);
 async function showWhatsNew() {
   const info = await shelf.aboutGet();
   if (info.seen === info.version) return;
-  if (state.data.settings.welcome || !WHATS_NEW[info.version]) return shelf.aboutSeen(); // nothing new to you
+  // Nothing new to you: a new shelf, a version with no notes, or a shelf that
+  // never ran an earlier Shelfish (moved over from Shelf Bookmark), so it isn't an update.
+  if (state.data.settings.welcome || !WHATS_NEW[info.version] || !info.seen) return shelf.aboutSeen();
   setTimeout(() => {
     if (!document.querySelector('dialog[open]')) openAbout();
   }, 1200);
