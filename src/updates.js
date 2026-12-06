@@ -5,7 +5,20 @@
 const { net } = require('electron');
 const pkg = require('../package.json');
 
-const publish = (pkg.build && pkg.build.publish && pkg.build.publish[0]) || {};
+// The GitHub repo to ask. electron-builder leaves "build" out of the
+// package.json inside the installed app, so the installed app reads the
+// "repository" address (kept); "build.publish" is only a fallback when run
+// from source. (3.0.0 to 3.1.2 read only build.publish, so their update check
+// always said "No release page is set up".)
+function repoOf(p) {
+  const url = String((p.repository && p.repository.url) || p.repository || '');
+  const m = url.match(/github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
+  if (m) return { owner: m[1], repo: m[2] };
+  const pub = (p.build && p.build.publish && p.build.publish[0]) || {};
+  return { owner: pub.owner, repo: pub.repo };
+}
+
+const publish = repoOf(pkg);
 
 // "2.10.0" > "2.9.1"; a leading "v" is ignored.
 function newer(a, b) {
@@ -40,4 +53,4 @@ async function checkForUpdate() {
   }
 }
 
-module.exports = { checkForUpdate, newer };
+module.exports = { checkForUpdate, newer, repoOf };

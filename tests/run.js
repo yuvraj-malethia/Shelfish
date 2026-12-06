@@ -61,7 +61,8 @@ for (const test of tests) {
     });
     const lines = out.split('\n').filter((l) => /^(PASS|FAIL)|passed,/.test(l));
     console.log(lines.join('\n'));
-    if (lines.some((l) => l.startsWith('FAIL'))) failed += 1;
+    // A FAIL line, or a count like "1 passed, 1 failed" (a crash may print its FAIL to stderr).
+    if (lines.some((l) => l.startsWith('FAIL') || /\b[1-9]\d* failed/.test(l))) failed += 1;
   } catch (err) {
     failed += 1;
     console.log('FAIL the test crashed:', String(err.stdout || err.message).slice(-800));
