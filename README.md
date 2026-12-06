@@ -45,15 +45,14 @@ virus was found.
 Why it's safe to click: the installer isn't built on my PC. GitHub builds it
 from the code in this repository ([release.yml](.github/workflows/release.yml)),
 and every line of that code is here to read. The warnings fade as more people
-install it, and I've applied for free code signing for open-source projects,
-which removes them.
+install it, and I plan to get the installer code-signed later, which removes
+them.
 
-**Code signing:** Shelfish has applied for free code signing from
-[SignPath Foundation](https://signpath.org) (signing by
-[SignPath.io](https://signpath.io)). Until it is accepted the installer is
-unsigned. Only the installer built by GitHub Actions from this repository is
-ever signed, and the maintainer, Yuvraj Malethia, is the only person who
-approves a release. Full details: the
+**Code signing:** the installer isn't code-signed yet. Free signing for
+open-source projects usually needs a project with some history, so I'll
+apply again later. Only the installer built by GitHub Actions from this
+repository will ever be signed, and the maintainer, Yuvraj Malethia, is the
+only person who approves a release. Full details: the
 [code signing policy](https://yuvraj-malethia.github.io/Shelfish/code-signing.html).
 
 On first start a few cards explain the app, and you choose an empty shelf or
