@@ -1,6 +1,6 @@
 # Shelfish
 
-A calm Windows app for everything worth your free time: links from reels,
+A calm app for Windows and Linux for everything worth your free time: links from reels,
 videos, podcasts, articles, courses, PDFs, screenshots, books and manga. You
 open it **instead of scrolling**, and it hands you **one thing** to look at.
 Books and manga get real covers, a ribbon that marks your place, a page each
@@ -21,6 +21,11 @@ with every book at its true size.
 **[Download Shelfish for Windows](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish-Setup.exe)**
 (Windows 10 or 11, about 110 MB). It installs for your user only, so no admin
 rights are needed, and puts Shelfish on your desktop and in the Start menu.
+
+**On Linux:** [Shelfish.AppImage](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish.AppImage) runs on almost any
+distribution (Arch, Fedora, Ubuntu...), or use
+[shelfish.deb](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb) on Debian, Ubuntu and Mint. See
+[Linux](#linux) for how to start it.
 
 ### "Run anyway": the warnings you'll see, and why
 
@@ -89,6 +94,7 @@ or Google Drive, it offers to bring that shelf back.
 - [Small things worth knowing](#small-things-worth-knowing)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Install and update](#install-and-update)
+- [Linux](#linux)
 - [Your data](#your-data)
 - [Privacy](#privacy)
 - [For developers](#for-developers)
@@ -566,6 +572,31 @@ source.
 puts the installer on a draft release. Publishing the draft makes every
 Shelfish see it under Check for updates.
 
+## Linux
+
+Shelfish runs on Linux too, from the same code as on Windows.
+
+- **AppImage** (any distribution): download `Shelfish.AppImage`, make it
+  runnable (`chmod +x Shelfish.AppImage`, or Properties > Allow executing as
+  a program), then double-click it. On Arch, install `fuse2` once
+  (`sudo pacman -S fuse2`) if it doesn't start.
+- **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./shelfish.deb`. It
+  adds Shelfish to your app menu. On Ubuntu 24.04 and newer, use the .deb:
+  Ubuntu blocks the sandbox an AppImage needs.
+- Your shelf is kept in `~/.config/Shelfish` instead of `%APPDATA%Shelfish`.
+- **Backups**: a folder of your choice, or Sign in with Google for Drive.
+  There is no official OneDrive app for Linux; if you sync one with an
+  unofficial tool into `~/OneDrive`, Shelfish offers it like on Windows.
+- **Import bookmarks** reads Chrome, Chromium, Brave, Edge, Vivaldi, Opera,
+  Yandex, Firefox (also Snap and Flatpak), Zen, LibreWolf and Waterfox.
+- **Ctrl+Alt+S** from other apps works on X11 desktops; most Wayland
+  desktops don't let apps listen for keys outside their window.
+- Updates: Shelfish tells you when a new version is out; download the new
+  AppImage or .deb the same way.
+
+The Linux builds aren't code-signed (Linux doesn't ask for it). A Mac
+version may come later.
+
 ## Your data
 
 - Everything lives in `%APPDATA%\Shelfish\`: `shelf.json` (with the
@@ -766,6 +797,8 @@ every test on each push and pull request (`.github/workflows/test.yml`).
 
 ## Version history
 
+- **3.1.0**: Shelfish for **Linux** (AppImage and .deb), built from the same
+  code by GitHub next to the Windows installer. Nothing changes on Windows.
 - **3.0.0** (the first public release): **Trash** for everything you delete
   (30 days, Restore, Delete for good); **Select** many things on the Shelf to
   move, change or delete at once; **Import bookmarks** from your browsers,
