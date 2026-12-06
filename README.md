@@ -63,7 +63,7 @@ or Google Drive, it offers to bring that shelf back.
 
 - **Your shelf stays on your PC**: no account, no server, no tracking. It's
   one folder, `%APPDATA%\Shelfish`, that you can export, back up or delete.
-- **Open source** under the [MIT license](LICENSE): every line is here to
+- **Open source** under the [GPL-3.0 license](LICENSE): every line is here to
   read. See [Privacy](#privacy) for exactly what goes out, and
   [SECURITY.md](SECURITY.md) for how it's locked down.
 - **Light**: about 165 MB of memory on a normal shelf, and quick with 5,000
@@ -851,6 +851,10 @@ every test on each push and pull request (`.github/workflows/test.yml`).
 
 ---
 
-Made by Yuvraj Malethia. Open source under the [MIT license](LICENSE). Icons:
+Copyright (C) 2026 Yuvraj Malethia. Open source under the [GPL-3.0 license](LICENSE):
+you may use, change and share Shelfish, and any changed copy you share must
+stay open source under the same license and keep this notice. The name
+"Shelfish" and its logo belong to Yuvraj Malethia: a changed copy must use a
+different name and logo. Icons:
 [Phosphor](https://phosphoricons.com) (MIT). Fonts: Archivo and Outfit (SIL
 Open Font License).
