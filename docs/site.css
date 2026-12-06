@@ -21,6 +21,18 @@ h2 { font-size: 28px; }
 .hero p { max-width: 640px; color: var(--soft); font-size: 19px; }
 .btn { display: inline-block; margin: 10px 10px 0 0; padding: 12px 22px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; border: 2px solid var(--accent); }
 .btn.ghost { background: none; color: var(--ink); border-color: var(--line); }
+/* Download for Linux: a button that opens a list of the three packages. */
+.dl-menu { display: inline-block; position: relative; vertical-align: top; }
+.dl-menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+.dl-menu summary::-webkit-details-marker { display: none; }
+.dl-menu summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.dl-menu[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.dl-menu[open] summary, .dl-menu summary:hover { border-color: var(--ink); }
+.dl-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; min-width: 100%; width: max-content; background: var(--card); border: 2px solid var(--line); border-radius: 8px; padding: 6px; box-shadow: 0 12px 32px rgba(0, 0, 0, .25); }
+.dl-list a { display: flex; align-items: baseline; gap: 14px; padding: 10px 14px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.dl-list a:hover, .dl-list a:focus-visible { background: var(--bg); outline: none; }
+.dl-list b { min-width: 82px; }
+.dl-list span { color: var(--soft); font-size: 15px; }
 .shot { display: block; width: 100%; border: 2px solid var(--line); border-radius: 8px; margin: 16px 0 40px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .grid > div, .note { background: var(--card); border: 1.5px solid var(--line); border-radius: 8px; padding: 20px; }

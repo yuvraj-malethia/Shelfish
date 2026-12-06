@@ -21,8 +21,15 @@
       reels, videos, podcasts, articles, courses, PDFs, books and manga. You open it
       instead of scrolling, and it hands you one thing to do.</p>
     <a class="btn" href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish-Setup.exe" download>Download for Windows</a>
-    <a class="btn ghost" href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish.AppImage" download>Linux (AppImage)</a>
-    <p class="warn">Made by a student, free and open source. Because the installer is new and not signed with a paid certificate, Edge may say it <i>isn't commonly downloaded</i>: choose <b>Keep</b>. Windows may then say <i>Windows protected your PC</i>: choose <b>More info</b>, then <b>Run anyway</b>. <a href="https://github.com/yuvraj-malethia/Shelfish#run-anyway-the-warnings-youll-see-and-why">Why it's safe</a>. Free code signing has been requested from SignPath Foundation: see the <a href="code-signing.html">code signing policy</a>. On Linux there's also <a href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb" download>shelfish.deb</a> for Debian, Ubuntu and Mint, and <a href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman" download>shelfish.pacman</a> for Arch and EndeavourOS: see <a href="https://github.com/yuvraj-malethia/Shelfish#linux">how to install them</a>.</p>
+    <details class="dl-menu">
+      <summary class="btn ghost">Download for Linux</summary>
+      <div class="dl-list">
+        <a href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb" download><b>.deb</b><span>Debian, Ubuntu, Mint</span></a>
+        <a href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman" download><b>.pacman</b><span>Arch, EndeavourOS, Manjaro</span></a>
+        <a href="https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish.AppImage" download><b>AppImage</b><span>Any Linux</span></a>
+      </div>
+    </details>
+    <p class="warn">Made by a student, free and open source. Because the installer is new and not signed with a paid certificate, Edge may say it <i>isn't commonly downloaded</i>: choose <b>Keep</b>. Windows may then say <i>Windows protected your PC</i>: choose <b>More info</b>, then <b>Run anyway</b>. <a href="https://github.com/yuvraj-malethia/Shelfish#run-anyway-the-warnings-youll-see-and-why">Why it's safe</a>. Free code signing has been requested from SignPath Foundation: see the <a href="code-signing.html">code signing policy</a>. On Linux, see <a href="https://github.com/yuvraj-malethia/Shelfish#linux">how to install it</a>.</p>
   </section>
 
   <img class="shot" src="screenshots/dark-home.jpg" alt="Shelfish's Home screen, showing one saved thing to do">
@@ -54,5 +61,11 @@
   <a href="code-signing.html">Code signing policy</a>
   <a href="https://github.com/yuvraj-malethia/Shelfish/issues">Contact</a>
 </footer>
+<script>
+  // The Linux menu closes on a click elsewhere or Esc, like a normal menu.
+  const menu = document.querySelector('.dl-menu');
+  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+</script>
 </body>
 </html>
