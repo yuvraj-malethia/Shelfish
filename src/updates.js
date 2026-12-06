@@ -15,8 +15,13 @@ function repoOf(p) {
   const m = url.match(/github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
   if (m) return { owner: m[1], repo: m[2] };
   const pub = (p.build && p.build.publish && p.build.publish[0]) || {};
-  return { owner: pub.owner, repo: pub.repo };
+  if (pub.owner && pub.repo) return { owner: pub.owner, repo: pub.repo };
+  // Last resort, so a packaging change can never leave it with nowhere to look:
+  // an update check that can't run can't tell anyone about its own fix.
+  return HOME_REPO;
 }
+
+const HOME_REPO = { owner: 'yuvraj-malethia', repo: 'Shelfish' };
 
 const publish = repoOf(pkg);
 
