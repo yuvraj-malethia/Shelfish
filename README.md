@@ -836,6 +836,9 @@ ones I know about. If you find another, please
 
 ## Version history
 
+- **3.1.3**: **Check for updates works.** In 3.0.0 to 3.1.2 it always said
+  "No release page is set up", so if you have one of those, download the new
+  version from the website once; from 3.1.3 on, Shelfish tells you itself.
 - **3.1.2**: a link pasted into Title (easy to do, since Add opens with the
   copied link already in Link) no longer stops the page's real title from
   filling in. Shelfish is now under the GPL-3.0 license.

@@ -5,6 +5,11 @@
 // Newest first. Plain sentences, one per change people will notice.
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {
+  // 3.0.0 to 3.1.2 couldn't announce updates, so most people skip 3.1.2: list both.
+  '3.1.3': [
+    'Check for updates works now. Before, it always said "No release page is set up", so Shelfish never told you about a new version.',
+    "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself.",
+  ],
   '3.1.2': [
     "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself.",
   ],
