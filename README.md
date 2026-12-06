@@ -25,7 +25,8 @@ rights are needed, and puts Shelfish on your desktop and in the Start menu.
 **On Linux:** [Shelfish.AppImage](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/Shelfish.AppImage) runs on almost any
 distribution (Arch, Fedora, Ubuntu...), or use
 [shelfish.deb](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb) on Debian, Ubuntu and Mint. See
-[Linux](#linux) for how to start it.
+[Linux](#linux) for how to start it. On **Arch / EndeavourOS / Manjaro**,
+[shelfish.pacman](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman) installs it like any app.
 
 ### "Run anyway": the warnings you'll see, and why
 
@@ -576,10 +577,19 @@ Shelfish see it under Check for updates.
 
 Shelfish runs on Linux too, from the same code as on Windows.
 
+- **Arch, EndeavourOS, Manjaro**: download `shelfish.pacman`, then
+  `sudo pacman -U ~/Downloads/shelfish.pacman`. Shelfish is then in your app
+  menu with its icon, like any other app; `sudo pacman -R shelfish` removes it.
 - **AppImage** (any distribution): download `Shelfish.AppImage`, make it
   runnable (`chmod +x Shelfish.AppImage`, or Properties > Allow executing as
-  a program), then double-click it. On Arch, install `fuse2` once
-  (`sudo pacman -S fuse2`) if it doesn't start.
+  a program), then open it from your file manager. The first time, it asks
+  to **add itself to your app menu**: say yes and open it from the menu from
+  then on (keep the file where it is). If it doesn't start, install `fuse2`
+  once (Arch: `sudo pacman -S fuse2`). Browsers won't run it straight from
+  the download bar; that's a safety rule, not a fault.
+- Started from a terminal, Shelfish keeps that terminal busy while it's
+  open (that's normal: closing the terminal closes Shelfish). Use the app
+  menu instead.
 - **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./shelfish.deb`. It
   adds Shelfish to your app menu. On Ubuntu 24.04 and newer, use the .deb:
   Ubuntu blocks the sandbox an AppImage needs.
@@ -592,7 +602,7 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Ctrl+Alt+S** from other apps works on X11 desktops; most Wayland
   desktops don't let apps listen for keys outside their window.
 - Updates: Shelfish tells you when a new version is out; download the new
-  AppImage or .deb the same way.
+  AppImage, .deb or .pacman the same way.
 
 The Linux builds aren't code-signed (Linux doesn't ask for it). A Mac
 version may come later.
@@ -797,6 +807,9 @@ every test on each push and pull request (`.github/workflows/test.yml`).
 
 ## Version history
 
+- **3.1.1**: Linux feels like a real app: an Arch package (`.pacman`), the
+  AppImage offers to add itself to your app menu, and the taskbar shows
+  Shelfish's icon.
 - **3.1.0**: Shelfish for **Linux** (AppImage and .deb), built from the same
   code by GitHub next to the Windows installer. Nothing changes on Windows.
 - **3.0.0** (the first public release): **Trash** for everything you delete
