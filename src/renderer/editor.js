@@ -101,6 +101,8 @@ function openEditor(existing, prefill = {}) {
   if (!editor.item.category) editor.item.category = state.data.categories[0].id;
   editor.touched = new Set(existing ? ['title', 'category', 'time'] : []);
   editor.wordIndex = null;
+  editor.pageTitle = '';
+  editor.pageTitleFor = '';
   editor.covers = [];
   // You picked the category by adding inside it: a link's guess must not change it.
   if (!existing && (chosen.category || shelfCategory() || prefill.kind)) editor.touched.add('category');
@@ -183,6 +185,20 @@ function bindEditor(dlg) {
     event.target.classList.remove('invalid');
     if (name === 'later') markSeg('later', value);
     if (name === 'total') followTotal();
+    if (name === 'title' && editor.isNew && isBareLink(value)) {
+      // Add opens with a copied link already in Link and the cursor in Title, so
+      // Ctrl+V pastes the link here a second time. A link isn't a title: move it
+      // to Link if that's empty and let the page's own title fill in.
+      const link = normaliseUrl(value.trim());
+      editor.touched.delete('title');
+      editor.item.title = editor.pageTitle && editor.pageTitleFor === link ? editor.pageTitle : '';
+      event.target.value = editor.item.title;
+      if (!editor.item.url.trim()) {
+        editor.item.url = link;
+        $('[name=url]', form).value = link;
+        loadPreview(link);
+      }
+    }
     if (name === 'title' && editor.isNew) useTitleGuess();
     if (name === 'url') {
       clearTimeout(editor.timer);
@@ -557,6 +573,12 @@ function normaliseUrl(text) {
   return value;
 }
 
+// True for text that is only a web address, like a link pasted into Title.
+function isBareLink(text) {
+  const value = String(text || '').trim();
+  return /^(https?:\/\/|www\.)\S+$/i.test(value);
+}
+
 function setEditorStatus(text, kind = '') {
   const el = $('#ed-status');
   if (!el) return;
@@ -588,8 +610,10 @@ async function loadPreview(raw) {
     return;
   }
   Object.assign(editor.item, { image: keepImage || preview.image, icon: preview.icon, siteName: preview.siteName, description: preview.description });
+  editor.pageTitle = preview.title || preview.siteName;
+  editor.pageTitleFor = url;
   const title = $('[name=title]');
-  if (!editor.touched.has('title') || !editor.item.title.trim()) {
+  if (!editor.touched.has('title') || !editor.item.title.trim() || isBareLink(editor.item.title)) {
     editor.item.title = preview.title || preview.siteName;
     title.value = editor.item.title;
   }
