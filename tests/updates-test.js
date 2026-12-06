@@ -20,7 +20,7 @@ const check = (label, ok, extra = '') => { ok ? pass++ : fail++; console.log(ok 
 
 const root = path.join(__dirname, '..');
 const real = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const packedApp = process.env.SHELF_PACKED_APP;
+const packedApp = process.env.SHELF_PACKED_APP && path.resolve(process.env.SHELF_PACKED_APP);
 
 app.whenReady().then(async () => {
   try {
