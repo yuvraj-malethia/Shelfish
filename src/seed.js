@@ -138,7 +138,8 @@ function makeSeed() {
     categories: CATEGORIES.filter((c) => c.id !== 'design').map((c) => ({ ...c })),
     items: exampleItems(),
     log: [],
-    settings: { ...defaultSettings(), welcome: true },
+    // A brand-new shelf starts dark; Auto / Light / Dark in the menu changes it.
+    settings: { ...defaultSettings(), welcome: true, theme: 'dark' },
   };
 }
 

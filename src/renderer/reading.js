@@ -520,6 +520,27 @@ function linkFollows(item) {
   }
 }
 
+// Is `url` this book's or manga's link at another chapter? The saved link
+// follows your place (ch 1146 -> 1147), so a chapter link you copied earlier
+// no longer matches it letter for letter. Only the number that is your place
+// may differ; the site and the rest of the address must be the same.
+function sameSeriesLink(item, url) {
+  if (!item.kind || !item.url || !url || !linkFollows(item)) return false;
+  try {
+    const u = new URL(item.url);
+    const tail = u.pathname + u.search + u.hash;
+    let last = null;
+    for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === item.at) last = m;
+    if (!last) return false;
+    const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const head = u.href.slice(0, u.href.length - tail.length);
+    const pattern = new RegExp(`^${escape(head + tail.slice(0, last.index))}\\d+(?:\\.\\d+)?${escape(tail.slice(last.index + last[0].length))}$`, 'i');
+    return pattern.test(new URL(url).href);
+  } catch {
+    return false;
+  }
+}
+
 function readLabel(item) {
   return linkFollows(item) ? `Read ${UNIT_SHORT[item.unit] || ''} ${item.at}` : `Open ${hostOf(item.url) || 'link'}`;
 }

@@ -4,7 +4,7 @@
 // you pick them yourself. A file (PDF,
 // screenshot) can be attached instead of, or as well as, a link.
 
-const editor = { item: null, isNew: false, touched: new Set(), seq: 0, timer: null };
+const editor = { item: null, isNew: false, touched: new Set(), seq: 0, timer: null, finishNewCategory: null };
 
 // [address pattern, category, length]. Only used when that category exists.
 const GUESSES = [
@@ -100,6 +100,7 @@ function openEditor(existing, prefill = {}) {
   editor.item = existing ? structuredClone(existing) : blankDraft({ url: prefill.url || '', ...book, ...chosen });
   if (!editor.item.category) editor.item.category = state.data.categories[0].id;
   editor.touched = new Set(existing ? ['title', 'category', 'time'] : []);
+  editor.finishNewCategory = null; // a name box left over from the last time this window was open
   editor.wordIndex = null;
   editor.pageTitle = '';
   editor.pageTitleFor = '';
@@ -333,8 +334,10 @@ function categorySeg() {
     <button type="button" class="seg-new" data-ed="new-cat" title="Add a category, e.g. Bansuri or Rubik's cube">${icon('plus')}New</button></div>`;
 }
 
-// "+ New" turns into a name box; Enter makes the category and picks it.
-// Its icon and colour can be changed later in Edit categories.
+// "+ New" turns into a name box; Enter (or clicking elsewhere) makes the
+// category and picks it. Its icon and colour can be changed later in Edit
+// categories. Save waits for it (editor.finishNewCategory): clicking Save
+// straight after typing the name used to save the item in the old category.
 function askNewCategory(button) {
   const box = document.createElement('input');
   box.className = 'new-cat-name';
@@ -342,7 +345,8 @@ function askNewCategory(button) {
   box.spellcheck = false;
   button.replaceWith(box);
   box.focus();
-  const done = async (save) => {
+  let running = null; // Enter and the blur that follows must make it only once
+  const done = (save) => running || (running = (async () => {
     const name = box.value.trim();
     box.onblur = null;
     if (save && name) {
@@ -356,7 +360,10 @@ function askNewCategory(button) {
     } else {
       $('#ed-cats').innerHTML = categorySeg();
     }
-  };
+    if (editor.finishNewCategory === finish) editor.finishNewCategory = null;
+  })());
+  const finish = () => done(Boolean(box.value.trim()));
+  editor.finishNewCategory = finish;
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault(); // not the form's Save
@@ -368,7 +375,7 @@ function askNewCategory(button) {
       done(false);
     }
   });
-  box.onblur = () => done(Boolean(box.value.trim()));
+  box.onblur = finish;
 }
 
 function setDraftField(field, value) {
@@ -603,7 +610,7 @@ async function loadPreview(raw) {
     return;
   }
 
-  const twin = state.data.items.find((item) => item.url === url && item.id !== editor.item.id);
+  const twin = state.data.items.find((item) => item.id !== editor.item.id && (item.url === url || sameSeriesLink(item, url)));
   if (twin) setEditorStatus(`Already on your shelf as "${twin.title}".`, 'warn');
   else setEditorStatus('Looking at the page...');
   guessFromUrl(url);
@@ -638,6 +645,9 @@ function guessFromUrl(url) {
 }
 
 async function saveEditor() {
+  // A category name still being typed is made first. If that fails, the item
+  // is still saved (in the category it had): saving must never depend on it.
+  if (editor.finishNewCategory) await editor.finishNewCategory().catch(() => toast('Could not make that category. The item is saved without it.'));
   const it = editor.item;
   it.url = normaliseUrl(it.url);
   if (it.url && !/^https?:\/\//i.test(it.url)) {
@@ -730,6 +740,17 @@ function openCategories(startNew = false) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    // A category without a name would be dropped on save (and an existing
+    // one's items would lose their category), so ask for the name instead.
+    const nameless = categoryDraft.findIndex((c) => !String(c.name || '').trim());
+    if (nameless >= 0) {
+      const input = $(`#cat-rows li[data-i="${nameless}"] input:not([type=color])`);
+      input.classList.add('invalid');
+      input.addEventListener('input', () => input.classList.remove('invalid'), { once: true });
+      input.scrollIntoView({ block: 'center' });
+      input.focus();
+      return toast('Give every category a name, or remove the empty one.');
+    }
     state.data.categories = await shelf.saveCategories(categoryDraft);
     dlg.close();
     toast('Categories saved.');

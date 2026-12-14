@@ -172,13 +172,21 @@ function send(channel, ...args) {
 
 // The window opens the way you left it: same size and place, maximized if it
 // was. A place on a screen that's no longer connected is forgotten.
+// The very first time (nothing saved yet) it fills the screen the mouse is on:
+// a fixed 1180x800 looked like a small box on a big external monitor.
 function lastWindow() {
-  const saved = store.getAll().settings.window || {};
-  const b = saved.bounds;
+  const saved = store.getAll().settings.window;
+  const b = saved && saved.bounds;
   const valid = b && [b.x, b.y, b.width, b.height].every(Number.isFinite);
   const onScreen = valid && screen.getAllDisplays().some(({ workArea: a }) =>
     b.x < a.x + a.width - 100 && b.x + b.width > a.x + 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 100);
-  return { bounds: onScreen ? b : { width: 1180, height: 800 }, maximized: Boolean(saved.maximized) };
+  if (onScreen) return { bounds: b, maximized: Boolean(saved.maximized) };
+  // Un-maximized size: 1180x800, or smaller on a small screen, centred on that screen.
+  const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(1180, a.width);
+  const height = Math.min(800, a.height);
+  const bounds = { x: a.x + Math.round((a.width - width) / 2), y: a.y + Math.round((a.height - height) / 2), width, height };
+  return { bounds, maximized: saved ? Boolean(saved.maximized) : true };
 }
 
 // Tests (SHELF_QUIET_WINDOW=1, set by tests/run.js) open the window far off
@@ -270,6 +278,7 @@ function createWindow() {
       spellcheck: false,
     },
   });
+  win.opensMaximized = last.maximized; // read by tests (a quiet test window never maximizes)
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
     if (QUIET) win.showInactive();
