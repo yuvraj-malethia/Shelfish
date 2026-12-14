@@ -25,6 +25,8 @@ app.on('browser-window-created', (_e, win) => {
       await wait(2500);
       check('a new shelf starts with marked examples and the welcome', saved().items.length > 0 && saved().items.every((i) => i.example) && saved().settings.welcome === true);
       check('the welcome is open', await js(`$('#welcome').open`));
+      check('a new shelf starts in dark mode', saved().settings.theme === 'dark' && require('electron').nativeTheme.themeSource === 'dark');
+      check('the first window fills the screen (maximized)', win.opensMaximized === true);
       check('Esc does not skip the first-run question', await js(`(() => { $('#welcome').dispatchEvent(new Event('cancel', { cancelable: true })); return $('#welcome').open; })()`));
       // Through every card to the last one.
       await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);

@@ -898,6 +898,7 @@ dialog[open] .sheet.again { animation: none; } /* redrawn while open: no fade ag
 .field textarea { resize: vertical; min-height: 64px; }
 .field input:focus, .field textarea:focus, .field select:focus, .cat-line input:focus, .cover-search input:focus, .set-row input:focus { border-color: var(--ink); background: var(--surface); }
 .field input.invalid { border-color: var(--red); }
+#cat-rows input.invalid { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
 .ed-status { min-height: 18px; font-size: 13px; color: var(--ink-3); }
 .ed-status.ok { color: var(--teal); }
 .ed-status.warn { color: var(--accent-text); }

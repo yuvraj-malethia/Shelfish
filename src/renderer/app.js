@@ -88,9 +88,11 @@ async function syncLog() {
 async function addNew(prefill = {}) {
   // A link you just copied (from a reel, a chat...) is filled in for you.
   const url = await shelf.clipboardUrl();
-  const twin = url && state.data.items.find((item) => item.url === url);
+  // Already saved: the same link, or a manga/book link at another chapter.
+  const twin = url && (state.data.items.find((item) => item.url === url)
+    || state.data.items.find((item) => sameSeriesLink(item, url)));
   openEditor(null, { ...prefill, url: twin ? '' : url });
-  if (twin) toast(`The copied link is already on your shelf as "${twin.title}".`);
+  if (twin) toast(`The copied link is already on your shelf as "${twin.title}"${twin.progress ? ` (you're at ${twin.progress})` : ''}.`);
 }
 
 async function addFromFile(info) {
@@ -538,8 +540,10 @@ shelf.onDataChanged(async () => {
 shelf.onQuickAdd(async ({ url, hasImage }) => {
   if ($('#editor').open) return;
   if (url) {
-    const known = state.data.items.some((item) => item.url === url);
-    return openEditor(null, { url: known ? '' : url });
+    const known = state.data.items.find((item) => item.url === url || sameSeriesLink(item, url));
+    openEditor(null, { url: known ? '' : url });
+    if (known) toast(`The copied link is already on your shelf as "${known.title}".`);
+    return;
   }
   if (hasImage) return addFromFile(await shelf.pasteImage());
   openEditor(null);

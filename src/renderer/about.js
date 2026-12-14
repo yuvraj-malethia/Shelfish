@@ -5,6 +5,12 @@
 // Newest first. Plain sentences, one per change people will notice.
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {
+  '3.1.5': [
+    'A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.',
+    'Edit categories no longer deletes a category whose name you cleared: it asks for a name instead.',
+    'A manga chapter link you copied earlier is recognised as already on your shelf, so + stops offering it again.',
+    'The first time Shelfish opens, it fills the screen. New shelves start in dark mode (change it in the ... menu).',
+  ],
   '3.1.4': [
     'New versions are hard to miss: Shelfish checks every 6 hours, the message stays until you close it, and the ... button gets an orange dot.',
     "Smoother: pages no longer shift when a scrollbar appears, and How Shelfish works and About don't blink.",
