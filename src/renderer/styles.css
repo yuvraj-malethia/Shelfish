@@ -1144,12 +1144,6 @@ body.update-ready [data-action="menu"]::after {
 .welcome-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
 .welcome-steps li::marker { color: var(--accent); }
 /* Picture cards: the real screen, edge to edge, then the title and one line. */
-.sheet.welcome:has(.pictured) { width: min(640px, calc(100vw - 48px)); }
-.welcome-card.pictured { padding: 0 0 22px; gap: 10px; }
-.welcome-card.pictured > :not(.welcome-pic) { margin-left: 28px; margin-right: 28px; }
-.welcome-pic { display: block; width: 100%; border-bottom: var(--bw) solid var(--line); }
-.welcome-pic img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
-.welcome-card.pictured h2 { margin-top: 14px; font-size: 36px; }
 .welcome-dots { display: flex; gap: 6px; margin-left: 4px; }
 .welcome-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .welcome-dots i.on { background: var(--accent); }

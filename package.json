@@ -10,7 +10,6 @@
     "start": "electron .",
     "test": "node tests/run.js",
     "shots": "electron scripts/shots.js",
-    "welcome-shots": "electron scripts/welcome-shots.js",
     "dist:test": "electron-builder --win --publish never -c.appId=app.shelfish.test -c.productName=\"Shelfish Test\" -c.extraMetadata.productName=\"Shelfish Test\" -c.extraMetadata.edition=test -c.nsis.shortcutName=\"Shelfish Test\" -c.nsis.artifactName=Shelfish-Test-Setup.exe -c.directories.output=dist/test",
     "icon": "electron scripts/make-icon.js",
     "dist": "electron-builder --win",

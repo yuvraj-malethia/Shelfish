@@ -601,6 +601,17 @@ shelf.onQuickAdd(async ({ url, hasImage }) => {
   openEditor(null);
 });
 
+// What to say when the daily backup failed or hasn't run for a week ('' = nothing).
+// Never backed up yet is not a warning: a new shelf is only backed up once
+// something in it is yours (backup.js skips the examples).
+function backupWarning(b) {
+  if (!b.folder) return '';
+  if (b.error) return `Your daily backup didn't work: ${b.error}`;
+  if (!b.lastAt) return '';
+  const days = daysSince(b.lastAt);
+  return days > 7 ? `No backup for ${Math.floor(days)} days.` : '';
+}
+
 async function init() {
   state.data = await shelf.getData();
   render();
@@ -613,10 +624,8 @@ async function init() {
   }
   // The daily backup failed or hasn't run for a week: say so, once per start.
   setTimeout(async () => {
-    const b = await shelf.backupStatus();
-    const days = b.lastAt ? daysSince(b.lastAt) : Infinity;
-    if (!b.folder || (!b.error && days <= 7)) return;
-    toast(b.error ? `Your daily backup didn't work: ${b.error}` : `No backup for ${Math.floor(days)} days.`, { label: 'Open Settings', run: openSettings });
+    const message = backupWarning(await shelf.backupStatus());
+    if (message) toast(message, { label: 'Open Settings', run: openSettings });
   }, 20000);
   // Google can sign Shelfish out (a password change, access removed): say so.
   setTimeout(async () => {

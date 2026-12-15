@@ -7,7 +7,6 @@
 const WHATS_NEW = {
   '3.2.0': [
     'Reading is now called Books, and its first tab In progress, so each name means one thing.',
-    'A new welcome tour with a picture of the real screen on every card. See it again any time: ... menu, How Shelfish works.',
     'Empty screens show a faded picture of what will go there, and how to start: copy a link, then press + or Ctrl+V.',
     'Search in Books: find a book or manga as you type. In the Gallery it also finds pictures by chapter or caption ("ch 162").',
     'Deleted pictures, moments and characters go to the Trash, so you can put them back.',

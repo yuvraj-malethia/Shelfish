@@ -3,27 +3,44 @@
 // Library). Shown once on a brand-new shelf (settings.welcome), where the last
 // card asks whether to keep the example links or start empty. "How Shelfish
 // works" in the ... menu shows the cards again (without that question).
-// Each card: [picture, title, one line]. The pictures are the real app on a
-// made-up shelf with an orange ring round the thing to press, in dark and
-// light (src/renderer/welcome/, made by npm run welcome-shots).
+// Each card: [icon, colour, title, the how-to, one short line each].
 
 const WELCOME_CARDS = [
-  ['save', 'Save anything', 'Copy a link, then press + or Ctrl+V. Its title and picture fill in.'],
-  ['home', 'One thing, not a feed', 'Pick how long you have. Open it, take Another, or mark it Done.'],
-  ['ribbon', 'Tap the ribbon: +1', 'Your page or chapter, one tap at a time. A wrong tap has Undo.'],
-  ['manga', 'Manga at your chapter', "Save the link of the chapter you're on: Play always opens where you are."],
-  ['later', 'Not today? Later', 'The hourglass puts it away until a day you pick.'],
-  ['library', 'Every book, on a shelf', 'Your books at their real size and colour, in your own order.'],
-  ['folder', 'Your shelf stays yours', 'Kept on this PC, no account. A copy every day in OneDrive, Google Drive or a folder.'],
+  ['shuffle', 'teal', 'One thing, not a feed', [
+    'Home deals you one thing you saved, instead of a list to scroll.',
+    'Pick how long you have: a few minutes, half an hour, an evening.',
+    'Open it, take Another (Space), or mark it Done.',
+  ]],
+  ['plus', 'amber', 'Save from anywhere', [
+    'Copy a link anywhere, then press N here: its title and picture fill in.',
+    'Drop in a PDF, or paste a screenshot.',
+    'Bring your browser bookmarks: ... menu, Import bookmarks. One pick sorts a whole folder.',
+  ]],
+  ['bookmark', 'rose', 'Your place, on a ribbon', [
+    'Every book and manga wears a ribbon with your page or chapter.',
+    'Finished a chapter? Tap the ribbon: +1. A wrong tap has Undo.',
+    'Every step counts toward your week on the Log.',
+  ]],
+  ['link', 'plum', 'Manga that opens at your chapter', [
+    'Reading online? Edit the manga and paste the link of the chapter you are on.',
+    'Tap the ribbon when you finish a chapter: the link moves on to the next one.',
+    'Read always opens where you are. Works on any site whose links hold the chapter number, like .../chapter-216/.',
+  ]],
+  ['hourglass', 'blue', 'Not today? Later', [
+    'On Home, the hourglass (or L) puts a thing away until a day you pick.',
+    'On that day Home deals it first, so nothing is lost and nothing nags.',
+  ]],
+  ['shelf', 'teal', 'A Library like your own bookshelf', [
+    'Books, Library: every book you own, at its real size, in its own colour.',
+    'View, Spines stands them on a shelf; drag them into your own order.',
+    'Click a cover for its page: quotes, favourite chapters, who is who, panels.',
+  ]],
+  ['folder', 'amber', 'Your shelf stays yours', [
+    'Everything is kept on this PC. No account, no tracking.',
+    'A copy is saved every day into a folder you choose; Settings can restore it.',
+    'Or sign in with Google in Settings: a daily copy goes to your own Drive.',
+  ]],
 ];
-
-function welcomePicture(name) {
-  const file = name === 'folder' ? 'backup' : name;
-  return `<picture class="welcome-pic">
-      <source srcset="welcome/${file}-dark.jpg" media="(prefers-color-scheme: dark)">
-      <img src="welcome/${file}-light.jpg" alt="" width="640" height="400">
-    </picture>`;
-}
 
 // found: a backup from your other PC (OneDrive / Google Drive), offered first.
 const welcome = { step: 0, firstRun: false, found: null };
@@ -71,11 +88,11 @@ function drawWelcome() {
   // Every card is drawn in the same place and only the current one is shown,
   // so the dialog keeps one size and Next / Back never move. No fade when
   // going from card to card (it looked like a blink).
-  const cards = WELCOME_CARDS.map(([pic, title, line], i) => `
-      <div class="welcome-card pictured${i === welcome.step ? '' : ' off'}"${i === welcome.step ? '' : ' aria-hidden="true"'}>
-        ${welcomePicture(pic)}
+  const cards = WELCOME_CARDS.map(([iconName, color, title, lines], i) => `
+      <div class="welcome-card${i === welcome.step ? '' : ' off'}"${i === welcome.step ? '' : ' aria-hidden="true"'}>
+        <span class="welcome-icon" style="--c: var(--${color})">${icon(iconName)}</span>
         <h2 class="cond">${esc(title)}</h2>
-        <p>${esc(line)}</p>
+        <ul class="welcome-steps">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
       </div>`).join('');
   $('#welcome').innerHTML = `
     <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">

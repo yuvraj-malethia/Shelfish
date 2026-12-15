@@ -1,5 +1,4 @@
-// 3.2.0 for new users: the welcome shows the real screen on each card, empty
-// screens show a faded picture and one way to begin, they say a copied link
+// 3.2.0 for new users: the welcome tour as it was, empty screens show a faded picture and one way to begin, they say a copied link
 // goes in with + or Ctrl+V, the Reading screen is called Books (its first
 // tab In progress), and a hint you answered never comes back, even after
 // the app is opened again. Runs on a brand-new shelf in empty folders.
@@ -35,20 +34,17 @@ app.on('browser-window-created', (_e, win) => {
     try {
       await wait(2500);
 
-      // --- The welcome: a real picture on every card, one line under the title.
+      // A brand-new shelf has never been backed up (the examples aren't): the
+      // 20-second backup check must say nothing (it said "No backup for Infinity days").
+      const b0 = await js(`shelf.backupStatus()`);
+      check('a new shelf is not backed up yet, and that is not a warning', !b0.lastAt && await js(`backupWarning(${JSON.stringify(b0)})`) === '', await js(`backupWarning(${JSON.stringify(b0)})`));
+      check('a week without a backup still warns', /No backup for 9 days/.test(await js(`backupWarning({ folder: 'x', lastAt: new Date(Date.now() - 9.5 * 864e5).toISOString() })`)));
+      // --- The welcome: the tour as it was (icon, title, a few lines), Books not Reading.
       check('the welcome is open on a new shelf', await js(`$('#welcome').open`));
       const cards = await js(`[...document.querySelectorAll('#welcome .welcome-card')].map((c) => ({
-        pic: !!c.querySelector('picture.welcome-pic source[media*="dark"]') && !!c.querySelector('picture.welcome-pic img'),
-        lines: c.querySelectorAll('p').length, list: c.querySelectorAll('li').length, title: c.querySelector('h2').textContent }))`);
-      check('7 cards, each with a picture of the real screen (dark and light)', cards.length === 7 && cards.every((c) => c.pic), JSON.stringify(cards.map((c) => c.pic)));
-      check('each card: a title and one line, no list to read', cards.every((c) => c.lines === 1 && c.list === 0));
-      await wait(500);
-      const loaded = await js(`Promise.all([...document.querySelectorAll('#welcome .welcome-pic img')].map((i) => i.decode().then(() => i.naturalWidth, () => 0)))`);
-      check('every picture loads, sharp at 1280 (they ship inside the app)', loaded.length === 7 && loaded.every((w) => w === 1280), JSON.stringify(loaded));
-      const files = fs.readdirSync(path.join(__dirname, '..', 'src', 'renderer', 'welcome'));
-      check('both a dark and a light picture for each card', ['save', 'home', 'ribbon', 'manga', 'later', 'library', 'backup'].every((n) => files.includes(`${n}-dark.jpg`) && files.includes(`${n}-light.jpg`)));
-      check('the first card says how to save: + or Ctrl+V', /\+ or Ctrl\+V/.test(await text('#welcome .welcome-card:not(.off) p')));
-      check('the dark picture is the one shown in dark mode', nativeTheme.shouldUseDarkColors && await js(`document.querySelector('#welcome .welcome-card:not(.off) img').currentSrc.endsWith('-dark.jpg')`));
+        icon: !!c.querySelector('.welcome-icon'), list: c.querySelectorAll('.welcome-steps li').length, pic: !!c.querySelector('img') }))`);
+      check('the tour is as before: icon and a few lines on each card, no pictures', cards.length >= 7 && cards.every((c) => c.icon && c.list > 0 && !c.pic), JSON.stringify(cards));
+      check('the tour says Books, never Reading, for the screen', await js(`(() => { const t = $('#welcome').textContent; return t.includes('Books, Library') && !t.includes('Reading, Library'); })()`));
       await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);
       await js(`document.querySelector('[data-wel="empty"]').click(); 1`);
       await wait(800);
