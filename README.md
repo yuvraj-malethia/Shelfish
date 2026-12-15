@@ -815,6 +815,13 @@ ones I know about. If you find another, please
 - **A manga link stopped working**: the site moved to a new address; Edit the
   link once.
 
+## Contributing
+
+Bug reports and ideas are welcome: use Report a problem in the app, or the
+issue forms on GitHub. Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md):
+open an issue first, and on your first pull request a bot asks you to sign the
+[Contributor License Agreement](CLA.md) with one comment.
+
 ## Version history
 
 - **3.1.4**: a new version is hard to miss: Shelfish checks every 6 hours,
