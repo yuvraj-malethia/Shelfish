@@ -14,6 +14,7 @@ const WHATS_NEW = {
     'On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.',
     'In the Library, moving books while only Books or only Manga are shown no longer mixes up the order of the others.',
     'Want new versions a few days early? Tick Get test versions early in About. Test versions can have bugs, and Report a problem helps fix them.',
+    'Small fixes: the picture viewer\'s arrow keys keep working, messages no longer cover the Select bar, and finding a cover never moves your place back (ch 120 stayed 120).',
   ],
   '3.1.5': [
     'A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.',

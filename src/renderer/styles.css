@@ -1259,6 +1259,8 @@ body.update-ready [data-action="menu"]::after {
 .pick-sep { align-self: stretch; width: var(--bw); margin: 4px; background: var(--line); }
 .pick-bar .pill-btn .i.caret { width: 12px; height: 12px; opacity: 0.7; }
 .pill-btn:disabled { opacity: 0.45; cursor: default; }
+/* While the Select bar shows, messages sit above it, never on its buttons. */
+body:has(.pick-bar) #toasts { bottom: 148px; }
 
 /* --- Import: sorting a folder link by link -------------------------------------------- */
 .imp-rows { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; padding: 3px; }

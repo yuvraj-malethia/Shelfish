@@ -178,7 +178,8 @@ async function bookUseCover(result) {
   const item = findItem(state.bookId);
   const changes = { image: await keepCover(result.image) };
   if (!item.author && result.author) changes.author = result.author;
-  if (!item.total && result.total) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
+  // A count below your place is wrong for you (another series, an old count): never let it move you back.
+  if (!item.total && result.total && result.total >= (item.at || 0)) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
   await updateItem(item.id, changes);
   toast('New cover.');
   render();
@@ -427,7 +428,11 @@ function drawViewer() {
         <span class="viewer-count">${index + 1} / ${list.length}</span>
         <button class="round-btn" data-view="1" title="Next (Right)">${icon('caret-right')}</button>` : ''}
       <button class="round-btn" data-view="close" title="Close (Esc)">${icon('x')}</button>`;
+  // Redrawing replaces the buttons: if one had the focus, the same one gets it
+  // back, or the next arrow key would go to the page behind and do nothing.
+  const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.view || '' : null;
   root.innerHTML = `<div class="viewer"><img src="${esc(pic.src)}" alt=""><div class="viewer-bar">${bar}</div></div>`;
+  if (focused !== null && !editing) (root.querySelector(`[data-view="${focused}"]`) || root.querySelector('[data-view="close"]')).focus({ preventScroll: true });
 }
 
 function stepViewer(dir) {

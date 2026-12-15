@@ -982,7 +982,8 @@ async function findCoversFor(items) {
     }
     const changes = { image: await keepCover(match.image) };
     if (!item.author && match.author) changes.author = match.author;
-    if (!item.total && match.total && match.unit === item.unit) changes.total = match.total;
+    // A count below your place is wrong for you (another series, an old count): never let it move you back.
+    if (!item.total && match.total && match.unit === item.unit && match.total >= (item.at || 0)) changes.total = match.total;
     if (item.status === 'done' && changes.total && !item.at) changes.at = changes.total; // finished = read to the end
     upsertItem(await shelf.saveItem({ ...findItem(item.id), ...changes }));
     refreshSoon();

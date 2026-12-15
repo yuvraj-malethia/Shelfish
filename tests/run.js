@@ -34,7 +34,10 @@ const mine = args.includes('--mine');
 const only = args.find((a) => !a.startsWith('--'));
 const { buildSampleShelf } = require('./sample-shelf');
 const version = require(path.join(root, 'package.json')).version;
-const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('-test.js') && (!only || f.includes(only)));
+// Sorted, so zz-coverage-test.js (the gate) runs last.
+const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('-test.js') && (!only || f.includes(only))).sort();
+// The full tests write down what they pressed here; the gate reads it.
+const coverage = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-coverage-'));
 let failed = 0;
 // Where Electron keeps data for a test that didn't set its own folder.
 const appDataDir = process.env.APPDATA || path.join(os.homedir(), '.config');
@@ -60,7 +63,7 @@ for (const test of tests) {
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
       // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
-      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1' },
+      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage },
       encoding: 'utf8',
       timeout: 300000,
     });
@@ -81,6 +84,7 @@ for (const test of tests) {
     strayBefore = strayShelves();
   }
 }
+fs.rmSync(coverage, { recursive: true, force: true });
 const untouched = hash() === before;
 if (strayBefore.length) console.log(`Note: ${strayBefore.join(', ')} was there before the tests.`);
 console.log(`\n${mine ? '(on a copy of your shelf) ' : '(on the sample shelf) '}${untouched ? 'Your real shelf was not touched.' : 'WARNING: your real shelf.json changed during the tests!'}`);
