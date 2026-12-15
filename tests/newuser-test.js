@@ -44,7 +44,7 @@ app.on('browser-window-created', (_e, win) => {
       check('each card: a title and one line, no list to read', cards.every((c) => c.lines === 1 && c.list === 0));
       await wait(500);
       const loaded = await js(`Promise.all([...document.querySelectorAll('#welcome .welcome-pic img')].map((i) => i.decode().then(() => i.naturalWidth, () => 0)))`);
-      check('every picture loads (they ship inside the app)', loaded.length === 7 && loaded.every((w) => w === 640), JSON.stringify(loaded));
+      check('every picture loads, sharp at 1280 (they ship inside the app)', loaded.length === 7 && loaded.every((w) => w === 1280), JSON.stringify(loaded));
       const files = fs.readdirSync(path.join(__dirname, '..', 'src', 'renderer', 'welcome'));
       check('both a dark and a light picture for each card', ['save', 'home', 'ribbon', 'manga', 'later', 'library', 'backup'].every((n) => files.includes(`${n}-dark.jpg`) && files.includes(`${n}-light.jpg`)));
       check('the first card says how to save: + or Ctrl+V', /\+ or Ctrl\+V/.test(await text('#welcome .welcome-card:not(.off) p')));
