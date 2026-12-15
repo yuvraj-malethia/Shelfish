@@ -12,6 +12,7 @@ const WHATS_NEW = {
     'Report a problem is right in the ... menu, in orange. If something goes wrong, Shelfish offers to report it. Every report is read.',
     'The ... menu is shorter, in three groups, and never taller than the window. Keyboard shortcuts have their own window.',
     'On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.',
+    'In the Library, moving books while only Books or only Manga are shown no longer mixes up the order of the others.',
   ],
   '3.1.5': [
     'A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.',

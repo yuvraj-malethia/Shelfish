@@ -424,9 +424,7 @@ function openLibraryView(anchor) {
 // The books in the order you see (e.g. by Size) become Your order, so you
 // can drag a few of them about.
 async function useSortAsMine() {
-  const ids = sortLibrary(readingItems(false), librarySort()).map((item) => item.id);
-  ids.forEach((id, i) => { findItem(id).libraryOrder = i + 1; });
-  await shelf.reorder(ids, 'libraryOrder');
+  await saveLibraryOrder(sortLibrary(readingItems(false), librarySort()).map((item) => item.id));
   setLibrary('librarySort', 'mine');
   toast('This is your order now: drag books to adjust it.');
 }
@@ -775,12 +773,7 @@ document.addEventListener('dragend', async () => {
 // year's shelf now counts as finished that year ("Earlier" = before Shelf),
 // the same as choosing it under "Finished in" in Edit.
 async function dropInLibrary(card, year) {
-  const ids = [...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id);
-  ids.forEach((id, i) => {
-    const item = findItem(id);
-    if (item) item.libraryOrder = i + 1;
-  });
-  await shelf.reorder(ids, 'libraryOrder');
+  await saveLibraryOrder([...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id));
   if (year === draggedFrom) return;
   const item = findItem(card.dataset.id);
   const before = item.doneYear || 0;
@@ -793,6 +786,26 @@ async function dropInLibrary(card, year) {
       render();
     },
   });
+}
+
+// The Library keeps ONE order for every book and manga, but you only drag
+// (or sort) the ones it shows: Books or Manga only, a Show choice, a hidden
+// category. The shown ones take the places they had, in their new order, and
+// every other book keeps its place. (Numbering only the shown ones gave hidden
+// books the same numbers, so the order jumped about.)
+function mergeLibraryOrder(shownIds) {
+  const all = state.data.items.filter((item) => item.kind).sort(byLibraryOrder).map((item) => item.id);
+  const inAll = new Set(all);
+  const shown = [...new Set(shownIds)].filter((id) => inAll.has(id));
+  const take = new Set(shown);
+  let next = 0;
+  return all.map((id) => (take.has(id) ? shown[next++] : id));
+}
+
+async function saveLibraryOrder(shownIds) {
+  const ids = mergeLibraryOrder(shownIds);
+  ids.forEach((id, i) => { findItem(id).libraryOrder = i + 1; });
+  await shelf.reorder(ids, 'libraryOrder');
 }
 
 // --- Paste your list -----------------------------------------------------------
