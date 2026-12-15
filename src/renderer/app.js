@@ -463,7 +463,8 @@ function toggleMenu(button) {
   menu.hidden = false;
 }
 
-function openKeys() {
+async function openKeys() {
+  const quick = await shelf.shortcutStatus();
   const keys = [
     ['N', 'Add (uses a copied link)'],
     ['Ctrl+V', 'Add a copied screenshot or link'],
@@ -473,15 +474,27 @@ function openKeys() {
     ['/', 'Search'],
     ['1 2 3 4', 'Home, Books, Shelf, Log'],
     ['Ctrl+click', 'Select several on the Shelf'],
-    ...(state.data.settings.quickAddKey === false ? [] : [[shelf.quickAddKeys, 'Add from any app']]),
+    [quick.keys, quick.on ? 'Add from any app, even while you are in another program' : 'Add from any app (turned off)'],
   ];
   $('#keys').innerHTML = `
     <div class="sheet keys-sheet">
       <header class="sheet-head"><h2 class="cond">${icon('keyboard')}Keyboard shortcuts</h2>
         <button type="button" class="round-btn flat" data-keys="close" title="Close (Esc)">${icon('x')}</button></header>
       <dl class="keys-list">${keys.map(([k, what]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(what)}</dd>`).join('')}</dl>
+      <div class="keys-switch">
+        <label class="about-beta"><input type="checkbox" data-keys="qk-toggle"${quick.on ? ' checked' : ''}>Use ${esc(quick.keys)} from any app</label>
+        ${quick.on && !quick.working ? `<p class="ed-status warn">Another program is using ${esc(quick.keys)} right now, so it doesn't reach Shelfish. Close that program, then untick and tick this again.</p>` : ''}
+      </div>
     </div>`;
-  $('#keys').showModal();
+  // It works inside other programs too, so it can be turned off for someone who uses those keys there.
+  $('#keys input[data-keys="qk-toggle"]').onchange = async (event) => {
+    const on = event.target.checked;
+    await shelf.setSetting('quickAddKey', on);
+    state.data.settings.quickAddKey = on;
+    await openKeys();
+    render();
+  };
+  if (!$('#keys').open) $('#keys').showModal();
 }
 $('#keys').addEventListener('click', (event) => {
   if (event.target.closest('[data-keys="close"]')) $('#keys').close();

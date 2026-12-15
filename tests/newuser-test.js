@@ -57,7 +57,7 @@ app.on('browser-window-created', (_e, win) => {
       check('the page is called Books', /^\s*Books\s*$/i.test(await text('#view h1')));
       check('its first tab is In progress', /In progress/.test(await text('#view .tabbar')) && !/\bReading\b/.test(await text('#view .tabbar')));
       await js(`go('home')`); await wait(300);
-      check('the shortcuts list says Books', await js(`(() => { openKeys(); const t = $('#keys').textContent; $('#keys').close(); return t.includes('Home, Books, Shelf, Log'); })()`));
+      check('the shortcuts list says Books', await js(`(async () => { await openKeys(); const t = $('#keys').textContent; $('#keys').close(); return t.includes('Home, Books, Shelf, Log'); })()`));
 
       // --- Empty screens.
       check('empty Home: "Copy a link, then press + or Ctrl+V"', /Copy a link, then press \+ or Ctrl\+V/.test(await text('#view .first-steps')));

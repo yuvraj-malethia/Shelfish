@@ -80,23 +80,24 @@ app.on('browser-window-created', (_e, win) => {
       check('Settings knows Ctrl+Alt+S is on', status.on === true && status.keys === 'Ctrl+Alt+S');
       check('it reports truthfully whether the keys reached Shelfish', status.working === globalShortcut.isRegistered('Control+Alt+S'),
         `(working: ${status.working}; another program, like a running Shelfish, may hold them)`);
-      await js(`openSettings()`); await wait(800);
-      check('Settings has the switch, ticked', await js(`!!document.querySelector('#set-shortcut input[data-set="qk-toggle"]:checked')`));
-      await js(`document.querySelector('#set-shortcut input').click(); 1`); await wait(600);
+      await js(`openKeys()`); await wait(600);
+      check('Keyboard shortcuts has the switch, ticked', await js(`!!document.querySelector('#keys input[data-keys="qk-toggle"]:checked')`));
+      check('Backups (Settings) is only about backups again', !(await js(`openSettings().then(() => $('#settings').textContent)`)).includes('Ctrl+Alt+S'));
+      await js(`$('#settings').close(); 1`);
+      await js(`openKeys()`); await wait(600);
+      await js(`document.querySelector('#keys input[data-keys="qk-toggle"]').click(); 1`); await wait(600);
       status = await js(`shelf.shortcutStatus()`);
       check('off: saved, and Shelfish lets go of the keys', saved().settings.quickAddKey === false && status.on === false && !globalShortcut.isRegistered('Control+Alt+S'));
-      check('off: no warning shown', await js(`!document.querySelector('#set-shortcut .warn')`));
-      await js(`$('#settings').close(); 1`);
+      check('off: the window stays open, says it is off, no warning', await js(`$('#keys').open && $('#keys').textContent.includes('(turned off)') && !document.querySelector('#keys .warn')`));
+      await js(`$('#keys').close(); 1`);
       await js(`(() => { const p = document.createElement('div'); p.id = 'fs-probe'; p.innerHTML = firstSteps(); document.body.append(p); })(); 1`);
       check('off: the empty-shelf pill no longer offers Ctrl+Alt+S', !(await js(`$('#fs-probe').textContent`)).includes('Ctrl+Alt+S'));
-      await js(`$('#fs-probe').remove(); openKeys(); 1`); await wait(300);
-      check('off: the shortcuts list leaves it out', !(await js(`$('#keys').textContent`)).includes('Ctrl+Alt+S'));
-      await js(`$('#keys').close(); openSettings()`); await wait(800);
-      await js(`document.querySelector('#set-shortcut input').click(); 1`); await wait(600);
+      await js(`$('#fs-probe').remove(); openKeys()`); await wait(600);
+      await js(`document.querySelector('#keys input[data-keys="qk-toggle"]').click(); 1`); await wait(600);
       status = await js(`shelf.shortcutStatus()`);
       check('on again: saved', saved().settings.quickAddKey === true && status.on === true);
-      check('on again: a warning only when another program has the keys', (await js(`!!document.querySelector('#set-shortcut .warn')`)) === !status.working);
-      await js(`$('#settings').close(); 1`);
+      check('on again: a warning only when another program has the keys', (await js(`!!document.querySelector('#keys .warn')`)) === !status.working);
+      await js(`$('#keys').close(); 1`);
       check('no script errors', errors.length === 0, errors.join(' | '));
     } catch (err) {
       fail++;
