@@ -33,7 +33,7 @@ function firstSteps() {
     <div class="first-steps">
       <span class="tag">${icon('link')}Copy a link, then press + or Ctrl+V</span>
       <span class="tag">${icon('paperclip')}Drop or paste a file</span>
-      <span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>
+      ${state.data && state.data.settings.quickAddKey === false ? '' : `<span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>`}
     </div>`;
 }
 

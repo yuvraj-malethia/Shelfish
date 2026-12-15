@@ -473,7 +473,7 @@ function openKeys() {
     ['/', 'Search'],
     ['1 2 3 4', 'Home, Books, Shelf, Log'],
     ['Ctrl+click', 'Select several on the Shelf'],
-    [shelf.quickAddKeys, 'Add from any app'],
+    ...(state.data.settings.quickAddKey === false ? [] : [[shelf.quickAddKeys, 'Add from any app']]),
   ];
   $('#keys').innerHTML = `
     <div class="sheet keys-sheet">
@@ -500,10 +500,7 @@ document.addEventListener('click', async (event) => {
   try {
     switch (item.dataset.menu) {
       case 'welcome':
-        // Asking how it works: the hints may show again too.
-        state.data.settings.hints = [];
-        hints.shown.clear();
-        shelf.setSetting('hintsReset', true);
+        // Only the tour: hints you've seen stay seen.
         return openWelcome();
       case 'examples': {
         const { data, removed } = await shelf.startEmpty();

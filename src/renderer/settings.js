@@ -13,6 +13,7 @@ async function openSettings() {
       <div class="sheet-body settings-body">
         <section class="set-section" id="set-backup"></section>
         <section class="set-section" id="set-google"></section>
+        <section class="set-section" id="set-shortcut"></section>
       </div>
     </div>`;
   dlg.onclick = settingsClick;
@@ -20,6 +21,27 @@ async function openSettings() {
   googleNow = await shelf.googleStatus();
   drawBackup(await shelf.backupStatus());
   drawGoogle(googleNow);
+  drawShortcut(await shelf.shortcutStatus());
+}
+
+// Ctrl+Alt+S from any app. It works inside other programs too, so it can be
+// turned off for someone who uses those keys there.
+function drawShortcut(status) {
+  const box = $('#set-shortcut');
+  if (!box) return;
+  const taken = status.on && !status.working;
+  box.innerHTML = `
+    <h3>${icon('keyboard')}${esc(status.keys)} from any app</h3>
+    <p class="set-state">Copy a link in any program, then press ${esc(status.keys)}: Shelfish comes up with it, ready to save. Works while Shelfish is open.</p>
+    <label class="about-beta"><input type="checkbox" data-set="qk-toggle"${status.on ? ' checked' : ''}>Use ${esc(status.keys)}</label>
+    ${taken ? `<p class="ed-status warn">Another program is using ${esc(status.keys)} right now, so it doesn't reach Shelfish. Close that program, then turn this off and on again.</p>` : ''}`;
+  box.querySelector('input').onchange = async (event) => {
+    const on = event.target.checked;
+    await shelf.setSetting('quickAddKey', on);
+    state.data.settings.quickAddKey = on;
+    drawShortcut(await shelf.shortcutStatus());
+    render();
+  };
 }
 
 let googleNow = { connected: false };

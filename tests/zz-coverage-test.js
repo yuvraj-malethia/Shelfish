@@ -48,6 +48,7 @@ for (const k of ['shortcut:quick-add', 'paste:link', 'paste:image', 'drop:link',
 const ELSEWHERE = {
   'about:download': ['phase3-test.js', 'data-about="download"'],
   'set:bk-cloud': ['backup-test.js', 'bk-cloud'],
+  'set:qk-toggle': ['hints-once-test.js', 'qk-toggle'],
   'set:gg-connect': ['google-test.js', 'gg-connect'],
   'set:gg-disconnect': ['google-test.js', 'gg-disconnect'],
   'set:gg-now': ['google-test.js', 'gg-now'],

@@ -1,9 +1,9 @@
 // Small one-time hints that point at the things other apps don't have.
 // One bubble at a time, beside the feature, a moment after a screen opens.
-// "Got it" or using the feature hides it for good (settings.hints keeps the
-// ids; '*' = a shelf that was already in use, which never sees them).
-// A hint that was shown and ignored waits for another day (one per session),
-// and a session shows at most two, so they never pile up.
+// Each hint shows once, ever: it is saved as seen the moment it appears, however
+// it goes away (Got it, scrolling, Esc, another screen). Using the feature first
+// counts too. settings.hints keeps the ids; '*' = a shelf that was already in
+// use, which never sees them. A session shows at most two, so they never pile up.
 const HINTS = [
   {
     id: 'ribbon', views: ['reading'], at: () => $('#view .ribbon'), used: '[data-action="ribbon"]',
@@ -87,6 +87,7 @@ function showHint() {
     document.body.append(el);
     placeHint(el, box);
     hints.el = el;
+    markHint(hint.id); // seen once is enough: it never comes back
     return;
   }
 }
@@ -106,6 +107,8 @@ function placeHint(el, box) {
 // Using a feature counts as having learnt it, hint shown or not.
 document.addEventListener('click', (event) => {
   if (!state.data || !Array.isArray(state.data.settings.hints)) return;
+  // The bubble's own feature used: the bubble has done its job.
+  if (hints.hint && event.target.closest && event.target.closest(hints.hint.used) && !event.target.closest('.tip-bubble')) closeHint();
   for (const hint of HINTS) {
     if (!hintSeen(hint.id) && event.target.closest && event.target.closest(hint.used) && !event.target.closest('.tip-bubble')) {
       markHint(hint.id);

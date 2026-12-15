@@ -124,10 +124,8 @@ function start() {
   createWindow();
   if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
-  globalShortcut.register(QUICK_ADD_KEYS, async () => {
-    showWindow();
-    win.webContents.send('quick-add', { url: await clipboardUrl(), hasImage: await clipboard.has('image/png') });
-  });
+  // It can be turned off in Settings, since it works inside other programs too.
+  setQuickAddKey(store.getAll().settings.quickAddKey !== false);
   // Another program changed shelf.json while the app was open: show it.
   store.watch(() => {
     queueMissingPreviews();
@@ -144,6 +142,20 @@ function start() {
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
+}
+
+// Ctrl+Alt+S from any app, on or off. Returns whether Windows gave it to us
+// (another program may already use the same keys).
+let quickAddOn = false;
+function setQuickAddKey(on) {
+  if (globalShortcut.isRegistered(QUICK_ADD_KEYS)) globalShortcut.unregister(QUICK_ADD_KEYS);
+  quickAddOn = false;
+  if (!on) return false;
+  quickAddOn = globalShortcut.register(QUICK_ADD_KEYS, async () => {
+    showWindow();
+    win.webContents.send('quick-add', { url: await clipboardUrl(), hasImage: await clipboard.has('image/png') });
+  });
+  return quickAddOn;
 }
 
 const updateCheck = () => (edition.TEST
@@ -397,6 +409,8 @@ function registerHandlers() {
     return store.emptyTrash(Array.isArray(ids) ? idList(ids) : undefined);
   });
   handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
+  // Settings shows whether Ctrl+Alt+S is on and whether it really works.
+  handle('shortcut:status', () => ({ keys: 'Ctrl+Alt+S', on: store.getAll().settings.quickAddKey !== false, working: quickAddOn }));
   handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
     if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
@@ -411,6 +425,10 @@ function registerHandlers() {
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'quickAddKey' && typeof value === 'boolean') {
+      store.setSetting('quickAddKey', value);
+      setQuickAddKey(value);
+    }
     if (key === 'welcome' && value === false) {
       store.setSetting('welcome', false);
       store.setSetting('welcomeSeen', true);
