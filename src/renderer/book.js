@@ -373,10 +373,7 @@ function panelTile(item, n, showWhere) {
 }
 
 async function deletePicture(itemId, noteId) {
-  const note = findItem(itemId).notes.find((n) => n.id === noteId);
-  upsertItem(await shelf.deleteNote(itemId, noteId));
-  render();
-  toast('Picture deleted.', { label: 'Undo', run: async () => { upsertItem(await shelf.addNote(itemId, note)); render(); } });
+  await trashedPart(await shelf.deleteNote(itemId, noteId), noteId, 'Picture moved to the Trash.');
 }
 
 // Saves pictures (already copied into Shelf's files folder) as gallery panels.
@@ -492,10 +489,11 @@ $('#lightbox').addEventListener('keydown', (event) => {
 
 // The pictures of one book, or of every book (the Reading screen's Gallery),
 // in the order the gallery shows them. Panels carry ids so they can be edited.
-function pictureList(items) {
+// pics: which of a book's pictures (the Reading Gallery passes its search).
+function pictureList(items, pics = panelsOf) {
   const out = [];
   for (const item of items) {
-    for (const n of panelsOf(item)) {
+    for (const n of pics(item)) {
       out.push({
         key: n.id, src: fileUrl(n.photo), title: item.title, where: n.where, text: n.text,
         ...(n.kind === 'panel' ? { itemId: item.id, noteId: n.id } : {}),
@@ -516,7 +514,7 @@ async function bookAction(action, el) {
     case 'pic-delete':
       return deletePicture(el.dataset.id, el.dataset.note);
     case 'pic-edit': {
-      const list = pictureList(state.view === 'book' ? [findItem(el.dataset.id)] : galleryItems());
+      const list = (state.view === 'book' ? pictureList([findItem(el.dataset.id)]) : pictureList(galleryItems(), galleryPics));
       return openViewer(list, Math.max(0, list.findIndex((p) => p.key === el.dataset.note)), true);
     }
     case 'book-tab':
@@ -549,9 +547,10 @@ async function bookAction(action, el) {
     case 'bp-color-auto':
       await updateItem(item.id, { color: '' });
       return render();
-    case 'moment-delete':
-      upsertItem(await shelf.deleteNote(item.id, el.dataset.note));
-      return keepTyping(render);
+    case 'moment-delete': {
+      const updated = await shelf.deleteNote(item.id, el.dataset.note);
+      return trashedPart(updated, el.dataset.note, 'Moved to the Trash.', () => keepTyping(render));
+    }
     case 'char-save':
       return saveCharacterFromPage();
     case 'char-edit':
@@ -563,9 +562,8 @@ async function bookAction(action, el) {
       return render();
     case 'char-delete': {
       const c = item.characters.find((x) => x.id === el.dataset.char);
-      upsertItem(await shelf.deleteCharacter(item.id, el.dataset.char));
-      render();
-      return toast(`${c ? c.name : 'Character'} removed.`, { label: 'Undo', run: async () => { upsertItem(await shelf.saveCharacter(item.id, c)); render(); } });
+      const updated = await shelf.deleteCharacter(item.id, el.dataset.char);
+      return trashedPart(updated, el.dataset.char, `${c ? c.name : 'Character'} moved to the Trash.`);
     }
     case 'draft-photo-pick':
     case 'draft-photo-paste': {
@@ -587,7 +585,7 @@ async function bookAction(action, el) {
     }
     case 'lightbox': {
       const owner = findItem(el.dataset.id);
-      const list = pictureList(state.view === 'book' ? [owner] : galleryItems());
+      const list = (state.view === 'book' ? pictureList([owner]) : pictureList(galleryItems(), galleryPics));
       return openViewer(list, Math.max(0, list.findIndex((p) => p.key === el.dataset.note)));
     }
     case 'lightbox-char': {

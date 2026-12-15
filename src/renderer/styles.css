@@ -1012,11 +1012,16 @@ dialog[open] .sheet.again { animation: none; } /* redrawn while open: no fade ag
 }
 .menu > button:hover { background: var(--surface-2); }
 .menu > button .i { color: var(--ink-3); }
-.menu-keys { margin-top: 6px; padding: 12px 12px 6px; border-top: var(--bw) solid var(--line); }
-.menu-keys p { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 800; }
-.menu-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
-.menu-keys dt { font-weight: 800; white-space: nowrap; }
-.menu-keys dd { margin: 0; color: var(--ink-2); }
+.menu { overflow-y: auto; overscroll-behavior: contain; }
+.menu > button { padding: 8px 12px; }
+.menu-sep { margin: 6px 4px; border: 0; border-top: var(--bw) solid var(--line); }
+.menu > button.menu-report, .menu > button.menu-report .i { color: var(--accent); font-weight: 800; }
+/* Keyboard shortcuts: their own small window (they made the menu too tall). */
+.sheet.keys-sheet { width: min(460px, calc(100vw - 48px)); }
+.sheet-head h2 .i { margin-right: 10px; vertical-align: -0.1em; }
+.keys-list { display: grid; grid-template-columns: auto 1fr; gap: 12px 18px; align-items: center; margin: 0; padding: 20px 24px 24px; font-size: 15px; }
+.keys-list dt { white-space: nowrap; }
+.keys-list dd { margin: 0; color: var(--ink-2); }
 
 .drop-hint {
   position: fixed; inset: 14px; z-index: 50; pointer-events: none;

@@ -39,8 +39,14 @@ const RUNS_ON_LINUX = /\.(sh|bash|zsh|fish|run|bin|appimage|desktop|deb|rpm|py|p
 moveOldShelf(app.getPath('userData'));
 const log = createLog(app.getPath('userData'));
 log.info('start', `${log.about(pkg.version).replace(/\n/g, ', ')}`);
-process.on('uncaughtException', (err) => log.error('main', err));
-process.on('unhandledRejection', (err) => log.error('main', err));
+// Errors nobody caught go into the error log, and the window offers to
+// report them (once per start, app.js).
+function mainError(err) {
+  log.error('main', err);
+  if (win && !win.isDestroyed()) win.webContents.send('app:error');
+}
+process.on('uncaughtException', mainError);
+process.on('unhandledRejection', mainError);
 
 // The UI is simple enough to draw without the GPU, and skipping the GPU
 // process roughly halves memory use (measured: ~290 MB -> ~135 MB).
@@ -101,7 +107,7 @@ function moveOldShelf(dir) {
 }
 
 function start() {
-  store = openStore(app.getPath('userData'));
+  store = openStore(app.getPath('userData'), { appVersion: pkg.version });
   nativeTheme.themeSource = store.getAll().settings.theme;
   protocol.handle('shelf-file', (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
@@ -362,6 +368,7 @@ function registerHandlers() {
   const idList = (ids) => (Array.isArray(ids) ? ids.map(String) : []);
   handle('items:delete', (_e, ids) => store.deleteItems(idList(ids)));
   handle('items:restore', (_e, ids) => store.restoreItems(idList(ids)));
+  handle('trash:get', () => store.getAll().trash);
   handle('items:update', (_e, list) => {
     const cats = new Set(store.getAll().categories.map((c) => c.id));
     return store.updateItems((Array.isArray(list) ? list : []).filter((c) => c && (!('category' in c) || cats.has(c.category))));
@@ -375,7 +382,7 @@ function registerHandlers() {
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
       title: 'Delete for good',
-      message: one ? `Delete "${one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
+      message: one ? `Delete "${one.label || one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
       detail: "This can't be undone.",
       buttons: ['Delete for good', 'Cancel'],
       defaultId: 1,
@@ -616,7 +623,7 @@ function registerHandlers() {
   handle('file:open', (_e, name) => openAttachment(String(name || '')));
 
   // About: version, What's new, updates, the error log, Report a problem.
-  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '' }));
+  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '', readOnly: store.readOnly }));
   handle('about:seen', () => {
     store.setSetting('seenVersion', pkg.version);
     return true;

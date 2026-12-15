@@ -174,4 +174,4 @@ function upgrade(data) {
   return true;
 }
 
-module.exports = { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, OLD_GUIDE_FILE };
+module.exports = { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, OLD_GUIDE_FILE, VERSION };

@@ -30,7 +30,7 @@ const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
   fs.utimesSync(old, new Date(Date.now() - 5 * 86400000), new Date(Date.now() - 5 * 86400000));
   const item = (id, extra) => ({ id, title: id, url: `https://example.com/${id}`, category: 'explore', status: 'want', ...extra });
   fs.writeFileSync(path.join(tmp, 'shelf.json'), JSON.stringify({
-    version: 99, categories: [{ id: 'explore', name: 'Explore', color: 'teal', icon: 'compass' }], log: [],
+    version: 2, categories: [{ id: 'explore', name: 'Explore', color: 'teal', icon: 'compass' }], log: [],
     settings: { welcomeSeen: true, hints: ['*'] },
     items: [item('a'), item('b'), item('c')],
     trash: [item('recent', { deletedAt: ago(2), file: 'kept.pdf' }), item('old', { deletedAt: ago(31) })],

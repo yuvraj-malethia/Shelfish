@@ -11,8 +11,17 @@
 const READING_VIEWS = [['reading', 'Reading', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
 const KIND_FILTERS = [['all', 'All'], ['book', 'Books'], ['manga', 'Manga']];
 
-function readingItems() {
-  return state.data.items.filter((item) => item.kind && visible(item) && (state.readingKind === 'all' || item.kind === state.readingKind));
+// searched = false: ignore the search box (for saving an order, which must
+// cover every book, not only the ones the search shows).
+function readingItems(searched = true) {
+  const words = searched ? readingWords() : [];
+  return state.data.items.filter((item) => item.kind && visible(item) && (state.readingKind === 'all' || item.kind === state.readingKind)
+    && words.every((word) => searchText(item).includes(word)));
+}
+
+// The words in Reading's search box, lower case.
+function readingWords() {
+  return state.readingQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 // Cards you dragged keep their place; new ones (order 0) come first, newest first.
@@ -35,17 +44,23 @@ function renderReading(root) {
   const now = items.filter((item) => item.status === 'doing').sort(byReadingOrder);
   const next = items.filter((item) => item.status === 'want').sort(byReadingOrder);
   const done = items; // the Library holds every book and manga, whatever its status
-  const panels = galleryItems().reduce((n, item) => n + item.notes.filter((x) => x.photo).length, 0);
+  const gallery = galleryItems();
+  const panels = gallery.reduce((n, item) => n + galleryPics(item).length, 0);
+  const searching = state.readingQuery.trim();
   let body;
   if (!hasAny) body = emptyReading();
+  else if (searching && (state.readingTab === 'gallery' ? !gallery.length : !items.length)) body = noReadingMatch();
   else if (state.readingTab === 'library') body = libraryView(items);
   else if (state.readingTab === 'gallery') body = galleryView();
   else {
     body = `
-      ${readingStats()}
-      <div class="books" data-reorder="order">${now.map(bookCard).join('')}${addBookCard()}</div>
+      ${searching ? '' : readingStats()}
+      <div class="books" data-reorder="order">${now.map(bookCard).join('')}${searching ? '' : addBookCard()}</div>
       ${next.length ? `<h2 class="section-title cond">Up next</h2><div class="books" data-reorder="order">${next.map(bookCard).join('')}</div>` : ''}`;
   }
+  // While searching, only some books show: dragging would save an order for
+  // those alone, so it waits until the search is cleared (like the Shelf).
+  if (searching) body = body.replace(/ data-reorder="[^"]*"/g, '');
   const tabs = [
     ['reading', 'Reading', 'book', now.length + next.length],
     ['library', 'Library', 'shelf', done.length],
@@ -53,7 +68,9 @@ function renderReading(root) {
   ];
   root.innerHTML = `
     <section class="reading">
-      ${pageHead('Reading', `<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
+      ${pageHead('Reading', `${hasAny ? `<label class="search-box reading-search">${icon('search')}
+          <input id="reading-search" type="search" placeholder="Search books and manga" value="${esc(state.readingQuery)}" spellcheck="false" autocomplete="off" aria-label="Search books and manga">
+        </label>` : ''}<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
       <div class="tabbar">
         ${flags(tabs, state.readingTab, 'reading-tab')}
         <div class="seg">
@@ -407,7 +424,7 @@ function openLibraryView(anchor) {
 // The books in the order you see (e.g. by Size) become Your order, so you
 // can drag a few of them about.
 async function useSortAsMine() {
-  const ids = sortLibrary(readingItems(), librarySort()).map((item) => item.id);
+  const ids = sortLibrary(readingItems(false), librarySort()).map((item) => item.id);
   ids.forEach((id, i) => { findItem(id).libraryOrder = i + 1; });
   await shelf.reorder(ids, 'libraryOrder');
   setLibrary('librarySort', 'mine');
@@ -416,9 +433,22 @@ async function useSortAsMine() {
 
 // --- Gallery: every saved panel and page, by book, in chapter order ---------------
 // Books with the newest picture come first.
+// A book's pictures that match the search: by the book (its title, author...)
+// or by the picture's own chapter and caption ("ch 162", "Garou").
+function galleryPics(item) {
+  const words = readingWords();
+  const pics = panelsOf(item);
+  if (!words.length) return pics;
+  const book = searchText(item);
+  return pics.filter((n) => {
+    const own = `${n.where || ''} ${n.text || ''}`.toLowerCase();
+    return words.every((word) => book.includes(word) || own.includes(word));
+  });
+}
+
 function galleryItems() {
   const newest = (item) => item.notes.filter((n) => n.photo).map((n) => n.at).sort().pop() || '';
-  return readingItems().filter((item) => item.notes.some((n) => n.photo)).sort((a, b) => newest(b).localeCompare(newest(a)));
+  return readingItems(false).filter((item) => galleryPics(item).length).sort((a, b) => newest(b).localeCompare(newest(a)));
 }
 
 function galleryView() {
@@ -428,7 +458,7 @@ function galleryView() {
   }
   // The viewer goes through the pictures in the same order as shown (pictureList).
   return books.map((item) => {
-    const pics = panelsOf(item);
+    const pics = galleryPics(item);
     return `
       <section class="pic-book">
         <h2 class="section-title cond"><button class="title-link" data-action="book" data-id="${esc(item.id)}" data-tab="gallery">${esc(item.title)}</button><span class="count-chip">${pics.length}</span></h2>
@@ -587,6 +617,17 @@ function bookCard(item) {
 
 function addBookCard() {
   return `<button class="add-tile book-add" data-action="add-book">${icon('plus')}<span>Add a book or manga</span></button>`;
+}
+
+function noReadingMatch() {
+  return `
+    <div class="empty-grid">
+      <span class="empty-icon">${icon('search')}</span>
+      <h2 class="cond">Nothing matches that</h2>
+      <div class="empty-actions">
+        <button class="pill-btn" data-action="clear-reading-search">${icon('x')}Clear search</button>
+      </div>
+    </div>`;
 }
 
 function emptyReading() {

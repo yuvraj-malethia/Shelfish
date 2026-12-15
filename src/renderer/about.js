@@ -5,6 +5,14 @@
 // Newest first. Plain sentences, one per change people will notice.
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {
+  '3.2.0': [
+    'Search in Reading: find a book or manga as you type. In the Gallery it also finds pictures by chapter or caption ("ch 162").',
+    'Deleted pictures, moments and characters go to the Trash, so you can put them back.',
+    'Your shelf is copied before a new version first opens it (shelf.json.before-3.2.0 in the data folder), and a shelf saved by a newer Shelfish opens read-only so nothing in it is lost.',
+    'Report a problem is right in the ... menu, in orange. If something goes wrong, Shelfish offers to report it. Every report is read.',
+    'The ... menu is shorter, in three groups, and never taller than the window. Keyboard shortcuts have their own window.',
+    'On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.',
+  ],
   '3.1.5': [
     'A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.',
     'Edit categories no longer deletes a category whose name you cleared: it asks for a name instead.',
@@ -45,14 +53,13 @@ function updateLine(r) {
 
 function drawAbout() {
   const notes = WHATS_NEW[about.version] || [];
-  const short = about.version.split('.').slice(0, 2).join('.');
   $('#about').innerHTML = `
     <div class="sheet about${$('#about').open ? ' again' : ''}">
       <div class="welcome-card">
         <span class="welcome-icon" style="--c: var(--accent)">${icon('bookmark')}</span>
         <h2 class="cond">Shelfish ${esc(about.version)}</h2>
         ${notes.length ? `
-          <h3 class="about-title">${icon('sparkle')}What's new in ${esc(short)}</h3>
+          <h3 class="about-title">${icon('sparkle')}What's new in ${esc(about.version)}</h3>
           <ul class="about-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
         <div class="about-actions">
           <button type="button" class="pill-btn" data-about="update">${icon('refresh')}Check for updates</button>
@@ -103,16 +110,45 @@ async function aboutClick(event) {
     return shelf.openLink(url);
   }
   if (action === 'report') {
-    const { url } = await shelf.reportProblem();
-    about.state = url
-      ? `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing.`
-      : `${icon('clipboard')}The details (version, ${OS_NAME}, recent errors) are copied. Paste them into your message, with what you were doing.`;
+    about.state = `${icon('clipboard')}${await startReport()}`;
     showAboutState();
-    if (url) shelf.openLink(url);
   }
 }
 
 $('#about').addEventListener('click', aboutClick);
+
+// Something broke (an error nobody caught, here or in main.js): say so once
+// per start, with a way to report it. The details are in the error log.
+let errorOffered = false;
+function offerReport() {
+  if (errorOffered) return;
+  errorOffered = true;
+  toast('Something went wrong in Shelfish. If it keeps happening, please report it so it can be fixed.', {
+    label: 'Report it',
+    run: async () => toast(await startReport()),
+  });
+}
+// Not every console error is a bug: a lost network is normal, and the
+// ResizeObserver note is harmless.
+const HARMLESS = /ResizeObserver|Failed to fetch|NetworkError|AbortError|net::/i;
+window.addEventListener('error', (event) => {
+  if (!HARMLESS.test(String(event.message || ''))) offerReport();
+});
+window.addEventListener('unhandledrejection', (event) => {
+  const why = event.reason;
+  if (!HARMLESS.test(String((why && (why.name + ' ' + why.message)) || why))) offerReport();
+});
+shelf.onAppError(offerReport);
+
+// Report a problem (the ... menu and About): copies the details (version,
+// system, recent errors) and opens the problem form. Returns what to tell you.
+async function startReport() {
+  const { url } = await shelf.reportProblem();
+  if (url) shelf.openLink(url);
+  return url
+    ? `The details (version, ${OS_NAME}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing. Every report is read.`
+    : `The details (version, ${OS_NAME}, recent errors) are copied. Paste them into your message, with what you were doing.`;
+}
 
 // After an update: What's new, once.
 async function showWhatsNew() {

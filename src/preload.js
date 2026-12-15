@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('shelf', {
   saveItem: call('item:save'),
   deleteItems: call('items:delete'),
   restoreItems: call('items:restore'),
+  getTrash: call('trash:get'),
   updateItems: call('items:update'),
   emptyTrash: call('trash:empty'),
   reorder: call('items:reorder'),
@@ -73,6 +74,7 @@ contextBridge.exposeInMainWorld('shelf', {
   quickAddKeys: 'Ctrl+Alt+S',
   platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
+  onAppError: (fn) => ipcRenderer.on('app:error', () => fn()),
   onQuickAdd: (fn) => ipcRenderer.on('quick-add', (_e, clip) => fn(clip)),
   onPreviewsDone: (fn) => ipcRenderer.on('previews:done', () => fn()),
   onDataChanged: (fn) => ipcRenderer.on('data:changed', () => fn()),

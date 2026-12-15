@@ -81,12 +81,19 @@ function fillShelf() {
   // Bring the chosen tab into view by scrolling the tab row only. scrollIntoView
   // also scrolled the page up to the tabs on every redraw (each preview that
   // arrived pulled you back to the top).
+  // It comes fully clear of the faded edge (48px, .flags.more-right), so its
+  // border and the line joining it to the sheet are whole; the last category
+  // brings "+ New" into view with it.
   const row = $('#shelf-tabs .flags');
   const on = row.querySelector('.flag.on');
   if (on) {
+    const FADE = 56;
     const left = on.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
-    if (left < row.scrollLeft) row.scrollLeft = left;
-    else if (left + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + on.offsetWidth - row.clientWidth;
+    const last = on.nextElementSibling && on.nextElementSibling.matches('.flag.new') ? on.nextElementSibling : on;
+    const right = last.getBoundingClientRect().right - row.getBoundingClientRect().left + row.scrollLeft;
+    if (last !== on) row.scrollLeft = row.scrollWidth; // the end of the row: nothing fades after "+ New"
+    else if (left < row.scrollLeft + FADE) row.scrollLeft = Math.max(0, left - FADE);
+    else if (right > row.scrollLeft + row.clientWidth - FADE) row.scrollLeft = right - row.clientWidth + FADE;
   }
   markOverflow();
   $('#status-seg').innerHTML = STATUS_FILTERS.map(([value, label]) =>
