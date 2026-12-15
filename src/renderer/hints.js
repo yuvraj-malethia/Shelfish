@@ -30,7 +30,7 @@ const HINTS = [
   },
   {
     id: 'quick-add', views: ['shelf'], at: () => $('#view .add-btn'), used: '[data-action="add"]',
-    text: 'Copy a link anywhere, then press N here: it comes in with its title and picture.',
+    text: 'Copy a link anywhere, then press + or Ctrl+V here: it comes in with its title and picture.',
   },
   {
     id: 'more-ways', views: ['shelf', 'log'], at: () => $('#view [data-action="menu"]'), used: '[data-action="menu"]',

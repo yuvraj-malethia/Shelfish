@@ -1143,12 +1143,31 @@ body.update-ready [data-action="menu"]::after {
 .welcome-card p { margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.55; }
 .welcome-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
 .welcome-steps li::marker { color: var(--accent); }
+/* Picture cards: the real screen, edge to edge, then the title and one line. */
+.sheet.welcome:has(.pictured) { width: min(640px, calc(100vw - 48px)); }
+.welcome-card.pictured { padding: 0 0 22px; gap: 10px; }
+.welcome-card.pictured > :not(.welcome-pic) { margin-left: 28px; margin-right: 28px; }
+.welcome-pic { display: block; width: 100%; border-bottom: var(--bw) solid var(--line); }
+.welcome-pic img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
+.welcome-card.pictured h2 { margin-top: 14px; font-size: 36px; }
 .welcome-dots { display: flex; gap: 6px; margin-left: 4px; }
 .welcome-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .welcome-dots i.on { background: var(--accent); }
 
 /* An empty shelf: the ways to save something, as pills (ui.js firstSteps) */
 .first-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Faded pictures on empty screens (ui.js ghost()). */
+.ghost { display: flex; align-items: flex-end; justify-content: center; gap: 6px; opacity: 0.8; }
+.ghost i { display: block; border: var(--bw2) dashed var(--line-strong); border-radius: 3px; opacity: 0.55; }
+.ghost-book .g-cover { position: relative; width: 74px; height: 106px; }
+.ghost-book .g-cover b { position: absolute; right: 10px; top: -4px; width: 14px; height: 30px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.ghost-spines { padding: 0 12px; border-bottom: 3px solid var(--line); gap: 4px; }
+.ghost-spines i { width: 18px; border-bottom: 0; border-radius: 2px 2px 0 0; }
+.ghost-pics i { width: 70px; height: 92px; }
+.ghost-pics i:nth-child(2) { height: 70px; }
+.ghost-cards i { width: 58px; height: 78px; }
+.ghost-cards i:nth-child(2) { height: 66px; }
+.empty-strip .ghost { flex: none; transform: scale(0.6); margin: -16px -14px; }
 .empty-grid .first-steps { justify-content: center; max-width: 640px; }
 
 /* About Shelfish (about.js) */

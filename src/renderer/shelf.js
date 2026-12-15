@@ -376,7 +376,7 @@ function emptyShelf() {
   const offer = (value, n, word) => `<button class="pill-btn primary" data-action="status-filter" data-status="${value}">${icon(STATUS_ICONS[value])}Show ${n} ${word}</button>`;
   return `
     <div class="empty-grid">
-      <span class="empty-icon">${icon(searching ? 'search' : 'bookmark')}</span>
+      ${!searching && !state.data.items.length ? ghost('cards') : `<span class="empty-icon">${icon(searching ? 'search' : 'bookmark')}</span>`}
       <h2 class="cond">${title}</h2>
       ${searching
         ? `<button class="pill-btn" data-action="clear-search">${icon('x')}Clear search</button>`

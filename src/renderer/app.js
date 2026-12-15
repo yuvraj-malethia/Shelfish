@@ -21,7 +21,7 @@ const state = {
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
-const DOCK = [['home', 'Home'], ['reading', 'Reading'], ['shelf', 'Shelf'], ['log', 'Log']];
+const DOCK = [['home', 'Home'], ['reading', 'Books'], ['shelf', 'Shelf'], ['log', 'Log']];
 
 function render() {
   if (state.view !== 'shelf') state.picking = null;
@@ -471,7 +471,7 @@ function openKeys() {
     ['Enter', 'Open the card'],
     ['D / E', 'Done / Edit'],
     ['/', 'Search'],
-    ['1 2 3 4', 'Home, Reading, Shelf, Log'],
+    ['1 2 3 4', 'Home, Books, Shelf, Log'],
     ['Ctrl+click', 'Select several on the Shelf'],
     [shelf.quickAddKeys, 'Add from any app'],
   ];

@@ -12,6 +12,7 @@ const { createDrive } = require('./gdrive');
 const { trimEdges, spineColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate } = require('./updates');
+const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 
@@ -36,7 +37,7 @@ const RUNS_ON_LINUX = /\.(sh|bash|zsh|fish|run|bin|appimage|desktop|deb|rpm|py|p
 
 // Shelfish used to be called Shelf Bookmark. Done before anything else (the
 // key in "Local State" must be in place before Electron reads it).
-moveOldShelf(app.getPath('userData'));
+if (!edition.TEST) moveOldShelf(app.getPath('userData')); // Shelfish Test starts as a brand-new user
 const log = createLog(app.getPath('userData'));
 log.info('start', `${log.about(pkg.version).replace(/\n/g, ', ')}`);
 // Errors nobody caught go into the error log, and the window offers to
@@ -145,7 +146,9 @@ function start() {
   setInterval(announceUpdate, UPDATE_CHECK_MS);
 }
 
-const updateCheck = () => checkForUpdate({ beta: store.getAll().settings.betaUpdates === true });
+const updateCheck = () => (edition.TEST
+  ? Promise.resolve({ error: 'This is Shelfish Test, a copy for trying things out: it does not update.' })
+  : checkForUpdate({ beta: store.getAll().settings.betaUpdates === true }));
 
 async function announceUpdate() {
   const result = await updateCheck();

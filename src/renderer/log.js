@@ -151,7 +151,7 @@ function finishedRow(finished) {
     <section class="row">
       <div class="row-head"><h2 class="cond">Finished</h2></div>
       ${cards ? `<div class="row-track done">${cards}</div>`
-        : `<div class="empty-strip">${icon('check-circle')}Mark something as done and it lands here with your rating.</div>`}
+        : `<div class="empty-strip">${ghost('cards')}Mark something as done and it lands here with your rating.</div>`}
     </section>`;
 }
 

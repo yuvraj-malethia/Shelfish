@@ -22,7 +22,8 @@ const { isUntouched } = require('./seed');
 // SHELF_GOOGLE_FAKE points everything at a fake Google in tests (and then the
 // sign-in page is fetched directly instead of opened in your browser).
 const FAKE = process.env.SHELF_GOOGLE_FAKE || '';
-const GOOGLE_APP = FAKE ? { clientId: 'test.apps.googleusercontent.com', clientSecret: 'test' } : (() => {
+// Shelfish Test has no Google sign-in: its copies must never mix with the real ones in your Drive.
+const GOOGLE_APP = FAKE ? { clientId: 'test.apps.googleusercontent.com', clientSecret: 'test' } : require('./edition').TEST ? null : (() => {
   try {
     return require('./google-app');
   } catch {

@@ -73,7 +73,7 @@ app.on('browser-window-created', (_e, win) => {
       await openMenu();
       await js(`document.querySelector('#menu [data-menu="keys"]').click(); 1`); await wait(400);
       check('Keyboard shortcuts opens its own window', await js(`$('#keys').open`));
-      check('...listing the shortcuts, Add from any app included', await js(`(() => { const t = $('#keys').textContent; return t.includes('Ctrl+V') && t.includes(shelf.quickAddKeys) && t.includes('Home, Reading, Shelf, Log'); })()`));
+      check('...listing the shortcuts, Add from any app included', await js(`(() => { const t = $('#keys').textContent; return t.includes('Ctrl+V') && t.includes(shelf.quickAddKeys) && t.includes('Home, Books, Shelf, Log'); })()`));
       check('the menu closed when it opened', await js(`$('#menu').hidden`));
       await shot('keys-dark.png');
       await js(`document.querySelector('[data-keys="close"]').click(); 1`); await wait(200);

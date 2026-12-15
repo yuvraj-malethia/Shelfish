@@ -31,10 +31,23 @@ function icon(name, cls = '') {
 function firstSteps() {
   return `
     <div class="first-steps">
-      <span class="tag">${icon('link')}Copy a link, press N</span>
+      <span class="tag">${icon('link')}Copy a link, then press + or Ctrl+V</span>
       <span class="tag">${icon('paperclip')}Drop or paste a file</span>
       <span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>
     </div>`;
+}
+
+// A faded picture of what an empty screen will hold once it's used:
+// 'book' (a cover with its ribbon), 'spines' (books on a shelf), 'pics'
+// (saved pages), 'cards' (saved things). Drawn with CSS, no pictures.
+function ghost(kind) {
+  const inner = {
+    book: '<i class="g-cover"><b></b></i>',
+    spines: [54, 66, 46, 60, 72, 50, 64, 44].map((h) => `<i style="height:${h}px"></i>`).join(''),
+    pics: '<i></i><i></i><i></i>',
+    cards: '<i></i><i></i><i></i>',
+  }[kind];
+  return `<div class="ghost ghost-${kind}" aria-hidden="true">${inner}</div>`;
 }
 
 function esc(text) {

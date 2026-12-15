@@ -8,7 +8,7 @@
 // arrange them, also to another year), Gallery (every saved panel and page).
 // "Paste your list" adds many at once.
 
-const READING_VIEWS = [['reading', 'Reading', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
+const READING_VIEWS = [['reading', 'In progress', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
 const KIND_FILTERS = [['all', 'All'], ['book', 'Books'], ['manga', 'Manga']];
 
 // searched = false: ignore the search box (for saving an order, which must
@@ -62,13 +62,13 @@ function renderReading(root) {
   // those alone, so it waits until the search is cleared (like the Shelf).
   if (searching) body = body.replace(/ data-reorder="[^"]*"/g, '');
   const tabs = [
-    ['reading', 'Reading', 'book', now.length + next.length],
+    ['reading', 'In progress', 'book', now.length + next.length],
     ['library', 'Library', 'shelf', done.length],
     ['gallery', 'Gallery', 'images', panels],
   ];
   root.innerHTML = `
     <section class="reading">
-      ${pageHead('Reading', `${hasAny ? `<label class="search-box reading-search">${icon('search')}
+      ${pageHead('Books', `${hasAny ? `<label class="search-box reading-search">${icon('search')}
           <input id="reading-search" type="search" placeholder="Search books and manga" value="${esc(state.readingQuery)}" spellcheck="false" autocomplete="off" aria-label="Search books and manga">
         </label>` : ''}<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
       <div class="tabbar">
@@ -224,7 +224,14 @@ function libraryView(items) {
   const show = libraryShow();
   const done = show === 'read' ? read : show === 'unread' ? unread : show === 'reading' ? items.filter((item) => item.status === 'doing') : items;
   if (!items.length) {
-    return `<div class="empty-strip">${icon('shelf')}Every book and manga you add stands here. Books you have but won't read for a while: Paste your list, as "Not now".</div>`;
+    return `
+      <div class="empty-grid">
+        ${ghost('spines')}
+        <h2 class="cond">Every book you add stands here</h2>
+        <div class="empty-actions">
+          <button class="pill-btn primary" data-action="bulk" title="Books you have, read or not: one per line">${icon('list')}Paste your list</button>
+        </div>
+      </div>`;
   }
   const look = libraryLook();
   const sort = librarySort();
@@ -452,7 +459,11 @@ function galleryItems() {
 function galleryView() {
   const books = galleryItems();
   if (!books.length) {
-    return `<div class="empty-strip">${icon('images')}Panels and pages you save on a book's page show up here. Open a book, go to Gallery, and paste a screenshot.</div>`;
+    return `
+      <div class="empty-grid">
+        ${ghost('pics')}
+        <h2 class="cond">Paste a page or panel on a book's page</h2>
+      </div>`;
   }
   // The viewer goes through the pictures in the same order as shown (pictureList).
   return books.map((item) => {
@@ -631,7 +642,7 @@ function noReadingMatch() {
 function emptyReading() {
   return `
     <div class="empty-grid">
-      <span class="empty-icon">${icon('reading')}</span>
+      ${ghost('book')}
       <h2 class="cond">Keep your place in every book and manga</h2>
       <div class="empty-actions">
         <button class="pill-btn primary" data-action="add-book">${icon('plus')}Add one</button>

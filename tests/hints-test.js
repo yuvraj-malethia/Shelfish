@@ -40,7 +40,7 @@ app.on('browser-window-created', (_e, win) => {
       await js(`state.data.settings.hints = []; hints.shown.clear(); go('shelf')`); await wait(500);
       check('nothing at once: it waits a moment', (await bubble()) === '');
       await wait(1200);
-      check('then one bubble, beside its feature', /press N/.test(await bubble()) && await js(`document.querySelectorAll('.tip-bubble').length === 1`));
+      check('then one bubble, beside its feature', /Ctrl\+V/.test(await bubble()) && await js(`document.querySelectorAll('.tip-bubble').length === 1`));
       check('inside the window, clear of the dock', await js(`(() => { const r = document.querySelector('.tip-bubble').getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight - 80; })()`));
       if (process.env.HINT_SHOTS) {

@@ -50,7 +50,7 @@ function renderBook(root) {
   root.innerHTML = `
     <section class="book-page" style="${colorVar(cat.color)}">
       <header class="page-head slim">
-        <button class="pill-btn" data-action="back" title="Back to Reading (Esc)">${icon('back')}Reading</button>
+        <button class="pill-btn" data-action="back" title="Back to Books (Esc)">${icon('back')}Books</button>
         <div class="head-tools">
           ${statusChip(item)}
           <button class="pill-btn" data-action="edit" data-id="${id}">${icon('pencil')}Edit details</button>
