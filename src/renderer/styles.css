@@ -1158,6 +1158,8 @@ body.update-ready [data-action="menu"]::after {
 .about-title .i { color: var(--accent); }
 .about-notes { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
 .about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.about-beta { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--ink-2); font-size: 14px; cursor: pointer; }
+.about-beta input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .about-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; min-height: 3em; /* kept free, so an answer doesn't resize the dialog */ color: var(--ink-2); font-size: 14px; }
 .about-state .i { flex: none; width: 18px; height: 18px; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

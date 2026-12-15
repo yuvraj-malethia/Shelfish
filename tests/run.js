@@ -36,6 +36,11 @@ const { buildSampleShelf } = require('./sample-shelf');
 const version = require(path.join(root, 'package.json')).version;
 const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('-test.js') && (!only || f.includes(only)));
 let failed = 0;
+// Where Electron keeps data for a test that didn't set its own folder.
+const appDataDir = process.env.APPDATA || path.join(os.homedir(), '.config');
+const strayShelves = () => ['Electron', 'electron'].map((n) => path.join(appDataDir, n, 'shelf.json')).filter((f) => fs.existsSync(f));
+let strayBefore = strayShelves();
+
 for (const test of tests) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'));
   if (mine && fs.existsSync(realFile)) {
@@ -68,8 +73,16 @@ for (const test of tests) {
     console.log('FAIL the test crashed:', String(err.stdout || err.message).slice(-800));
   }
   fs.rmSync(dir, { recursive: true, force: true });
+  // A test that forgot app.setPath('userData', SHELF_TEST_DIR) runs as plain
+  // "Electron" and copies your old shelf into %APPDATA%\Electron: fail loudly.
+  if (strayShelves().some((f) => !strayBefore.includes(f))) {
+    failed += 1;
+    console.log(`FAIL ${test} wrote a shelf outside its test folder (${strayShelves().join(', ')}): add app.setPath('userData', process.env.SHELF_TEST_DIR)`);
+    strayBefore = strayShelves();
+  }
 }
 const untouched = hash() === before;
+if (strayBefore.length) console.log(`Note: ${strayBefore.join(', ')} was there before the tests.`);
 console.log(`\n${mine ? '(on a copy of your shelf) ' : '(on the sample shelf) '}${untouched ? 'Your real shelf was not touched.' : 'WARNING: your real shelf.json changed during the tests!'}`);
 console.log(failed ? `${failed} test file(s) had failures.` : 'All test files passed.');
 process.exit(failed || !untouched ? 1 : 0);

@@ -13,6 +13,7 @@ const WHATS_NEW = {
     'The ... menu is shorter, in three groups, and never taller than the window. Keyboard shortcuts have their own window.',
     'On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.',
     'In the Library, moving books while only Books or only Manga are shown no longer mixes up the order of the others.',
+    'Want new versions a few days early? Tick Get test versions early in About. Test versions can have bugs, and Report a problem helps fix them.',
   ],
   '3.1.5': [
     'A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.',
@@ -52,8 +53,14 @@ function updateLine(r) {
   return `${icon('download')}Shelfish ${esc(r.latest)} is out. <button type="button" class="link-btn" data-about="download" data-url="${esc(r.url)}">Download it</button>`;
 }
 
+// A test version (3.2.0-beta.1) shows the notes of the version it leads to.
+function notesFor(version) {
+  return WHATS_NEW[version] || WHATS_NEW[String(version).split('-')[0]] || [];
+}
+
 function drawAbout() {
-  const notes = WHATS_NEW[about.version] || [];
+  const notes = notesFor(about.version);
+  const beta = state.data.settings.betaUpdates === true;
   $('#about').innerHTML = `
     <div class="sheet about${$('#about').open ? ' again' : ''}">
       <div class="welcome-card">
@@ -68,6 +75,9 @@ function drawAbout() {
           <button type="button" class="pill-btn" data-about="idea">${icon('bulb')}Suggest an idea</button>
           <button type="button" class="pill-btn flat" data-about="log">${icon('folder')}Error log</button>
         </div>
+        <label class="about-beta" title="Test versions come out a few days before everyone gets them, so problems can be found first. They can have bugs. Your shelf is copied before any new version opens it.">
+          <input type="checkbox" data-about="beta"${beta ? ' checked' : ''}>Get test versions early
+        </label>
         <p class="about-state" aria-live="polite">${about.state}</p>
       </div>
       <footer class="sheet-foot">
@@ -90,6 +100,15 @@ async function aboutClick(event) {
   if (!action) return;
   if (action === 'close') return $('#about').close();
   if (action === 'log') return shelf.openLog();
+  if (action === 'beta') {
+    const on = event.target.checked === true;
+    state.data.settings.betaUpdates = on;
+    await shelf.setSetting('betaUpdates', on);
+    about.state = on
+      ? `${icon('sparkle')}You'll be offered test versions too. They can have bugs: Report a problem helps fix them.`
+      : `${icon('check-circle')}Only finished versions from now on. A test version you have stays until the finished one comes out.`;
+    return showAboutState();
+  }
   if (action === 'update') {
     about.state = `${icon('refresh')}Checking...`;
     showAboutState();
@@ -157,7 +176,7 @@ async function showWhatsNew() {
   if (info.seen === info.version) return;
   // Nothing new to you: a new shelf, a version with no notes, or a shelf that
   // never ran an earlier Shelfish (moved over from Shelf Bookmark), so it isn't an update.
-  if (state.data.settings.welcome || !WHATS_NEW[info.version] || !info.seen) return shelf.aboutSeen();
+  if (state.data.settings.welcome || !notesFor(info.version).length || !info.seen) return shelf.aboutSeen();
   setTimeout(() => {
     if (!document.querySelector('dialog[open]')) openAbout();
   }, 1200);

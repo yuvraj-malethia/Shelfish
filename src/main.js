@@ -145,8 +145,10 @@ function start() {
   setInterval(announceUpdate, UPDATE_CHECK_MS);
 }
 
+const updateCheck = () => checkForUpdate({ beta: store.getAll().settings.betaUpdates === true });
+
 async function announceUpdate() {
-  const result = await checkForUpdate();
+  const result = await updateCheck();
   if (result.error) return log.info('update', result.error);
   if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
 }
@@ -405,6 +407,7 @@ function registerHandlers() {
       if (!seen.includes(value) && seen.length < 50) store.setSetting('hints', [...seen, value]);
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
+    if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
     if (key === 'welcome' && value === false) {
       store.setSetting('welcome', false);
       store.setSetting('welcomeSeen', true);
@@ -628,7 +631,7 @@ function registerHandlers() {
     store.setSetting('seenVersion', pkg.version);
     return true;
   });
-  handle('update:check', () => checkForUpdate());
+  handle('update:check', () => updateCheck());
   handle('update:skip', (_e, version) => {
     store.setSetting('updateSkipped', String(version || ''));
     return true;
