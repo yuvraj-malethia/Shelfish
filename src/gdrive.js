@@ -22,7 +22,8 @@ const { isUntouched } = require('./seed');
 // SHELF_GOOGLE_FAKE points everything at a fake Google in tests (and then the
 // sign-in page is fetched directly instead of opened in your browser).
 const FAKE = process.env.SHELF_GOOGLE_FAKE || '';
-const GOOGLE_APP = FAKE ? { clientId: 'test.apps.googleusercontent.com', clientSecret: 'test' } : (() => {
+// Shelfish Test has no Google sign-in: its copies must never mix with the real ones in your Drive.
+const GOOGLE_APP = FAKE ? { clientId: 'test.apps.googleusercontent.com', clientSecret: 'test' } : require('./edition').TEST ? null : (() => {
   try {
     return require('./google-app');
   } catch {
@@ -120,7 +121,7 @@ function createDrive(store) {
     const tokens = await postForm(TOKEN, {
       client_id: GOOGLE_APP.clientId, client_secret: GOOGLE_APP.clientSecret, refresh_token: await unseal(s.refresh), grant_type: 'refresh_token',
     }).catch((err) => {
-      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? 'Google signed Shelfish out. Sign in again in Settings.' : err.message);
+      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? 'Google signed Shelfish out. Sign in again in Backups (the ... menu).' : err.message);
     });
     access = { token: tokens.access_token, expires: Date.now() + (tokens.expires_in - 60) * 1000 };
     return access.token;

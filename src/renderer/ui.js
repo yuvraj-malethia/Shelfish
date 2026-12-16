@@ -31,10 +31,43 @@ function icon(name, cls = '') {
 function firstSteps() {
   return `
     <div class="first-steps">
-      <span class="tag">${icon('link')}Copy a link, press N</span>
+      <span class="tag">${icon('link')}Copy a link, then press + or Ctrl+V</span>
       <span class="tag">${icon('paperclip')}Drop or paste a file</span>
-      <span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>
+      ${state.data && state.data.settings.quickAddKey === false ? '' : `<span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>`}
     </div>`;
+}
+
+// A faded picture of what an empty screen will hold once it's used:
+// 'book' (a cover with its ribbon), 'spines' (books on a shelf), 'pics'
+// (saved pages), 'cards' (saved things). Drawn with CSS, no pictures.
+function ghost(kind) {
+  const inner = {
+    book: '<i class="g-cover"><b></b></i>',
+    spines: [54, 66, 46, 60, 72, 50, 64, 44].map((h) => `<i style="height:${h}px"></i>`).join(''),
+    pics: '<i></i><i></i><i></i>',
+    cards: '<i></i><i></i><i></i>',
+  }[kind];
+  return `<div class="ghost ghost-${kind}" aria-hidden="true">${inner}</div>`;
+}
+
+// A book page's glow colour: your own colour for the book, else the one worked
+// out from its cover (cover-tools.js glowColor), made bright enough to glow (a
+// little brighter on the dark theme). '' = no colour: the page glows orange.
+function coverGlow(item) {
+  const hex = item.color || item.glowColor || '';
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return '';
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return '';
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  if (s < 0.12) return '';
+  const h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const [minS, lo, hi] = dark ? [0.5, 0.5, 0.66] : [0.45, 0.38, 0.62];
+  return `hsl(${Math.round(h)} ${Math.round(Math.max(s, minS) * 100)}% ${Math.round(Math.min(hi, Math.max(lo, l)) * 100)}%)`;
 }
 
 function esc(text) {

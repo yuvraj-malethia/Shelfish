@@ -1,7 +1,7 @@
 // One-time hints (hints.js): a shelf that was in use before them never sees
 // them; a new one gets one bubble at a time, beside the feature, at most two
-// a session; "Got it" or using the feature keeps it away for good; no bubble
-// while a dialog is open. HINT_SHOTS=<folder> also saves a picture of one.
+// a session; a hint shown once is seen for good (Got it or not); using the
+// feature first counts too; no bubble while a dialog is open. HINT_SHOTS=<folder> also saves a picture of one.
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +40,7 @@ app.on('browser-window-created', (_e, win) => {
       await js(`state.data.settings.hints = []; hints.shown.clear(); go('shelf')`); await wait(500);
       check('nothing at once: it waits a moment', (await bubble()) === '');
       await wait(1200);
-      check('then one bubble, beside its feature', /press N/.test(await bubble()) && await js(`document.querySelectorAll('.tip-bubble').length === 1`));
+      check('then one bubble, beside its feature', /Ctrl\+V/.test(await bubble()) && await js(`document.querySelectorAll('.tip-bubble').length === 1`));
       check('inside the window, clear of the dock', await js(`(() => { const r = document.querySelector('.tip-bubble').getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight - 80; })()`));
       if (process.env.HINT_SHOTS) {
@@ -57,11 +57,12 @@ app.on('browser-window-created', (_e, win) => {
       await js(`go('home')`); await wait(1700);
       const third = await bubble();
       check('but never more than two a session', third === '', third);
-      check('an ignored one is not saved as seen', !saved().settings.hints.includes('more-ways'));
+      check('a hint shown once is saved as seen, even when nobody clicked Got it', saved().settings.hints.includes('more-ways'));
 
       // Using a feature counts, bubble or not.
+      await js(`state.data.settings.hints = state.data.settings.hints.filter((h) => h !== 'more-ways'); 1`);
       await js(`document.querySelector('#view [data-action="menu"]').click()`); await wait(400);
-      check('using the feature counts as seen', saved().settings.hints.includes('more-ways'));
+      check('using the feature counts as seen', await js(`state.data.settings.hints.includes('more-ways')`));
       await js(`closeMenu(); 1`);
 
       await js(`hints.shown.clear(); state.data.settings.hints = state.data.settings.hints.filter((h) => h !== 'quick-add'); document.querySelector('dialog').showModal(); go('shelf')`); await wait(1700);

@@ -8,11 +8,20 @@
 // arrange them, also to another year), Gallery (every saved panel and page).
 // "Paste your list" adds many at once.
 
-const READING_VIEWS = [['reading', 'Reading', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
+const READING_VIEWS = [['reading', 'In progress', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
 const KIND_FILTERS = [['all', 'All'], ['book', 'Books'], ['manga', 'Manga']];
 
-function readingItems() {
-  return state.data.items.filter((item) => item.kind && visible(item) && (state.readingKind === 'all' || item.kind === state.readingKind));
+// searched = false: ignore the search box (for saving an order, which must
+// cover every book, not only the ones the search shows).
+function readingItems(searched = true) {
+  const words = searched ? readingWords() : [];
+  return state.data.items.filter((item) => item.kind && visible(item) && (state.readingKind === 'all' || item.kind === state.readingKind)
+    && words.every((word) => searchText(item).includes(word)));
+}
+
+// The words in Reading's search box, lower case.
+function readingWords() {
+  return state.readingQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 // Cards you dragged keep their place; new ones (order 0) come first, newest first.
@@ -35,25 +44,33 @@ function renderReading(root) {
   const now = items.filter((item) => item.status === 'doing').sort(byReadingOrder);
   const next = items.filter((item) => item.status === 'want').sort(byReadingOrder);
   const done = items; // the Library holds every book and manga, whatever its status
-  const panels = galleryItems().reduce((n, item) => n + item.notes.filter((x) => x.photo).length, 0);
+  const gallery = galleryItems();
+  const panels = gallery.reduce((n, item) => n + galleryPics(item).length, 0);
+  const searching = state.readingQuery.trim();
   let body;
   if (!hasAny) body = emptyReading();
+  else if (searching && (state.readingTab === 'gallery' ? !gallery.length : !items.length)) body = noReadingMatch();
   else if (state.readingTab === 'library') body = libraryView(items);
   else if (state.readingTab === 'gallery') body = galleryView();
   else {
     body = `
-      ${readingStats()}
-      <div class="books" data-reorder="order">${now.map(bookCard).join('')}${addBookCard()}</div>
+      ${searching ? '' : readingStats()}
+      <div class="books" data-reorder="order">${now.map(bookCard).join('')}${searching ? '' : addBookCard()}</div>
       ${next.length ? `<h2 class="section-title cond">Up next</h2><div class="books" data-reorder="order">${next.map(bookCard).join('')}</div>` : ''}`;
   }
+  // While searching, only some books show: dragging would save an order for
+  // those alone, so it waits until the search is cleared (like the Shelf).
+  if (searching) body = body.replace(/ data-reorder="[^"]*"/g, '');
   const tabs = [
-    ['reading', 'Reading', 'book', now.length + next.length],
+    ['reading', 'In progress', 'book', now.length + next.length],
     ['library', 'Library', 'shelf', done.length],
     ['gallery', 'Gallery', 'images', panels],
   ];
   root.innerHTML = `
     <section class="reading">
-      ${pageHead('Reading', `<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
+      ${pageHead('Books', `${hasAny ? `<label class="search-box reading-search">${icon('search')}
+          <input id="reading-search" type="search" placeholder="Search books and manga" value="${esc(state.readingQuery)}" spellcheck="false" autocomplete="off" aria-label="Search books and manga">
+        </label>` : ''}<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
       <div class="tabbar">
         ${flags(tabs, state.readingTab, 'reading-tab')}
         <div class="seg">
@@ -207,7 +224,14 @@ function libraryView(items) {
   const show = libraryShow();
   const done = show === 'read' ? read : show === 'unread' ? unread : show === 'reading' ? items.filter((item) => item.status === 'doing') : items;
   if (!items.length) {
-    return `<div class="empty-strip">${icon('shelf')}Every book and manga you add stands here. Books you have but won't read for a while: Paste your list, as "Not now".</div>`;
+    return `
+      <div class="empty-grid">
+        ${ghost('spines')}
+        <h2 class="cond">Every book you add stands here</h2>
+        <div class="empty-actions">
+          <button class="pill-btn primary" data-action="bulk" title="Books you have, read or not: one per line">${icon('list')}Paste your list</button>
+        </div>
+      </div>`;
   }
   const look = libraryLook();
   const sort = librarySort();
@@ -345,7 +369,7 @@ function spineBook(item, draggable) {
 function flatBook(item) {
   const { h, d } = bookBox(item);
   return `
-    <button class="flat" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
+    <button class="lying" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
       title="${esc(item.title)}${item.author ? `, ${esc(item.author)}` : ''}"><span class="spine-title cond">${esc(item.title)}</span>
       ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(bookBox(item).w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}</button>`;
 }
@@ -353,7 +377,7 @@ function flatBook(item) {
 // A spine's cover shows beside it; near the right end of a row there's no
 // room, so it shows on the left.
 function placePeek(event) {
-  const book = event.target.closest?.('.spine, .flat');
+  const book = event.target.closest?.('.spine, .lying');
   const peek = book && book.querySelector('.peek');
   if (!peek) return;
   const room = book.closest('.spines').getBoundingClientRect().right - book.getBoundingClientRect().right;
@@ -364,7 +388,7 @@ document.addEventListener('focusin', placePeek);
 
 // Spine colours come from the covers, worked out once in main.js (it reads the
 // picture) and saved on the book; a book shows its category colour until then.
-const SPINE_VERSION = '|2'; // same as store.js: a new recipe works colours out again
+const SPINE_VERSION = '|3'; // same as store.js: a new recipe works colours out again
 let spinesAsked = false;
 async function fillSpineColors(items) {
   const todo = items.filter((item) => item.image && item.spineFor !== `${item.image}${SPINE_VERSION}`);
@@ -372,7 +396,11 @@ async function fillSpineColors(items) {
   spinesAsked = true;
   const colors = await shelf.spineColors(todo.map((item) => item.id)).catch(() => ({}));
   spinesAsked = false;
-  for (const item of todo) Object.assign(item, { spineColor: colors[item.id] || '', spineFor: `${item.image}${SPINE_VERSION}` });
+  for (const item of todo) {
+    const c = colors[item.id] || {};
+    Object.assign(item, { spineColor: c.spine || '', glowColor: c.glow || '', spineFor: `${item.image}${SPINE_VERSION}` });
+  }
+  if (state.view === 'book') setPlace();
   if (state.view === 'reading' && state.readingTab === 'library' && libraryLook() === 'spines') render();
 }
 
@@ -407,28 +435,43 @@ function openLibraryView(anchor) {
 // The books in the order you see (e.g. by Size) become Your order, so you
 // can drag a few of them about.
 async function useSortAsMine() {
-  const ids = sortLibrary(readingItems(), librarySort()).map((item) => item.id);
-  ids.forEach((id, i) => { findItem(id).libraryOrder = i + 1; });
-  await shelf.reorder(ids, 'libraryOrder');
+  await saveLibraryOrder(sortLibrary(readingItems(false), librarySort()).map((item) => item.id));
   setLibrary('librarySort', 'mine');
   toast('This is your order now: drag books to adjust it.');
 }
 
 // --- Gallery: every saved panel and page, by book, in chapter order ---------------
 // Books with the newest picture come first.
+// A book's pictures that match the search: by the book (its title, author...)
+// or by the picture's own chapter and caption ("ch 162", "Garou").
+function galleryPics(item) {
+  const words = readingWords();
+  const pics = panelsOf(item);
+  if (!words.length) return pics;
+  const book = searchText(item);
+  return pics.filter((n) => {
+    const own = `${n.where || ''} ${n.text || ''}`.toLowerCase();
+    return words.every((word) => book.includes(word) || own.includes(word));
+  });
+}
+
 function galleryItems() {
   const newest = (item) => item.notes.filter((n) => n.photo).map((n) => n.at).sort().pop() || '';
-  return readingItems().filter((item) => item.notes.some((n) => n.photo)).sort((a, b) => newest(b).localeCompare(newest(a)));
+  return readingItems(false).filter((item) => galleryPics(item).length).sort((a, b) => newest(b).localeCompare(newest(a)));
 }
 
 function galleryView() {
   const books = galleryItems();
   if (!books.length) {
-    return `<div class="empty-strip">${icon('images')}Panels and pages you save on a book's page show up here. Open a book, go to Gallery, and paste a screenshot.</div>`;
+    return `
+      <div class="empty-grid">
+        ${ghost('pics')}
+        <h2 class="cond">Paste a page or panel on a book's page</h2>
+      </div>`;
   }
   // The viewer goes through the pictures in the same order as shown (pictureList).
   return books.map((item) => {
-    const pics = panelsOf(item);
+    const pics = galleryPics(item);
     return `
       <section class="pic-book">
         <h2 class="section-title cond"><button class="title-link" data-action="book" data-id="${esc(item.id)}" data-tab="gallery">${esc(item.title)}</button><span class="count-chip">${pics.length}</span></h2>
@@ -589,10 +632,21 @@ function addBookCard() {
   return `<button class="add-tile book-add" data-action="add-book">${icon('plus')}<span>Add a book or manga</span></button>`;
 }
 
+function noReadingMatch() {
+  return `
+    <div class="empty-grid">
+      <span class="empty-icon">${icon('search')}</span>
+      <h2 class="cond">Nothing matches that</h2>
+      <div class="empty-actions">
+        <button class="pill-btn" data-action="clear-reading-search">${icon('x')}Clear search</button>
+      </div>
+    </div>`;
+}
+
 function emptyReading() {
   return `
     <div class="empty-grid">
-      <span class="empty-icon">${icon('reading')}</span>
+      ${ghost('book')}
       <h2 class="cond">Keep your place in every book and manga</h2>
       <div class="empty-actions">
         <button class="pill-btn primary" data-action="add-book">${icon('plus')}Add one</button>
@@ -734,12 +788,7 @@ document.addEventListener('dragend', async () => {
 // year's shelf now counts as finished that year ("Earlier" = before Shelf),
 // the same as choosing it under "Finished in" in Edit.
 async function dropInLibrary(card, year) {
-  const ids = [...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id);
-  ids.forEach((id, i) => {
-    const item = findItem(id);
-    if (item) item.libraryOrder = i + 1;
-  });
-  await shelf.reorder(ids, 'libraryOrder');
+  await saveLibraryOrder([...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id));
   if (year === draggedFrom) return;
   const item = findItem(card.dataset.id);
   const before = item.doneYear || 0;
@@ -752,6 +801,26 @@ async function dropInLibrary(card, year) {
       render();
     },
   });
+}
+
+// The Library keeps ONE order for every book and manga, but you only drag
+// (or sort) the ones it shows: Books or Manga only, a Show choice, a hidden
+// category. The shown ones take the places they had, in their new order, and
+// every other book keeps its place. (Numbering only the shown ones gave hidden
+// books the same numbers, so the order jumped about.)
+function mergeLibraryOrder(shownIds) {
+  const all = state.data.items.filter((item) => item.kind).sort(byLibraryOrder).map((item) => item.id);
+  const inAll = new Set(all);
+  const shown = [...new Set(shownIds)].filter((id) => inAll.has(id));
+  const take = new Set(shown);
+  let next = 0;
+  return all.map((id) => (take.has(id) ? shown[next++] : id));
+}
+
+async function saveLibraryOrder(shownIds) {
+  const ids = mergeLibraryOrder(shownIds);
+  ids.forEach((id, i) => { findItem(id).libraryOrder = i + 1; });
+  await shelf.reorder(ids, 'libraryOrder');
 }
 
 // --- Paste your list -----------------------------------------------------------
@@ -928,7 +997,8 @@ async function findCoversFor(items) {
     }
     const changes = { image: await keepCover(match.image) };
     if (!item.author && match.author) changes.author = match.author;
-    if (!item.total && match.total && match.unit === item.unit) changes.total = match.total;
+    // A count below your place is wrong for you (another series, an old count): never let it move you back.
+    if (!item.total && match.total && match.unit === item.unit && match.total >= (item.at || 0)) changes.total = match.total;
     if (item.status === 'done' && changes.total && !item.at) changes.at = changes.total; // finished = read to the end
     upsertItem(await shelf.saveItem({ ...findItem(item.id), ...changes }));
     refreshSoon();

@@ -12,6 +12,7 @@ const state = {
   // choice (All has one too), kept until the app closes.
   filter: { category: 'all', status: 'active', statusBy: {}, query: '' },
   readingKind: 'all', // Reading screen filter: all, book, manga
+  readingQuery: '', // Reading screen search (not saved)
   readingTab: 'reading', // Reading screen tab: reading, library, gallery
   bookId: null, // the open Book page
   bookTab: 'moments', // its tab: moments, characters, gallery
@@ -20,7 +21,7 @@ const state = {
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
-const DOCK = [['home', 'Home'], ['reading', 'Reading'], ['shelf', 'Shelf'], ['log', 'Log']];
+const DOCK = [['home', 'Home'], ['reading', 'Books'], ['shelf', 'Shelf'], ['log', 'Log']];
 
 function render() {
   if (state.view !== 'shelf') state.picking = null;
@@ -29,9 +30,48 @@ function render() {
     return `<button class="${on ? 'on' : ''}" data-nav="${view}" ${on ? 'aria-current="page"' : ''} title="${label} (${DOCK.findIndex(([v]) => v === view) + 1})">${icon(on ? `${view}-on` : view)}<span>${label}</span></button>`;
   }).join('');
   if (state.view !== 'book') closeLookCard();
+  // Reading redraws as a whole (also when a cover arrives): someone typing in
+  // its search box keeps the focus and the caret.
+  const typing = document.activeElement && document.activeElement.id === 'reading-search' ? document.activeElement.selectionStart : null;
   VIEWS[state.view]($('#view'));
+  const box = typing !== null && $('#reading-search');
+  if (box) {
+    box.focus();
+    box.setSelectionRange(typing, typing);
+  }
   markOverflow();
+  setPlace();
   hintSoon();
+}
+
+// Light and dark lift a cover's colour differently: work it out again on a switch.
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setPlace());
+
+// The glow at the top of the page, and of menus and windows, takes the colour
+// of where you are: the open category on the Shelf, the cover on a book's page,
+// orange everywhere else. A tab sheet takes the colour of its open tab.
+function setPlace() {
+  const root = document.documentElement;
+  for (const sheet of document.querySelectorAll('.tabsheet')) {
+    const flag = sheet.previousElementSibling && sheet.previousElementSibling.querySelector('.flag.on');
+    const c = flag ? flag.style.getPropertyValue('--c') : '';
+    if (c) sheet.style.setProperty('--c', c);
+    else sheet.style.removeProperty('--c');
+  }
+  let place = '';
+  if (state.view === 'shelf') {
+    const flag = $('#shelf-tabs .flag.on');
+    place = flag ? flag.style.getPropertyValue('--c') : '';
+  } else if (state.view === 'book') {
+    const item = state.data.items.find((it) => it.id === state.bookId);
+    if (item) {
+      place = coverGlow(item);
+      fillSpineColors([item]); // a cover never opened in the Library gets its colours now
+    }
+  }
+  root.classList.toggle('on-book', state.view === 'book');
+  if (place) root.style.setProperty('--place', place);
+  else root.style.removeProperty('--place');
 }
 
 // Tab rows that don't fit scroll sideways; a fade on the edge says there's more.
@@ -271,6 +311,10 @@ document.addEventListener('click', (event) => {
     case 'clear-search':
       state.filter.query = '';
       return render();
+    case 'clear-reading-search':
+      state.readingQuery = '';
+      render();
+      return $('#reading-search')?.focus();
     default:
       return bookAction(el.dataset.action, el); // the Book page's own buttons (book.js)
   }
@@ -280,6 +324,10 @@ document.addEventListener('input', (event) => {
   if (event.target.id === 'search') {
     state.filter.query = event.target.value;
     fillShelf();
+  }
+  if (event.target.id === 'reading-search') {
+    state.readingQuery = event.target.value;
+    render();
   }
 });
 
@@ -317,7 +365,9 @@ document.addEventListener('keydown', (event) => {
   else if (key === 'n') addNew();
   else if (key === '/') {
     event.preventDefault();
-    if (state.view !== 'shelf') go('shelf').then(() => $('#search').focus());
+    // On Reading, / searches your books; everywhere else it searches the Shelf.
+    if (state.view === 'reading' && $('#reading-search')) $('#reading-search').focus();
+    else if (state.view !== 'shelf') go('shelf').then(() => $('#search').focus());
     else $('#search').focus();
   } else if (key === ' ' && onHomeView) {
     event.preventDefault();
@@ -394,19 +444,40 @@ document.addEventListener('paste', async (event) => {
 });
 
 // --- Menu --------------------------------------------------------------------
+// Three groups (your shelf, your data, help), split by a line: ['-'].
+// Shortcuts have their own window, so the menu stays short.
 const MENU = [
-  ['welcome', 'bulb', 'How Shelfish works'],
-  ['settings', 'gear', 'Backups'],
   ['categories', 'tags', 'Edit categories'],
-  ['refresh', 'refresh', 'Refresh link previews'],
-  ['export', 'download', 'Export shelf'],
   ['bookmarks', 'bookmark', 'Import bookmarks'],
+  ['refresh', 'refresh', 'Refresh link previews'],
+  ['trash', 'trash', 'Trash'],
+  ['-', '', ''],
+  ['settings', 'gear', 'Backups'],
+  ['export', 'download', 'Export shelf'],
   ['import', 'upload', 'Import a file'],
   ['folder', 'folder', 'Show data file'],
+  ['-', '', ''],
+  ['welcome', 'bulb', 'How Shelfish works'],
+  ['keys', 'keyboard', 'Keyboard shortcuts'],
+  ['report', 'bug', 'Report a problem'],
   ['about', 'info', 'About Shelfish'],
 ];
 
 const THEMES = [['system', 'monitor', 'Auto'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']];
+
+function menuRow([key, iconName, label]) {
+  if (key === '-') return '<hr class="menu-sep">';
+  let extra = '';
+  if (key === 'about' && state.update) extra = '<span class="count-chip update-chip">Update ready</span>';
+  if (key === 'trash' && state.data.trash && state.data.trash.length) extra = `<span class="count-chip">${state.data.trash.length}</span>`;
+  let row = `<button data-menu="${key}"${key === 'report' ? ' class="menu-report"' : ''}>${icon(iconName)}${label}${extra}</button>`;
+  // Shown only when they apply, after Trash.
+  if (key === 'trash') {
+    if (state.data.items.some((item) => item.example)) row += `<button data-menu="examples">${icon('trash')}Remove the examples</button>`;
+    if (state.data.categories.some((c) => c.hidden)) row += `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? 'Hide hidden categories' : 'Show hidden categories'}</button>`;
+  }
+  return row;
+}
 
 function toggleMenu(button) {
   const menu = $('#menu');
@@ -414,30 +485,51 @@ function toggleMenu(button) {
   const theme = state.data.settings.theme;
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
     `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? `Follow ${OS_NAME}` : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
-    + MENU.map(([key, iconName, label]) => `<button data-menu="${key}">${icon(iconName)}${label}${key === 'about' && state.update ? '<span class="count-chip update-chip">Update ready</span>' : ''}</button>`).join('')
-    + `<button data-menu="trash">${icon('trash')}Trash${state.data.trash && state.data.trash.length ? `<span class="count-chip">${state.data.trash.length}</span>` : ''}</button>`
-    + (state.data.items.some((item) => item.example)
-      ? `<button data-menu="examples">${icon('trash')}Remove the examples</button>` : '')
-    + (state.data.categories.some((c) => c.hidden)
-      ? `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? 'Hide hidden categories' : 'Show hidden categories'}</button>` : '')
-    + `<div class="menu-keys">
-        <p>${icon('keyboard')}Shortcuts</p>
-        <dl>
-          <dt>N</dt><dd>Add (uses a copied link)</dd>
-          <dt>Ctrl+V</dt><dd>Add a copied screenshot or link</dd>
-          <dt>Space</dt><dd>Another card</dd>
-          <dt>Enter</dt><dd>Open the card</dd>
-          <dt>D / E</dt><dd>Done / Edit</dd>
-          <dt>/</dt><dd>Search</dd>
-          <dt>1 2 3 4</dt><dd>Home, Reading, Shelf, Log</dd>
-          <dt>${esc(shelf.quickAddKeys)}</dt><dd>Add from any app</dd>
-        </dl>
-      </div>`;
+    + MENU.map(menuRow).join('');
   const box = button.getBoundingClientRect();
   menu.style.top = `${box.bottom + window.scrollY + 10}px`;
   menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
+  // Never taller than the window: a short window scrolls the menu instead.
+  menu.style.maxHeight = `${Math.max(200, window.innerHeight - box.bottom - 24)}px`;
   menu.hidden = false;
 }
+
+async function openKeys() {
+  const quick = await shelf.shortcutStatus();
+  const keys = [
+    ['N', 'Add (uses a copied link)'],
+    ['Ctrl+V', 'Add a copied screenshot or link'],
+    ['Space', 'Another card'],
+    ['Enter', 'Open the card'],
+    ['D / E', 'Done / Edit'],
+    ['/', 'Search'],
+    ['1 2 3 4', 'Home, Books, Shelf, Log'],
+    ['Ctrl+click', 'Select several on the Shelf'],
+    [quick.keys, quick.on ? 'Add from any app, even while you are in another program' : 'Add from any app (turned off)'],
+  ];
+  $('#keys').innerHTML = `
+    <div class="sheet keys-sheet">
+      <header class="sheet-head"><h2 class="cond">${icon('keyboard')}Keyboard shortcuts</h2>
+        <button type="button" class="round-btn flat" data-keys="close" title="Close (Esc)">${icon('x')}</button></header>
+      <dl class="keys-list">${keys.map(([k, what]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(what)}</dd>`).join('')}</dl>
+      <div class="keys-switch">
+        <label class="about-beta"><input type="checkbox" data-keys="qk-toggle"${quick.on ? ' checked' : ''}>Use ${esc(quick.keys)} from any app</label>
+        ${quick.on && !quick.working ? `<p class="ed-status warn">Another program is using ${esc(quick.keys)} right now, so it doesn't reach Shelfish. Close that program, then untick and tick this again.</p>` : ''}
+      </div>
+    </div>`;
+  // It works inside other programs too, so it can be turned off for someone who uses those keys there.
+  $('#keys input[data-keys="qk-toggle"]').onchange = async (event) => {
+    const on = event.target.checked;
+    await shelf.setSetting('quickAddKey', on);
+    state.data.settings.quickAddKey = on;
+    await openKeys();
+    render();
+  };
+  if (!$('#keys').open) $('#keys').showModal();
+}
+$('#keys').addEventListener('click', (event) => {
+  if (event.target.closest('[data-keys="close"]')) $('#keys').close();
+});
 
 function closeMenu() {
   $('#menu').hidden = true;
@@ -452,10 +544,7 @@ document.addEventListener('click', async (event) => {
   try {
     switch (item.dataset.menu) {
       case 'welcome':
-        // Asking how it works: the hints may show again too.
-        state.data.settings.hints = [];
-        hints.shown.clear();
-        shelf.setSetting('hintsReset', true);
+        // Only the tour: hints you've seen stay seen.
         return openWelcome();
       case 'examples': {
         const { data, removed } = await shelf.startEmpty();
@@ -495,6 +584,10 @@ document.addEventListener('click', async (event) => {
         return shelf.showDataFolder();
       case 'about':
         return openAbout();
+      case 'keys':
+        return openKeys();
+      case 'report':
+        return toast(await startReport());
     }
   } catch (err) {
     toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
@@ -549,17 +642,31 @@ shelf.onQuickAdd(async ({ url, hasImage }) => {
   openEditor(null);
 });
 
+// What to say when the daily backup failed or hasn't run for a week ('' = nothing).
+// Never backed up yet is not a warning: a new shelf is only backed up once
+// something in it is yours (backup.js skips the examples).
+function backupWarning(b) {
+  if (!b.folder) return '';
+  if (b.error) return `Your daily backup didn't work: ${b.error}`;
+  if (!b.lastAt) return '';
+  const days = daysSince(b.lastAt);
+  return days > 7 ? `No backup for ${Math.floor(days)} days.` : '';
+}
+
 async function init() {
   state.data = await shelf.getData();
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();
+  // A shelf saved by a newer Shelfish is opened read-only (store.js): say so
+  // until it's closed, so nobody thinks their changes are being kept.
+  if ((await shelf.aboutGet()).readOnly) {
+    toast('This shelf was saved by a newer version of Shelfish, so this version only shows it: changes you make here are not saved. Update Shelfish to keep working on it.', { label: 'Check for updates', run: openAbout, stay: true });
+  }
   // The daily backup failed or hasn't run for a week: say so, once per start.
   setTimeout(async () => {
-    const b = await shelf.backupStatus();
-    const days = b.lastAt ? daysSince(b.lastAt) : Infinity;
-    if (!b.folder || (!b.error && days <= 7)) return;
-    toast(b.error ? `Your daily backup didn't work: ${b.error}` : `No backup for ${Math.floor(days)} days.`, { label: 'Open Settings', run: openSettings });
+    const message = backupWarning(await shelf.backupStatus());
+    if (message) toast(message, { label: 'Open Settings', run: openSettings });
   }, 20000);
   // Google can sign Shelfish out (a password change, access removed): say so.
   setTimeout(async () => {

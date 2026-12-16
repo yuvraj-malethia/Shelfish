@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('shelf', {
   saveItem: call('item:save'),
   deleteItems: call('items:delete'),
   restoreItems: call('items:restore'),
+  getTrash: call('trash:get'),
   updateItems: call('items:update'),
   emptyTrash: call('trash:empty'),
   reorder: call('items:reorder'),
@@ -63,6 +64,8 @@ contextBridge.exposeInMainWorld('shelf', {
   aboutSeen: call('about:seen'),
   checkUpdate: call('update:check'),
   skipUpdate: call('update:skip'),
+  installUpdate: call('update:install'),
+  onUpdateProgress: (fn) => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   openLog: call('log:open'),
   reportProblem: call('problem:report'),
   ideaUrl: call('idea:url'),
@@ -71,8 +74,10 @@ contextBridge.exposeInMainWorld('shelf', {
   // Where a dropped file is on disk (the page itself can't see paths).
   pathForFile: (file) => webUtils.getPathForFile(file),
   quickAddKeys: 'Ctrl+Alt+S',
+  shortcutStatus: call('shortcut:status'),
   platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
+  onAppError: (fn) => ipcRenderer.on('app:error', () => fn()),
   onQuickAdd: (fn) => ipcRenderer.on('quick-add', (_e, clip) => fn(clip)),
   onPreviewsDone: (fn) => ipcRenderer.on('previews:done', () => fn()),
   onDataChanged: (fn) => ipcRenderer.on('data:changed', () => fn()),

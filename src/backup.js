@@ -7,9 +7,10 @@ const fs = require('fs');
 const path = require('path');
 const { isUntouched } = require('./seed');
 
-const FOLDER = 'Shelfish backups';
+const { TEST, BACKUP_FOLDER } = require('./edition');
+const FOLDER = BACKUP_FOLDER; // 'Shelfish Test backups' in Shelfish Test
 // Where backups were made before the rename (still found for a restore).
-const FOLDERS = [FOLDER, 'Shelf Bookmark backups'];
+const FOLDERS = TEST ? [FOLDER] : [FOLDER, 'Shelf Bookmark backups'];
 
 const CHECK_EVERY_MS = 60 * 60 * 1000; // look once an hour whether today's copy exists
 

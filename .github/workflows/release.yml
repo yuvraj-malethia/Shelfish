@@ -39,7 +39,13 @@ jobs:
       # then the Linux job's files) all find it instead of each making its own.
       - name: Create the draft release
         shell: bash
-        run: gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes ""
+        # A test version (tag like v3.2.0-beta.1) becomes a pre-release: the
+        # website's download links and everyone's update check skip it; only
+        # people with "Get test versions early" on are offered it.
+        run: |
+          PRE=""
+          case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease" ;; esac
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft $PRE --title "$GITHUB_REF_NAME" --notes ""
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and upload the installer

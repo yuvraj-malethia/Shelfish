@@ -31,14 +31,14 @@ const WELCOME_CARDS = [
     'On that day Home deals it first, so nothing is lost and nothing nags.',
   ]],
   ['shelf', 'teal', 'A Library like your own bookshelf', [
-    'Reading, Library: every book you own, at its real size, in its own colour.',
+    'Books, Library: every book you own, at its real size, in its own colour.',
     'View, Spines stands them on a shelf; drag them into your own order.',
     'Click a cover for its page: quotes, favourite chapters, who is who, panels.',
   ]],
   ['folder', 'amber', 'Your shelf stays yours', [
     'Everything is kept on this PC. No account, no tracking.',
-    'A copy is saved every day into a folder you choose; Settings can restore it.',
-    'Or sign in with Google in Settings: a daily copy goes to your own Drive.',
+    'A copy is saved every day into a folder you choose; Backups in the ... menu can restore it.',
+    'Or sign in with Google in Backups: a daily copy goes to your own Drive.',
   ]],
 ];
 
@@ -148,7 +148,7 @@ async function welcomeClick(event) {
   }
   if (action === 'empty') {
     state.data = (await shelf.startEmpty()).data;
-    toast('Your shelf is empty and ready. Copy a link and press + to save your first thing.');
+    toast('Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing.');
   }
   if (action === 'empty' || action === 'keep') {
     state.data.settings.welcome = false;

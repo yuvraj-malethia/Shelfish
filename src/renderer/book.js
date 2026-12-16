@@ -50,7 +50,7 @@ function renderBook(root) {
   root.innerHTML = `
     <section class="book-page" style="${colorVar(cat.color)}">
       <header class="page-head slim">
-        <button class="pill-btn" data-action="back" title="Back to Reading (Esc)">${icon('back')}Reading</button>
+        <button class="pill-btn" data-action="back" title="Back to Books (Esc)">${icon('back')}Books</button>
         <div class="head-tools">
           ${statusChip(item)}
           <button class="pill-btn" data-action="edit" data-id="${id}">${icon('pencil')}Edit details</button>
@@ -178,7 +178,8 @@ async function bookUseCover(result) {
   const item = findItem(state.bookId);
   const changes = { image: await keepCover(result.image) };
   if (!item.author && result.author) changes.author = result.author;
-  if (!item.total && result.total) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
+  // A count below your place is wrong for you (another series, an old count): never let it move you back.
+  if (!item.total && result.total && result.total >= (item.at || 0)) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
   await updateItem(item.id, changes);
   toast('New cover.');
   render();
@@ -359,7 +360,7 @@ function chapterGroups(notes) {
 function panelTile(item, n, showWhere) {
   const ids = `data-id="${esc(item.id)}" data-note="${esc(n.id)}"`;
   return `
-    <figure class="pic" data-action="lightbox" ${ids}>
+    <figure class="pic" data-action="lightbox" ${ids} role="button" tabindex="0" aria-label="Open picture${n.where ? `, ${esc(n.where)}` : ''}">
       <img src="${fileUrl(n.photo)}" alt="" loading="lazy">
       <figcaption>
         ${showWhere && n.where ? `<span class="badge">${esc(n.where)}</span>` : ''}
@@ -373,10 +374,7 @@ function panelTile(item, n, showWhere) {
 }
 
 async function deletePicture(itemId, noteId) {
-  const note = findItem(itemId).notes.find((n) => n.id === noteId);
-  upsertItem(await shelf.deleteNote(itemId, noteId));
-  render();
-  toast('Picture deleted.', { label: 'Undo', run: async () => { upsertItem(await shelf.addNote(itemId, note)); render(); } });
+  await trashedPart(await shelf.deleteNote(itemId, noteId), noteId, 'Picture moved to the Trash.');
 }
 
 // Saves pictures (already copied into Shelf's files folder) as gallery panels.
@@ -430,7 +428,11 @@ function drawViewer() {
         <span class="viewer-count">${index + 1} / ${list.length}</span>
         <button class="round-btn" data-view="1" title="Next (Right)">${icon('caret-right')}</button>` : ''}
       <button class="round-btn" data-view="close" title="Close (Esc)">${icon('x')}</button>`;
+  // Redrawing replaces the buttons: if one had the focus, the same one gets it
+  // back, or the next arrow key would go to the page behind and do nothing.
+  const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.view || '' : null;
   root.innerHTML = `<div class="viewer"><img src="${esc(pic.src)}" alt=""><div class="viewer-bar">${bar}</div></div>`;
+  if (focused !== null && !editing) (root.querySelector(`[data-view="${focused}"]`) || root.querySelector('[data-view="close"]')).focus({ preventScroll: true });
 }
 
 function stepViewer(dir) {
@@ -492,10 +494,11 @@ $('#lightbox').addEventListener('keydown', (event) => {
 
 // The pictures of one book, or of every book (the Reading screen's Gallery),
 // in the order the gallery shows them. Panels carry ids so they can be edited.
-function pictureList(items) {
+// pics: which of a book's pictures (the Reading Gallery passes its search).
+function pictureList(items, pics = panelsOf) {
   const out = [];
   for (const item of items) {
-    for (const n of panelsOf(item)) {
+    for (const n of pics(item)) {
       out.push({
         key: n.id, src: fileUrl(n.photo), title: item.title, where: n.where, text: n.text,
         ...(n.kind === 'panel' ? { itemId: item.id, noteId: n.id } : {}),
@@ -516,7 +519,7 @@ async function bookAction(action, el) {
     case 'pic-delete':
       return deletePicture(el.dataset.id, el.dataset.note);
     case 'pic-edit': {
-      const list = pictureList(state.view === 'book' ? [findItem(el.dataset.id)] : galleryItems());
+      const list = (state.view === 'book' ? pictureList([findItem(el.dataset.id)]) : pictureList(galleryItems(), galleryPics));
       return openViewer(list, Math.max(0, list.findIndex((p) => p.key === el.dataset.note)), true);
     }
     case 'book-tab':
@@ -549,9 +552,10 @@ async function bookAction(action, el) {
     case 'bp-color-auto':
       await updateItem(item.id, { color: '' });
       return render();
-    case 'moment-delete':
-      upsertItem(await shelf.deleteNote(item.id, el.dataset.note));
-      return keepTyping(render);
+    case 'moment-delete': {
+      const updated = await shelf.deleteNote(item.id, el.dataset.note);
+      return trashedPart(updated, el.dataset.note, 'Moved to the Trash.', () => keepTyping(render));
+    }
     case 'char-save':
       return saveCharacterFromPage();
     case 'char-edit':
@@ -563,9 +567,8 @@ async function bookAction(action, el) {
       return render();
     case 'char-delete': {
       const c = item.characters.find((x) => x.id === el.dataset.char);
-      upsertItem(await shelf.deleteCharacter(item.id, el.dataset.char));
-      render();
-      return toast(`${c ? c.name : 'Character'} removed.`, { label: 'Undo', run: async () => { upsertItem(await shelf.saveCharacter(item.id, c)); render(); } });
+      const updated = await shelf.deleteCharacter(item.id, el.dataset.char);
+      return trashedPart(updated, el.dataset.char, `${c ? c.name : 'Character'} moved to the Trash.`);
     }
     case 'draft-photo-pick':
     case 'draft-photo-paste': {
@@ -587,7 +590,7 @@ async function bookAction(action, el) {
     }
     case 'lightbox': {
       const owner = findItem(el.dataset.id);
-      const list = pictureList(state.view === 'book' ? [owner] : galleryItems());
+      const list = (state.view === 'book' ? pictureList([owner]) : pictureList(galleryItems(), galleryPics));
       return openViewer(list, Math.max(0, list.findIndex((p) => p.key === el.dataset.note)));
     }
     case 'lightbox-char': {

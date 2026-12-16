@@ -95,4 +95,53 @@ function spineColor(bytes) {
   return `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-module.exports = { trimEdges, spineColor, trimRect };
+// Hue, saturation and lightness (0-1) of an [r, g, b] in 0-255.
+function hsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+
+// A real colour, not black, white or grey.
+function colourful(hex) {
+  if (!/^#[0-9a-f]{6}$/.test(hex)) return false;
+  const n = parseInt(hex.slice(1), 16);
+  const [, s, l] = hsl([n >> 16, (n >> 8) & 255, n & 255]);
+  return s >= 0.25 && l > 0.1 && l < 0.92;
+}
+
+// '#rrggbb' for the glow on a book's page. The main colour (spineColor) when
+// it is a real colour; when the cover is mostly black, white or grey, the real
+// colour that covers most of it (Harry Potter 1's black cover glows purple,
+// a white cover with a green title glows green). Counted by area, so a small
+// bright sticker can't win. '' when the cover has no colour at all.
+function glowColor(bytes, main = spineColor(bytes)) {
+  if (colourful(main)) return main;
+  const image = nativeImage.createFromBuffer(bytes);
+  if (image.isEmpty()) return '';
+  const small = image.resize({ width: 48, quality: 'good' });
+  const { width, height } = small.getSize();
+  const px = small.toBitmap();
+  const bins = Array.from({ length: 18 }, () => ({ n: 0, sum: [0, 0, 0] })); // 20 degrees of hue each
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const rgb = pixel(px, width, x, y);
+      const [h, s, l] = hsl(rgb);
+      if (l < 0.08 || l > 0.86 || s < 0.12) continue; // black, white and grey don't count
+      const bin = bins[Math.min(17, Math.floor(h * 18))];
+      bin.n += 1;
+      bin.sum[0] += rgb[0]; bin.sum[1] += rgb[1]; bin.sum[2] += rgb[2];
+    }
+  }
+  const best = bins.reduce((a, b) => (b.n > a.n ? b : a));
+  if (best.n < width * height * 0.003) return '';
+  const rgb = best.sum.map((v) => Math.round(v / best.n));
+  return `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+module.exports = { trimEdges, spineColor, glowColor, colourful, trimRect };

@@ -15,11 +15,22 @@ async function trashItems(ids, message) {
   });
 }
 
+// A picture, moment or character deleted on a Book page: it's in the Trash
+// now (store.js trashPart); Undo puts that same one back.
+// redraw: how to draw the page again (the Moments tab keeps what you're typing).
+async function trashedPart(item, partId, message, redraw = render) {
+  upsertItem(item);
+  redraw();
+  state.data.trash = await shelf.getTrash();
+  toast(message, { label: 'Undo', run: () => restoreItems([partId]) });
+}
+
 async function restoreItems(ids) {
   const { items, trash } = await shelf.restoreItems(ids);
   state.data.trash = trash;
   for (const item of items) upsertItem(item);
-  refresh();
+  if (state.view === 'book') render(); // a picture or character back on this page
+  else refresh();
   if ($('#trash').open) drawTrash();
   if ($('#import').open && imp.step === 'sort') redrawSort(); // links put back while sorting
   return items;
@@ -58,6 +69,7 @@ function drawTrash() {
 }
 
 function trashRow(item) {
+  if (item.part) return partRow(item);
   const cat = categoryOf(item);
   const id = esc(item.id);
   const where = item.kind ? (item.kind === 'manga' ? 'Manga' : 'Book') : item.siteName || hostOf(item.url) || (item.file ? 'File' : cat.name);
@@ -72,18 +84,39 @@ function trashRow(item) {
     </div>`;
 }
 
+// A picture, moment or character: its photo (if any) and where it came from.
+function partRow(entry) {
+  const id = esc(entry.id);
+  const pic = entry.entry.photo ? `<img src="${fileUrl(entry.entry.photo)}" alt="" loading="lazy">`
+    : `<span class="cover plain">${icon(entry.part === 'character' ? 'users' : 'quote')}</span>`;
+  const book = state.data.items.some((item) => item.id === entry.itemId);
+  return `
+    <div class="lrow trow part" data-id="${id}">
+      <span class="lpic">${pic}</span>
+      <span class="lmain"><b>${esc(entry.label)}</b><small>${book ? '' : 'Its book is not on your shelf, '}deleted ${esc(timeAgo(entry.deletedAt))}</small></span>
+      <span class="lmeta">
+        <button type="button" class="pill-btn small" data-trash="restore" data-id="${id}" title="Put it back in its book"${book ? '' : ' disabled'}>${icon('undo')}Restore</button>
+        <button type="button" class="round-btn flat small" data-trash="forever" data-id="${id}" title="Delete for good">${icon('trash')}</button>
+      </span>
+    </div>`;
+}
+
 $('#trash').addEventListener('click', async (event) => {
   const el = event.target.closest('[data-trash]');
   if (!el) return;
   const what = el.dataset.trash;
   if (what === 'close') return $('#trash').close();
   if (what === 'restore') {
+    const entry = (state.data.trash || []).find((x) => x.id === el.dataset.id);
     const [item] = await restoreItems([el.dataset.id]);
-    return item && toast(`Put back: ${item.title || hostOf(item.url)}`);
+    if (!item) return entry && entry.part && toast('Put its book back first, then this.');
+    return toast(`Put back: ${entry && entry.part ? entry.label : item.title || hostOf(item.url)}`);
   }
   if (what === 'restore-all') {
-    const items = await restoreItems((state.data.trash || []).map((item) => item.id));
-    return toast(`Put back ${items.length} ${items.length === 1 ? 'thing' : 'things'}.`);
+    const before = (state.data.trash || []).length;
+    await restoreItems((state.data.trash || []).map((item) => item.id));
+    const n = before - state.data.trash.length;
+    return toast(`Put back ${n} ${n === 1 ? 'thing' : 'things'}.`);
   }
   if (what === 'forever' || what === 'empty') {
     const trash = await shelf.emptyTrash(what === 'forever' ? [el.dataset.id] : undefined);

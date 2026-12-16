@@ -9,9 +9,10 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createBackup } = require('./backup');
 const { createDrive } = require('./gdrive');
-const { trimEdges, spineColor } = require('./cover-tools');
+const { trimEdges, spineColor, glowColor } = require('./cover-tools');
 const { createLog } = require('./log');
-const { checkForUpdate } = require('./updates');
+const { checkForUpdate, downloadUpdate } = require('./updates');
+const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 
@@ -36,11 +37,17 @@ const RUNS_ON_LINUX = /\.(sh|bash|zsh|fish|run|bin|appimage|desktop|deb|rpm|py|p
 
 // Shelfish used to be called Shelf Bookmark. Done before anything else (the
 // key in "Local State" must be in place before Electron reads it).
-moveOldShelf(app.getPath('userData'));
+if (!edition.TEST) moveOldShelf(app.getPath('userData')); // Shelfish Test starts as a brand-new user
 const log = createLog(app.getPath('userData'));
 log.info('start', `${log.about(pkg.version).replace(/\n/g, ', ')}`);
-process.on('uncaughtException', (err) => log.error('main', err));
-process.on('unhandledRejection', (err) => log.error('main', err));
+// Errors nobody caught go into the error log, and the window offers to
+// report them (once per start, app.js).
+function mainError(err) {
+  log.error('main', err);
+  if (win && !win.isDestroyed()) win.webContents.send('app:error');
+}
+process.on('uncaughtException', mainError);
+process.on('unhandledRejection', mainError);
 
 // The UI is simple enough to draw without the GPU, and skipping the GPU
 // process roughly halves memory use (measured: ~290 MB -> ~135 MB).
@@ -101,7 +108,7 @@ function moveOldShelf(dir) {
 }
 
 function start() {
-  store = openStore(app.getPath('userData'));
+  store = openStore(app.getPath('userData'), { appVersion: pkg.version });
   nativeTheme.themeSource = store.getAll().settings.theme;
   protocol.handle('shelf-file', (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
@@ -117,10 +124,8 @@ function start() {
   createWindow();
   if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
-  globalShortcut.register(QUICK_ADD_KEYS, async () => {
-    showWindow();
-    win.webContents.send('quick-add', { url: await clipboardUrl(), hasImage: await clipboard.has('image/png') });
-  });
+  // It can be turned off in Keyboard shortcuts, since it works inside other programs too.
+  setQuickAddKey(store.getAll().settings.quickAddKey !== false);
   // Another program changed shelf.json while the app was open: show it.
   store.watch(() => {
     queueMissingPreviews();
@@ -139,10 +144,35 @@ function start() {
   setInterval(announceUpdate, UPDATE_CHECK_MS);
 }
 
+// Ctrl+Alt+S from any app, on or off. Returns whether Windows gave it to us
+// (another program may already use the same keys).
+let quickAddOn = false;
+function setQuickAddKey(on) {
+  if (globalShortcut.isRegistered(QUICK_ADD_KEYS)) globalShortcut.unregister(QUICK_ADD_KEYS);
+  quickAddOn = false;
+  if (!on) return false;
+  quickAddOn = globalShortcut.register(QUICK_ADD_KEYS, async () => {
+    showWindow();
+    win.webContents.send('quick-add', { url: await clipboardUrl(), hasImage: await clipboard.has('image/png') });
+  });
+  return quickAddOn;
+}
+
+const updateCheck = () => (edition.TEST
+  ? Promise.resolve({ error: 'This is Shelfish Test, a copy for trying things out: it does not update.' })
+  : checkForUpdate({ beta: store.getAll().settings.betaUpdates === true }));
+
 async function announceUpdate() {
-  const result = await checkForUpdate();
+  const result = await updateCheck();
   if (result.error) return log.info('update', result.error);
   if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
+}
+
+// A cover's two colours: the spine (main colour) and the book page's glow.
+function coverColors(bytes) {
+  if (!bytes) return { spine: '', glow: '' };
+  const spine = spineColor(bytes);
+  return { spine, glow: glowColor(bytes, spine) };
 }
 
 // A book got a new cover: work out its spine colour now (not the next time
@@ -151,7 +181,7 @@ async function refreshSpine(id) {
   const item = store.getAll().items.find((it) => it.id === id);
   if (!item || !item.image) return;
   const bytes = await coverBytes(item.image);
-  store.setSpines({ [id]: bytes ? spineColor(bytes) : '' });
+  store.setSpines({ [id]: coverColors(bytes) });
   send('item:updated', store.getAll().items.find((it) => it.id === id));
 }
 
@@ -362,6 +392,7 @@ function registerHandlers() {
   const idList = (ids) => (Array.isArray(ids) ? ids.map(String) : []);
   handle('items:delete', (_e, ids) => store.deleteItems(idList(ids)));
   handle('items:restore', (_e, ids) => store.restoreItems(idList(ids)));
+  handle('trash:get', () => store.getAll().trash);
   handle('items:update', (_e, list) => {
     const cats = new Set(store.getAll().categories.map((c) => c.id));
     return store.updateItems((Array.isArray(list) ? list : []).filter((c) => c && (!('category' in c) || cats.has(c.category))));
@@ -375,7 +406,7 @@ function registerHandlers() {
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
       title: 'Delete for good',
-      message: one ? `Delete "${one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
+      message: one ? `Delete "${one.label || one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
       detail: "This can't be undone.",
       buttons: ['Delete for good', 'Cancel'],
       defaultId: 1,
@@ -385,6 +416,8 @@ function registerHandlers() {
     return store.emptyTrash(Array.isArray(ids) ? idList(ids) : undefined);
   });
   handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
+  // Settings shows whether Ctrl+Alt+S is on and whether it really works.
+  handle('shortcut:status', () => ({ keys: 'Ctrl+Alt+S', on: store.getAll().settings.quickAddKey !== false, working: quickAddOn }));
   handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
     if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
@@ -398,6 +431,11 @@ function registerHandlers() {
       if (!seen.includes(value) && seen.length < 50) store.setSetting('hints', [...seen, value]);
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
+    if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'quickAddKey' && typeof value === 'boolean') {
+      store.setSetting('quickAddKey', value);
+      setQuickAddKey(value);
+    }
     if (key === 'welcome' && value === false) {
       store.setSetting('welcome', false);
       store.setSetting('welcomeSeen', true);
@@ -616,12 +654,47 @@ function registerHandlers() {
   handle('file:open', (_e, name) => openAttachment(String(name || '')));
 
   // About: version, What's new, updates, the error log, Report a problem.
-  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '' }));
+  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '', readOnly: store.readOnly }));
   handle('about:seen', () => {
     store.setSetting('seenVersion', pkg.version);
     return true;
   });
-  handle('update:check', () => checkForUpdate());
+  handle('update:check', () => updateCheck());
+  // Update now (Windows): download the installer, check its fingerprint, run it
+  // quietly (it keeps the install folder, shortcuts and the shelf, which lives
+  // in AppData and is never touched by an installer) and close, so it can
+  // replace the program; it starts Shelfish again when it's done. The version
+  // is looked up again here, never taken from the page.
+  let installing = false;
+  handle('update:install', async () => {
+    if (process.platform !== 'win32') return { error: 'On this system, download the new version from its page.' };
+    if (installing) return { error: 'The update is already downloading.' };
+    installing = true;
+    try {
+      const info = await updateCheck();
+      if (info.error) return { error: info.error };
+      if (!info.newer) return { error: 'You already have the newest version.' };
+      let last = 0;
+      const got = await downloadUpdate(info, (done, total) => {
+        const now = Date.now();
+        if (now - last < 150 && done !== total) return;
+        last = now;
+        send('update:progress', { done, total });
+      });
+      if (got.error) return { error: got.error };
+      log.info('update', `installing ${info.latest}`);
+      const args = ['/S', '--updated', '--force-run'];
+      if (process.env.SHELF_UPDATE_RUN_LOG) { // tests: say what would run, run nothing
+        fs.writeFileSync(process.env.SHELF_UPDATE_RUN_LOG, JSON.stringify({ file: got.file, args }));
+        return { ok: true };
+      }
+      require('child_process').spawn(got.file, args, { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => app.quit(), 400);
+      return { ok: true };
+    } finally {
+      installing = false;
+    }
+  });
   handle('update:skip', (_e, version) => {
     store.setSetting('updateSkipped', String(version || ''));
     return true;
@@ -713,7 +786,7 @@ function registerHandlers() {
       const item = store.getAll().items.find((it) => it.id === id);
       if (!item || !item.image) continue;
       const bytes = await coverBytes(item.image);
-      colors[id] = bytes ? spineColor(bytes) : '';
+      colors[id] = coverColors(bytes);
     }
     store.setSpines(colors);
     return colors;

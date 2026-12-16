@@ -15,14 +15,14 @@
 
 <main class="text">
   <h1>Privacy policy</h1>
-  <p class="date">Last updated 6 December 2026</p>
+  <p class="date">Last updated 16 December 2026</p>
 
-  <p>Shelfish is a desktop app for Windows. It has no server and no accounts of its
+  <p>Shelfish is a desktop app for Windows and Linux. It has no server and no accounts of its
     own. Nobody who makes Shelfish can see what you save in it.</p>
 
   <h2>What Shelfish keeps, and where</h2>
   <p>Everything you save (links, notes, books, pictures, your reading progress) is
-    stored in one folder on your own computer, <code>%APPDATA%\Shelfish</code>. You can
+    stored in one folder on your own computer, <code>%APPDATA%\Shelfish</code> (on Linux <code>~/.config/Shelfish</code>). You can
     export it, copy it or delete it whenever you like. Uninstalling Shelfish and
     deleting that folder removes it completely.</p>
 
@@ -44,7 +44,7 @@
       your computer, encrypted by Windows. It is never sent anywhere except to Google.</li>
     <li><b>Who sees it:</b> nobody else. The backups go straight from your computer to
       your Drive; they never pass through any server of ours.</li>
-    <li><b>Stopping:</b> choose Sign out in Shelfish's Settings, or remove Shelfish at
+    <li><b>Stopping:</b> choose Sign out in Shelfish's Backups window (the ... menu), or remove Shelfish at
       <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
       Your backup files stay in your Drive until you delete them.</li>
   </ul>
@@ -60,8 +60,9 @@
       with the title you typed.</li>
     <li><b>Backups to a folder:</b> if you pick a OneDrive or Google Drive folder, that
       app uploads the copies, under its own privacy policy.</li>
-    <li><b>Updates:</b> once a day Shelfish asks GitHub whether a newer version exists.
-      Nothing about you is sent.</li>
+    <li><b>Updates:</b> every few hours Shelfish asks GitHub whether a newer version
+      exists. If you press Update now, it downloads the new installer from GitHub and
+      checks it before installing. Nothing about you is sent.</li>
   </ul>
   <p>Report a problem only copies a few lines (the app version, your Windows version and
     recent errors) for you to paste yourself. Shelfish never sends them.</p>

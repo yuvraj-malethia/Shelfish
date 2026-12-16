@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES } = require('./seed');
+const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, VERSION: FORMAT } = require('./seed');
 
 // Fields the UI is allowed to set on an item. Everything else (dates, counts)
 // is managed here.
@@ -23,26 +23,36 @@ const KINDS = ['book', 'manga'];
 const UNITS = { page: 'p.', chapter: 'ch', volume: 'vol' };
 const COLOR_NAMES = ['teal', 'plum', 'amber', 'red', 'blue', 'olive', 'rose', 'slate'];
 const LOG_LIMIT = 5000;
-const SPINE_VERSION = '|2'; // bumped when the spine colour recipe changes, so colours are worked out again
+const SPINE_VERSION = '|3'; // bumped when the spine colour recipe changes, so colours are worked out again
 
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
 // Deleted things wait in the Trash this long, then go for good.
 const TRASH_DAYS = 30;
 const TRASH_MS = TRASH_DAYS * 24 * 60 * 60 * 1000;
+// Copies kept from before each new version of the app first opened the shelf.
+const VERSION_COPIES = 3;
 
-function openStore(dir) {
+// appVersion (main.js passes the app's version): the first time a new version
+// opens the shelf, a copy of shelf.json is kept first (shelf.json.before-<version>),
+// so a bug in a new version can never cost the shelf as it was.
+function openStore(dir, { appVersion = '' } = {}) {
   const file = path.join(dir, 'shelf.json');
   const backup = file + '.bak';
   const filesDir = path.join(dir, 'files');
   let lastWrite = 0; // mtime of our own last save, to tell it apart from someone else's
+  // A shelf saved by a newer Shelfish (a higher format number) is opened but
+  // never written: this version doesn't know its new fields and would drop them.
+  let readOnly = false;
   let data = load();
 
   function load() {
     fs.mkdirSync(filesDir, { recursive: true });
     let loaded = null;
+    let source = '';
     for (const candidate of [file, backup]) {
       try {
         loaded = normalise(JSON.parse(fs.readFileSync(candidate, 'utf8')));
+        source = candidate;
         break;
       } catch (err) {
         if (err.code === 'ENOENT') continue;
@@ -50,7 +60,17 @@ function openStore(dir) {
         fs.copyFileSync(candidate, `${candidate}.broken-${Date.now()}`);
       }
     }
+    readOnly = Boolean(loaded) && loaded.version > FORMAT;
+    if (readOnly) return loaded; // no upgrade, no clean-up, no writes
     const next = loaded || makeSeed();
+    // First start of a new app version: keep the shelf as it was, before
+    // anything below (an upgrade) or later (a bug) changes it.
+    let newVersion = false;
+    if (appVersion && next.settings.lastRun !== appVersion) {
+      if (loaded) keepCopy(source, appVersion);
+      next.settings.lastRun = appVersion;
+      newVersion = true;
+    }
     const upgraded = loaded ? upgrade(next) : false;
     // A shelf made earlier (an older version, a first start that was closed)
     // but never used still gets the welcome. An answered welcome never returns.
@@ -62,17 +82,40 @@ function openStore(dir) {
     if (!Array.isArray(next.trash)) next.trash = []; // a brand-new shelf (makeSeed) has none yet
     const before = next.trash.length;
     next.trash = next.trash.filter((item) => Date.now() - Date.parse(item.deletedAt) < TRASH_MS);
-    if (!loaded || upgraded || welcome || next.trash.length !== before) write(next);
+    if (!loaded || upgraded || welcome || newVersion || next.trash.length !== before) write(next);
     removeOrphanFiles(next);
     return next;
   }
 
+  // shelf.json.before-3.2.0 etc.: the newest VERSION_COPIES are kept.
+  function keepCopy(source, version) {
+    const name = `shelf.json.before-${String(version).replace(/[^0-9a-z.-]/gi, '')}`;
+    fs.copyFileSync(source, path.join(dir, name));
+    const copies = fs.readdirSync(dir)
+      .filter((f) => f.startsWith('shelf.json.before-') && !f.startsWith('shelf.json.before-restore-'))
+      .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    for (const old of copies.slice(VERSION_COPIES)) fs.rmSync(path.join(dir, old.f), { force: true });
+  }
+
   function write(next) {
+    if (readOnly) return; // see readOnly above
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
     if (fs.existsSync(file)) fs.copyFileSync(file, backup);
     fs.renameSync(tmp, file);
     lastWrite = fs.statSync(file).mtimeMs;
+  }
+
+  // A part of a book in the Trash: { id (the part's own), part: 'note' |
+  // 'character', itemId, label, entry (the note or character as it was),
+  // deletedAt }. No title/url/file on purpose: an older Shelfish skips such
+  // entries instead of turning them into odd items.
+  function trashPart(item, part, entry) {
+    const what = part === 'character' ? entry.name || 'A character'
+      : entry.kind === 'panel' ? 'Picture' : entry.kind === 'quote' ? 'Quote' : entry.kind === 'favorite' ? 'Favourite chapter' : 'Note';
+    const where = entry.where ? `, ${entry.where}` : '';
+    data.trash.unshift({ id: entry.id, part, itemId: item.id, label: `${what} from ${item.title || 'a book'}${where}`, entry, deletedAt: new Date().toISOString() });
   }
 
   let batching = false; // updateItems: one write at the end, not one per item
@@ -85,6 +128,10 @@ function openStore(dir) {
   function removeOrphanFiles(next) {
     const used = new Set();
     for (const item of [...next.items, ...next.trash]) { // the Trash keeps its files until it's emptied
+      if (item.part) { // a deleted picture, moment or character
+        if (item.entry.photo) used.add(item.entry.photo);
+        continue;
+      }
       if (item.file) used.add(item.file);
       if (item.image.startsWith('shelf-file://files/')) used.add(decodeURIComponent(item.image.slice(19)));
       for (const entry of [...item.notes, ...item.characters]) if (entry.photo) used.add(entry.photo);
@@ -115,6 +162,11 @@ function openStore(dir) {
   return {
     file,
     filesDir,
+    // True when the shelf was saved by a newer Shelfish: nothing is written.
+    get readOnly() {
+      return readOnly;
+    },
+    format: FORMAT,
 
     getAll() {
       return data;
@@ -224,10 +276,14 @@ function openStore(dir) {
       return item;
     },
 
+    // Deleted pictures, moments and characters go to the Trash too, as a
+    // "part" of their book (see trashPart), so they can be put back.
     deleteNote(itemId, noteId) {
       const item = find(itemId);
       if (!item) return null;
-      item.notes = item.notes.filter((note) => note.id !== noteId);
+      const note = item.notes.find((n) => n.id === noteId);
+      item.notes = item.notes.filter((n) => n.id !== noteId);
+      if (note) trashPart(item, 'note', note);
       save();
       return item;
     },
@@ -253,7 +309,9 @@ function openStore(dir) {
     deleteCharacter(itemId, characterId) {
       const item = find(itemId);
       if (!item) return null;
+      const character = item.characters.find((c) => c.id === characterId);
       item.characters = item.characters.filter((c) => c.id !== characterId);
+      if (character) trashPart(item, 'character', character);
       save();
       return item;
     },
@@ -386,19 +444,35 @@ function openStore(dir) {
       return data.trash;
     },
 
+    // Whole things first, then parts (a picture goes back into its book, so
+    // the book must be back already). A part whose book is gone stays.
+    // items = the things put back plus the books that got a part back.
     restoreItems(ids) {
       const back = new Set(ids.map(String));
       const have = new Set(data.items.map((item) => item.id));
       const restored = [];
       data.trash = data.trash.filter((entry) => {
-        if (!back.has(entry.id)) return true;
+        if (!back.has(entry.id) || entry.part) return true;
         const { deletedAt, ...item } = entry;
         if (!have.has(item.id)) restored.push(item);
         return false;
       });
       data.items.unshift(...restored);
+      const touched = [];
+      data.trash = data.trash.filter((entry) => {
+        if (!back.has(entry.id) || !entry.part) return true;
+        const item = find(entry.itemId);
+        if (!item) return true; // its book is in the Trash or gone: stays here
+        const list = entry.part === 'note' ? item.notes : item.characters;
+        if (!list.some((x) => x.id === entry.entry.id)) {
+          list.push(entry.entry);
+          list.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+        }
+        if (!restored.includes(item) && !touched.includes(item)) touched.push(item);
+        return false;
+      });
       save();
-      return { items: restored, trash: data.trash };
+      return { items: [...restored, ...touched], trash: data.trash };
     },
 
     // ids: those to delete for good; none = the whole Trash.
@@ -442,13 +516,17 @@ function openStore(dir) {
     },
 
     // Fills in what the link preview found, without overwriting what the user typed.
-    // Spine colours worked out from covers ({ id: '#rrggbb' }); spineFor is the
-    // cover they came from, so a new cover gets a new colour.
+    // Colours worked out from covers ({ id: { spine, glow } }, or an old-style
+    // { id: '#rrggbb' } spine colour); spineFor is the cover they came from, so
+    // a new cover gets new colours. glow = the book page's glow (cover-tools.js).
     setSpines(colors) {
+      const hex = (c) => (/^#[0-9a-f]{6}$/.test(c) ? c : '');
       for (const [id, color] of Object.entries(colors)) {
         const item = find(id);
         if (!item) continue;
-        item.spineColor = /^#[0-9a-f]{6}$/.test(color) ? color : '';
+        const both = color && typeof color === 'object' ? color : { spine: color, glow: '' };
+        item.spineColor = hex(both.spine);
+        item.glowColor = hex(both.glow);
         item.spineFor = `${item.image}${SPINE_VERSION}`;
       }
       save();
@@ -518,8 +596,12 @@ function normalise(raw) {
   const log = Array.isArray(raw && raw.log) ? raw.log : [];
   // The Trash: whole items as they were, plus when they were deleted.
   const trash = (Array.isArray(raw && raw.trash) ? raw.trash : [])
-    .filter((item) => item && (item.title || item.url || item.file) && !Number.isNaN(Date.parse(item.deletedAt)))
-    .map((item) => ({ ...normalise({ items: [item], categories: [{ id: 'x' }] }).items[0], deletedAt: item.deletedAt }));
+    .filter((item) => item && !Number.isNaN(Date.parse(item.deletedAt)) && (item.part
+      ? ['note', 'character'].includes(item.part) && item.itemId && item.entry && item.entry.id === item.id
+      : item.title || item.url || item.file))
+    .map((item) => (item.part
+      ? { id: String(item.id), part: item.part, itemId: String(item.itemId), label: String(item.label || ''), entry: item.entry, deletedAt: item.deletedAt }
+      : { ...normalise({ items: [item], categories: [{ id: 'x' }] }).items[0], deletedAt: item.deletedAt }));
   const saved = (raw && raw.settings) || {};
   const defaults = defaultSettings();
   const settings = {
