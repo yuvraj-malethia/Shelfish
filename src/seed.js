@@ -102,6 +102,7 @@ function makeItem(fields) {
     later: '', // 'YYYY-MM-DD': put off until that day (Later), then dealt first on Home
     size: null, // a book's real size in cm { h, w, d } for the Library, null = not set
     spineColor: '', spineFor: '', // the Spines look's colour, from the cover in spineFor
+    glowColor: '', // the book page's glow, from the same cover (cover-tools.js glowColor)
     color: '', // your own colour for this book's spine (and its cover when it has no picture)
     example: false, // one of a new shelf's examples (Remove the examples takes them all away)
     toSort: '', // brought in from a browser and not given its category yet: the browser folder it came from

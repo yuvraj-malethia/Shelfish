@@ -64,6 +64,8 @@ contextBridge.exposeInMainWorld('shelf', {
   aboutSeen: call('about:seen'),
   checkUpdate: call('update:check'),
   skipUpdate: call('update:skip'),
+  installUpdate: call('update:install'),
+  onUpdateProgress: (fn) => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   openLog: call('log:open'),
   reportProblem: call('problem:report'),
   ideaUrl: call('idea:url'),

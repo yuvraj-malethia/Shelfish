@@ -147,7 +147,7 @@ app.on('browser-window-created', (_e, win) => {
       await js(`saveEditor()`);
       await wait(1500);
       const hpSaved = savedItem(hp);
-      check('10. saved book gets its spine colour right away', hpSaved.spineFor === `${hpSaved.image}|2` && /^#/.test(hpSaved.spineColor), hpSaved.spineColor);
+      check('10. saved book gets its spine colour right away', hpSaved.spineFor === `${hpSaved.image}|3` && /^#/.test(hpSaved.spineColor), hpSaved.spineColor);
 
       // 12. Remove the day
       await js(`go('home')`);

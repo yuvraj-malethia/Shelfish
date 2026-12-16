@@ -1,6 +1,6 @@
 // 3.2.0: every hint shows once, ever, however it goes away (Got it, scrolling,
 // Esc, another screen), and "How Shelfish works" never brings them back.
-// Also the Ctrl+Alt+S switch in Settings: on by default, off releases the keys,
+// Also the Ctrl+Alt+S switch in Keyboard shortcuts: on by default, off releases the keys,
 // and the empty-shelf pill and the shortcuts list follow it.
 const { app, globalShortcut } = require('electron');
 const fs = require('fs');

@@ -47,6 +47,7 @@ for (const k of ['shortcut:quick-add', 'paste:link', 'paste:image', 'drop:link',
 // --- Pressed by older, focused tests --------------------------------------------------------
 const ELSEWHERE = {
   'about:download': ['phase3-test.js', 'data-about="download"'],
+  'about:install': ['self-update-test.js', 'data-about="install"'],
   'set:bk-cloud': ['backup-test.js', 'bk-cloud'],
   'keys:qk-toggle': ['hints-once-test.js', 'qk-toggle'],
   'set:gg-connect': ['google-test.js', 'gg-connect'],

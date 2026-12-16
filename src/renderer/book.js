@@ -360,7 +360,7 @@ function chapterGroups(notes) {
 function panelTile(item, n, showWhere) {
   const ids = `data-id="${esc(item.id)}" data-note="${esc(n.id)}"`;
   return `
-    <figure class="pic" data-action="lightbox" ${ids}>
+    <figure class="pic" data-action="lightbox" ${ids} role="button" tabindex="0" aria-label="Open picture${n.where ? `, ${esc(n.where)}` : ''}">
       <img src="${fileUrl(n.photo)}" alt="" loading="lazy">
       <figcaption>
         ${showWhere && n.where ? `<span class="badge">${esc(n.where)}</span>` : ''}

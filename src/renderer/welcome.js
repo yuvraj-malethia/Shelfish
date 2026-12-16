@@ -37,8 +37,8 @@ const WELCOME_CARDS = [
   ]],
   ['folder', 'amber', 'Your shelf stays yours', [
     'Everything is kept on this PC. No account, no tracking.',
-    'A copy is saved every day into a folder you choose; Settings can restore it.',
-    'Or sign in with Google in Settings: a daily copy goes to your own Drive.',
+    'A copy is saved every day into a folder you choose; Backups in the ... menu can restore it.',
+    'Or sign in with Google in Backups: a daily copy goes to your own Drive.',
   ]],
 ];
 

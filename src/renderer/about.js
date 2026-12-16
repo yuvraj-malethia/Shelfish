@@ -6,10 +6,12 @@
 // 3.0.0 is the first version for everyone, so it has nothing "new" to list.
 const WHATS_NEW = {
   '3.2.0': [
+    'A new look: softer, warmer colours in light mode, orange for what you pick, and a soft glow in the colour of where you are: the category on the Shelf, and on a book\'s page a colour from its cover. Dark mode glows too.',
+    'From the next version on, Update now on Windows: the new version downloads, is checked against its fingerprint and installs by itself, then Shelfish opens again. No trip to GitHub.',
     'Reading is now called Books, and its first tab In progress, so each name means one thing.',
     'Empty screens show a faded picture of what will go there, and how to start: copy a link, then press + or Ctrl+V.',
     'Hints show once, ever: once you have seen one it never comes back, and How Shelfish works no longer brings them back.',
-    'Ctrl+Alt+S works inside other programs too, so it can now be turned off in Settings.',
+    'Ctrl+Alt+S works inside other programs too, so it can now be turned off in Keyboard shortcuts.',
     'Search in Books: find a book or manga as you type. In the Gallery it also finds pictures by chapter or caption ("ch 162").',
     'Deleted pictures, moments and characters go to the Trash, so you can put them back.',
     'Your shelf is copied before a new version first opens it (shelf.json.before-3.2.0 in the data folder), and a shelf saved by a newer Shelfish opens read-only so nothing in it is lost.',
@@ -18,6 +20,7 @@ const WHATS_NEW = {
     'On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.',
     'In the Library, moving books while only Books or only Manga are shown no longer mixes up the order of the others.',
     'Want new versions a few days early? Tick Get test versions early in About. Test versions can have bugs, and Report a problem helps fix them.',
+    'Windows open smoothly and no longer blink when something inside them changes; the X and other flat buttons are full size again; the Backups window is called Backups.',
     'Small fixes: the picture viewer\'s arrow keys keep working, messages no longer cover the Select bar, finding a cover never moves your place back (ch 120 stayed 120), and a new shelf no longer says "No backup for Infinity days".',
   ],
   '3.1.5': [
@@ -54,9 +57,37 @@ async function openAbout() {
   shelf.aboutSeen();
 }
 
+// On Windows a release with its installer can be installed from here (Update
+// now); otherwise, and always as a second way, Download opens the release page.
+const canInstall = (r) => shelf.platform === 'win32' && Boolean(r && r.installer);
+
 function updateLine(r) {
-  return `${icon('download')}Shelfish ${esc(r.latest)} is out. <button type="button" class="link-btn" data-about="download" data-url="${esc(r.url)}">Download it</button>`;
+  const page = `<button type="button" class="link-btn" data-about="download" data-url="${esc(r.url)}">${canInstall(r) ? 'see the release page' : 'Download it'}</button>`;
+  return canInstall(r)
+    ? `${icon('download')}Shelfish ${esc(r.latest)} is out. <button type="button" class="link-btn" data-about="install">Update now</button> or ${page}`
+    : `${icon('download')}Shelfish ${esc(r.latest)} is out. ${page}`;
 }
+
+// Update now: Shelfish downloads the installer, checks it, runs it and closes;
+// the installer opens it again when it's done. Your shelf isn't touched.
+async function installUpdate() {
+  const show = (html) => { about.state = html; if ($('#about').open) showAboutState(); };
+  show(`${icon('download')}Downloading the update...`);
+  if (!$('#about').open) toast('Downloading the update. Shelfish closes and opens again by itself when it is ready.');
+  const r = await shelf.installUpdate();
+  if (r.error) {
+    show(esc(r.error));
+    if (!$('#about').open) toast(r.error);
+    return;
+  }
+  show(`${icon('check-circle')}Installing. Shelfish closes and opens again by itself in a moment.`);
+  if (!$('#about').open) toast('Installing the update. Shelfish closes and opens again by itself in a moment.');
+}
+shelf.onUpdateProgress(({ done, total }) => {
+  if (!total || !$('#about').open) return;
+  about.state = `${icon('download')}Downloading the update: ${Math.round((done / total) * 100)}%`;
+  showAboutState();
+});
 
 // A test version (3.2.0-beta.1) shows the notes of the version it leads to.
 function notesFor(version) {
@@ -127,6 +158,7 @@ async function aboutClick(event) {
     else about.state = `${icon('check-circle')}You have the newest version.`;
     return showAboutState();
   }
+  if (action === 'install') return installUpdate();
   if (action === 'download') return shelf.openLink(event.target.closest('[data-url]').dataset.url);
   if (action === 'idea') {
     const url = await shelf.ideaUrl();
@@ -194,7 +226,11 @@ function updateReady(info) {
   const known = state.update && state.update.latest === info.latest;
   state.update = info;
   document.body.classList.add('update-ready');
-  if (!known) toast(`Shelfish ${info.latest} is out.`, { label: 'Download', run: () => shelf.openLink(info.url), stay: true });
+  if (!known) {
+    toast(`Shelfish ${info.latest} is out.`, canInstall(info)
+      ? { label: 'Update now', run: installUpdate, stay: true }
+      : { label: 'Download', run: () => shelf.openLink(info.url), stay: true });
+  }
 }
 shelf.onUpdate(updateReady);
 

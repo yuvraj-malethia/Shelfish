@@ -120,6 +120,11 @@ app.on('browser-window-created', (_e, win) => {
       check('gallery: no match says so', await js(`!!document.querySelector('[data-action="clear-reading-search"]')`));
       await js(`document.querySelector('[data-action="clear-reading-search"]').click(); 1`); await wait(300);
       check('gallery: Clear shows every picture again', (await shownPics()).length === all);
+      // A picture can be reached with Tab and opened with Enter (found on a real shelf, 3.2).
+      check('gallery: a picture can be reached with the keyboard', await js(`const p = document.querySelector('#view .tabsheet .pic'); p.focus(); document.activeElement === p`));
+      await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); 1`); await wait(300);
+      check('...and Enter opens it', await js(`$('#lightbox').open`));
+      await js(`$('#lightbox').close(); 1`); await wait(150);
       fs.mkdirSync(path.join(__dirname, '..', 'shots'), { recursive: true });
 
       // Deleting a picture: to the Trash, Undo, and Restore from the Trash.

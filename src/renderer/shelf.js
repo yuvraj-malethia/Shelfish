@@ -74,6 +74,7 @@ function fillShelf() {
   $('#shelf-tabs').innerHTML = flags(tabs, category, 'cat-filter',
     `<button class="flag new" data-action="new-category" title="Add a category, e.g. Bansuri or Rubik's cube">${icon('plus')}<span>New</span></button>`);
   $('#shelf-tabs .flags').scrollLeft = scroll;
+  setPlace(); // the glow follows the open category
   for (const tab of document.querySelectorAll('#shelf-tabs .flag[data-tab]:not([data-tab="all"])')) {
     tab.draggable = true;
     tab.title = 'Drag to move this category';

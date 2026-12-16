@@ -369,7 +369,7 @@ function spineBook(item, draggable) {
 function flatBook(item) {
   const { h, d } = bookBox(item);
   return `
-    <button class="flat" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
+    <button class="lying" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
       title="${esc(item.title)}${item.author ? `, ${esc(item.author)}` : ''}"><span class="spine-title cond">${esc(item.title)}</span>
       ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(bookBox(item).w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}</button>`;
 }
@@ -377,7 +377,7 @@ function flatBook(item) {
 // A spine's cover shows beside it; near the right end of a row there's no
 // room, so it shows on the left.
 function placePeek(event) {
-  const book = event.target.closest?.('.spine, .flat');
+  const book = event.target.closest?.('.spine, .lying');
   const peek = book && book.querySelector('.peek');
   if (!peek) return;
   const room = book.closest('.spines').getBoundingClientRect().right - book.getBoundingClientRect().right;
@@ -388,7 +388,7 @@ document.addEventListener('focusin', placePeek);
 
 // Spine colours come from the covers, worked out once in main.js (it reads the
 // picture) and saved on the book; a book shows its category colour until then.
-const SPINE_VERSION = '|2'; // same as store.js: a new recipe works colours out again
+const SPINE_VERSION = '|3'; // same as store.js: a new recipe works colours out again
 let spinesAsked = false;
 async function fillSpineColors(items) {
   const todo = items.filter((item) => item.image && item.spineFor !== `${item.image}${SPINE_VERSION}`);
@@ -396,7 +396,11 @@ async function fillSpineColors(items) {
   spinesAsked = true;
   const colors = await shelf.spineColors(todo.map((item) => item.id)).catch(() => ({}));
   spinesAsked = false;
-  for (const item of todo) Object.assign(item, { spineColor: colors[item.id] || '', spineFor: `${item.image}${SPINE_VERSION}` });
+  for (const item of todo) {
+    const c = colors[item.id] || {};
+    Object.assign(item, { spineColor: c.spine || '', glowColor: c.glow || '', spineFor: `${item.image}${SPINE_VERSION}` });
+  }
+  if (state.view === 'book') setPlace();
   if (state.view === 'reading' && state.readingTab === 'library' && libraryLook() === 'spines') render();
 }
 

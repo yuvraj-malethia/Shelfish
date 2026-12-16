@@ -121,7 +121,7 @@ function createDrive(store) {
     const tokens = await postForm(TOKEN, {
       client_id: GOOGLE_APP.clientId, client_secret: GOOGLE_APP.clientSecret, refresh_token: await unseal(s.refresh), grant_type: 'refresh_token',
     }).catch((err) => {
-      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? 'Google signed Shelfish out. Sign in again in Settings.' : err.message);
+      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? 'Google signed Shelfish out. Sign in again in Backups (the ... menu).' : err.message);
     });
     access = { token: tokens.access_token, expires: Date.now() + (tokens.expires_in - 60) * 1000 };
     return access.token;

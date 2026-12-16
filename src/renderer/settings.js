@@ -7,7 +7,7 @@ async function openSettings() {
   dlg.innerHTML = `
     <div class="sheet settings">
       <header class="sheet-head">
-        <h2>Settings</h2>
+        <h2>Backups</h2>
         <button type="button" class="round-btn flat" data-set="close" title="Close (Esc)">${icon('x')}</button>
       </header>
       <div class="sheet-body settings-body">
@@ -16,10 +16,12 @@ async function openSettings() {
       </div>
     </div>`;
   dlg.onclick = settingsClick;
-  dlg.showModal();
-  googleNow = await shelf.googleStatus();
-  drawBackup(await shelf.backupStatus());
+  // Fill it first, then show it: opening empty and growing looked jumpy.
+  const [google, backup] = await Promise.all([shelf.googleStatus(), shelf.backupStatus()]);
+  googleNow = google;
+  drawBackup(backup);
   drawGoogle(googleNow);
+  if (!dlg.open) dlg.showModal();
 }
 
 let googleNow = { connected: false };
@@ -82,7 +84,7 @@ function drawBackup(status) {
         ? `<p class="set-state">${icon('folder')}Only on this PC. Sign in with Google below and a copy goes to your Drive too.</p>`
         : '';
   box.innerHTML = `
-    <h3>${icon('cloud')}Backups</h3>
+    <h3>${icon('cloud')}Backup folder</h3>
     ${status.folder ? `
       <p class="set-state ok">${icon('folder')}<span class="path">${esc(status.root)}</span></p>
       ${where}

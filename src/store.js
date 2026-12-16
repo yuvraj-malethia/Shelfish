@@ -23,7 +23,7 @@ const KINDS = ['book', 'manga'];
 const UNITS = { page: 'p.', chapter: 'ch', volume: 'vol' };
 const COLOR_NAMES = ['teal', 'plum', 'amber', 'red', 'blue', 'olive', 'rose', 'slate'];
 const LOG_LIMIT = 5000;
-const SPINE_VERSION = '|2'; // bumped when the spine colour recipe changes, so colours are worked out again
+const SPINE_VERSION = '|3'; // bumped when the spine colour recipe changes, so colours are worked out again
 
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
 // Deleted things wait in the Trash this long, then go for good.
@@ -516,13 +516,17 @@ function openStore(dir, { appVersion = '' } = {}) {
     },
 
     // Fills in what the link preview found, without overwriting what the user typed.
-    // Spine colours worked out from covers ({ id: '#rrggbb' }); spineFor is the
-    // cover they came from, so a new cover gets a new colour.
+    // Colours worked out from covers ({ id: { spine, glow } }, or an old-style
+    // { id: '#rrggbb' } spine colour); spineFor is the cover they came from, so
+    // a new cover gets new colours. glow = the book page's glow (cover-tools.js).
     setSpines(colors) {
+      const hex = (c) => (/^#[0-9a-f]{6}$/.test(c) ? c : '');
       for (const [id, color] of Object.entries(colors)) {
         const item = find(id);
         if (!item) continue;
-        item.spineColor = /^#[0-9a-f]{6}$/.test(color) ? color : '';
+        const both = color && typeof color === 'object' ? color : { spine: color, glow: '' };
+        item.spineColor = hex(both.spine);
+        item.glowColor = hex(both.glow);
         item.spineFor = `${item.image}${SPINE_VERSION}`;
       }
       save();

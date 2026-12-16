@@ -40,7 +40,38 @@ function render() {
     box.setSelectionRange(typing, typing);
   }
   markOverflow();
+  setPlace();
   hintSoon();
+}
+
+// Light and dark lift a cover's colour differently: work it out again on a switch.
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setPlace());
+
+// The glow at the top of the page, and of menus and windows, takes the colour
+// of where you are: the open category on the Shelf, the cover on a book's page,
+// orange everywhere else. A tab sheet takes the colour of its open tab.
+function setPlace() {
+  const root = document.documentElement;
+  for (const sheet of document.querySelectorAll('.tabsheet')) {
+    const flag = sheet.previousElementSibling && sheet.previousElementSibling.querySelector('.flag.on');
+    const c = flag ? flag.style.getPropertyValue('--c') : '';
+    if (c) sheet.style.setProperty('--c', c);
+    else sheet.style.removeProperty('--c');
+  }
+  let place = '';
+  if (state.view === 'shelf') {
+    const flag = $('#shelf-tabs .flag.on');
+    place = flag ? flag.style.getPropertyValue('--c') : '';
+  } else if (state.view === 'book') {
+    const item = state.data.items.find((it) => it.id === state.bookId);
+    if (item) {
+      place = coverGlow(item);
+      fillSpineColors([item]); // a cover never opened in the Library gets its colours now
+    }
+  }
+  root.classList.toggle('on-book', state.view === 'book');
+  if (place) root.style.setProperty('--place', place);
+  else root.style.removeProperty('--place');
 }
 
 // Tab rows that don't fit scroll sideways; a fade on the edge says there's more.

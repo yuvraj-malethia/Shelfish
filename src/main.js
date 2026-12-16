@@ -9,9 +9,9 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createBackup } = require('./backup');
 const { createDrive } = require('./gdrive');
-const { trimEdges, spineColor } = require('./cover-tools');
+const { trimEdges, spineColor, glowColor } = require('./cover-tools');
 const { createLog } = require('./log');
-const { checkForUpdate } = require('./updates');
+const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
@@ -124,7 +124,7 @@ function start() {
   createWindow();
   if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
-  // It can be turned off in Settings, since it works inside other programs too.
+  // It can be turned off in Keyboard shortcuts, since it works inside other programs too.
   setQuickAddKey(store.getAll().settings.quickAddKey !== false);
   // Another program changed shelf.json while the app was open: show it.
   store.watch(() => {
@@ -168,13 +168,20 @@ async function announceUpdate() {
   if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
 }
 
+// A cover's two colours: the spine (main colour) and the book page's glow.
+function coverColors(bytes) {
+  if (!bytes) return { spine: '', glow: '' };
+  const spine = spineColor(bytes);
+  return { spine, glow: glowColor(bytes, spine) };
+}
+
 // A book got a new cover: work out its spine colour now (not the next time
 // Spines is opened) and tell the window.
 async function refreshSpine(id) {
   const item = store.getAll().items.find((it) => it.id === id);
   if (!item || !item.image) return;
   const bytes = await coverBytes(item.image);
-  store.setSpines({ [id]: bytes ? spineColor(bytes) : '' });
+  store.setSpines({ [id]: coverColors(bytes) });
   send('item:updated', store.getAll().items.find((it) => it.id === id));
 }
 
@@ -653,6 +660,41 @@ function registerHandlers() {
     return true;
   });
   handle('update:check', () => updateCheck());
+  // Update now (Windows): download the installer, check its fingerprint, run it
+  // quietly (it keeps the install folder, shortcuts and the shelf, which lives
+  // in AppData and is never touched by an installer) and close, so it can
+  // replace the program; it starts Shelfish again when it's done. The version
+  // is looked up again here, never taken from the page.
+  let installing = false;
+  handle('update:install', async () => {
+    if (process.platform !== 'win32') return { error: 'On this system, download the new version from its page.' };
+    if (installing) return { error: 'The update is already downloading.' };
+    installing = true;
+    try {
+      const info = await updateCheck();
+      if (info.error) return { error: info.error };
+      if (!info.newer) return { error: 'You already have the newest version.' };
+      let last = 0;
+      const got = await downloadUpdate(info, (done, total) => {
+        const now = Date.now();
+        if (now - last < 150 && done !== total) return;
+        last = now;
+        send('update:progress', { done, total });
+      });
+      if (got.error) return { error: got.error };
+      log.info('update', `installing ${info.latest}`);
+      const args = ['/S', '--updated', '--force-run'];
+      if (process.env.SHELF_UPDATE_RUN_LOG) { // tests: say what would run, run nothing
+        fs.writeFileSync(process.env.SHELF_UPDATE_RUN_LOG, JSON.stringify({ file: got.file, args }));
+        return { ok: true };
+      }
+      require('child_process').spawn(got.file, args, { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => app.quit(), 400);
+      return { ok: true };
+    } finally {
+      installing = false;
+    }
+  });
   handle('update:skip', (_e, version) => {
     store.setSetting('updateSkipped', String(version || ''));
     return true;
@@ -744,7 +786,7 @@ function registerHandlers() {
       const item = store.getAll().items.find((it) => it.id === id);
       if (!item || !item.image) continue;
       const bytes = await coverBytes(item.image);
-      colors[id] = bytes ? spineColor(bytes) : '';
+      colors[id] = coverColors(bytes);
     }
     store.setSpines(colors);
     return colors;
