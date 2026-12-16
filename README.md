@@ -12,7 +12,7 @@ with every book at its true size.
 > and decided to share it, free and open source. It's made by one person, not
 > a company, so if something breaks or feels wrong, please tell me
 > ([Report a problem](https://github.com/yuvraj-malethia/Shelfish/issues/new/choose),
-> or the **...** menu > About Shelfish > Report a problem). What it can't do
+> or **Report a problem** at the top of the **...** menu). What it can't do
 > yet is listed under [Known issues](#known-issues).
 
 ![Home in dark mode](docs/screenshots/dark-home.jpg)
@@ -68,9 +68,11 @@ or Google Drive, it offers to bring that shelf back.
   [SECURITY.md](SECURITY.md) for how it's locked down.
 - **Light**: about 165 MB of memory on a normal shelf, and quick with 5,000
   things on it.
-- **Updates**: the app checks the Releases page once a day and tells you when a new
-  version is out; About Shelfish (the **...** menu) has What's new, Check for
-  updates and Report a problem.
+- **Updates**: the app checks for a new version every few hours and tells you.
+  On Windows, **Update now** downloads it, checks its fingerprint against the
+  one GitHub published, and installs it; your shelf stays as it is.
+- **Your shelf is copied before every new version** (`shelf.json.before-3.2.0`),
+  and a shelf saved by a newer Shelfish opens read-only, so nothing is lost.
 
 > Until 2.3.0 the app was called **Shelf Bookmark**; the first start of
 > Shelfish copies that shelf over (the old folder is only read).
@@ -85,7 +87,7 @@ or Google Drive, it offers to bring that shelf back.
 - [Adding things](#adding-things)
 - [Statuses: what each one means](#statuses-what-each-one-means)
 - [Later: not now, but not never](#later-not-now-but-not-never)
-- [Reading](#reading)
+- [Books](#books)
 - [Library: your whole collection](#library-your-whole-collection)
 - [A book's page](#a-books-page)
 - [Shelf](#shelf)
@@ -122,8 +124,8 @@ long lists that make you feel behind. Shelfish does the opposite:
 
 | | |
 |---|---|
-| **Home**: tonight's pick and rows to browse | **Reading**: books and manga in progress |
-| ![Home](docs/screenshots/light-home.jpg) | ![Reading](docs/screenshots/dark-reading.jpg) |
+| **Home**: tonight's pick and rows to browse | **Books**: books and manga in progress |
+| ![Home](docs/screenshots/light-home.jpg) | ![Books](docs/screenshots/dark-reading.jpg) |
 | **Library**: every book, here as spines | **A book's page**: moments, characters, gallery |
 | ![Library spines](docs/screenshots/dark-library-spines.jpg) | ![Book page](docs/screenshots/dark-book-page.jpg) |
 | **Shelf**: everything saved, by category | **Log**: your week, a six-month calendar, finished things |
@@ -131,7 +133,11 @@ long lists that make you feel behind. Shelfish does the opposite:
 
 The dock at the bottom switches screens (keys **1 2 3 4**). Every screen has
 the same header: a big condensed title, the **...** menu and the **+** (Add)
-button. Light and dark follow Windows, or can be fixed in the menu.
+button. Light and dark follow your system, or can be fixed in the menu. Each
+place has a soft glow in its own colour: orange on Home, the category's colour
+on the Shelf, and on a book's page a colour taken from its cover.
+
+![A book's page in light mode](docs/screenshots/light-book-page.jpg)
 
 ---
 
@@ -179,10 +185,11 @@ come up on Home.
 - **Copy a link, press N** (or **+**, or a drawer's **+ Add** on the Shelf):
   the link is already filled in. If it's already on your shelf, the box opens
   empty and says so.
-- **Ctrl+Alt+S from any app** while Shelf is open: adds the copied link, or a
-  screenshot you just took with Win+Shift+S.
-- **Ctrl+V** in Shelf: a copied screenshot becomes an item; a copied link opens
-  Add.
+- **Ctrl+Alt+S from any app** while Shelfish is open: adds the copied link, or a
+  screenshot you just took with Win+Shift+S. It can be turned off in Keyboard
+  shortcuts (the ... menu), since it works inside other programs too.
+- **Ctrl+V** in Shelfish: a copied screenshot becomes an item; a copied link opens
+  Add. A copied chapter link of a manga you already track counts as saved.
 - **Drop** a file (PDF, picture) or a link from the browser onto the window.
 - **The link fills itself in**: title, picture, site name and description are
   read from the page (YouTube and Vimeo through oEmbed).
@@ -192,16 +199,16 @@ come up on Home.
 - **Category and length are guessed**, until you pick them yourself:
   - from the address (YouTube -> Watch, a podcast -> Listen, a course -> Learn,
     Dribbble/Figma -> Web design, and so on);
-  - **from the title's words**: "How to learn **Japanese** so FAST" goes to your
-    Japanese category, not Learn. Names of categories you made count most;
+  - **from the title's words**: "Your first **guitar** chords" goes to your
+    Guitar category, not Learn. Names of categories you made count most;
     built-in names like "learn" or "watch" count little (they're everyday
     words); words you've used in a category before count too, but only once
     they appear in two or more things there. When it isn't clear, it guesses
-    nothing. It says what it guessed ("Put in Japanese, going by the title").
-  - Adding inside a category (a drawer's + Add, Reading's Add) keeps that
+    nothing. It says what it guessed ("Put in Guitar, going by the title").
+  - Adding inside a category (a drawer's + Add, Books' Add) keeps that
     category, whatever the link looks like.
-- **Paste your list** (Reading screen) adds many books or manga at once, one
-  per line. See [Reading](#reading).
+- **Paste your list** (Books screen) adds many books or manga at once, one
+  per line. See [Books](#books).
 - **Import bookmarks** (... menu): from Chrome, Edge, Brave, Vivaldi, Opera,
   Yandex, Firefox and its cousins on this PC, or a bookmarks .html file. Tick
   the folders to bring in (links already on your shelf are left out), then
@@ -218,11 +225,11 @@ come up on Home.
 
 | Status | Means | Where it shows |
 |---|---|---|
-| **Want to** | You'd like to get to it. For books: **Up next**, decided to read after the current one | Home, Shelf (Not done), Reading (Up next), Library |
-| **In progress** | Started | Home (Keep going), Shelf, Reading, Library |
+| **Want to** | You'd like to get to it. For books: **Up next**, decided to read after the current one | Home, Shelf (Not done), Books (Up next), Library |
+| **In progress** | Started | Home (Keep going), Shelf, Books, Library |
 | **Done** | Finished | Shelf (Done), Library, Log |
 | **Reference** | A bookmark you keep, nothing to do (docs, a cheat sheet) | Shelf (Reference) only; never on Home |
-| **Not now** | A book you have and aren't reading now; never started, or paused part-way (it keeps your page). Books and manga only | Library only; never on Home, Reading or Not done. **Continue reading** brings it back |
+| **Not now** | A book you have and aren't reading now; never started, or paused part-way (it keeps your page). Books and manga only | Library only; never on Home, In progress or Not done. **Continue reading** brings it back |
 
 Change a status from the chip on any card, the Book page, or Edit. A finished
 card has a **Not done** quick action for a mis-click: it goes back to In
@@ -243,12 +250,19 @@ For "I want to watch this, but I'm studying for two days":
   that's switched off for Home (but never from a hidden one).
 - Opening it, finishing it, or making it a Reference clears the day.
 
-## Reading
+## Books
 
-![Reading](docs/screenshots/light-reading.jpg)
+![Books](docs/screenshots/light-reading.jpg)
 
-Your books and manga in progress (**Reading now**) and **Up next**, with real
-covers. Filter **All / Books / Manga** at the top right.
+Three tabs: **In progress** (your books and manga being read, then **Up
+next**), **Library** and **Gallery**. Filter **All / Books / Manga** at the top
+right.
+
+- **Search** (or press /) finds a book or manga by title or author as you
+  type, in every tab. In the Gallery it also finds pictures by chapter or
+  caption ("ch 162").
+
+  ![Search in Books](docs/screenshots/dark-books-search.jpg)
 
 - **The ribbon** on each cover is your place: its length is how far you are
   (when the total is known; a series still running gets a medium length), the
@@ -342,8 +356,9 @@ pocket book really stands smaller than a hardback.
 
 **Drag books** to arrange them (in Your order). In By year a finished book can
 be dragged onto another year's shelf, which changes its "Finished in" year
-(with Undo). A book never moves between a year and Reading now / Up next / On
-my shelf by dragging; that's its status.
+(with Undo). A book never moves between a year and Reading now / Up next / Not
+now by dragging; that's its status. Dragging with Books or Manga picked only
+swaps the books you see, so the hidden ones keep their places.
 
 ## A book's page
 
@@ -363,8 +378,8 @@ Click any cover.
     ![Characters](docs/screenshots/dark-book-characters.jpg)
   - **Gallery**: manga panels and pages you saved, grouped by chapter. Paste a
     screenshot (Ctrl+V) or drop pictures on the page. Hover one to edit its
-    chapter and caption or delete it; click one to see it big (arrow keys for
-    the next one, click around it to close).
+    chapter and caption or delete it; click one (or Tab to it and press Enter)
+    to see it big (arrow keys for the next one, click around it to close).
 
     ![Book gallery](docs/screenshots/dark-book-gallery.jpg)
 - **Cover, size and colour** (the small button under the cover) opens a card
@@ -374,7 +389,7 @@ Click any cover.
 
   ![Cover, size and colour card](docs/screenshots/dark-book-cover-size-colour.jpg)
 
-The Reading screen's **Gallery** tab shows every saved panel and page, one
+The Books screen's **Gallery** tab shows every saved panel and page, one
 section per book, in chapter order:
 
 ![Gallery](docs/screenshots/dark-gallery.jpg)
@@ -471,7 +486,7 @@ A link's Edit looks the same without the book parts:
 
 ## Backups
 
-![Settings](docs/screenshots/dark-settings.jpg)
+![Backups](docs/screenshots/dark-backups.jpg)
 
 All in **Backups** (the ... menu).
 
@@ -483,7 +498,7 @@ All in **Backups** (the ... menu).
   drive works). If a backup fails or hasn't run for 7 days, Shelfish says so.
   **Restore** puts your shelf back from any day's copy (your
   shelf as it was is kept aside first).
-- **Google Drive, no app needed**: **Sign in with Google** in Settings, and a
+- **Google Drive, no app needed**: **Sign in with Google** in Backups, and a
   copy goes to your own Drive every day Shelfish is open (folder "Shelfish
   backups", newest 30 kept, pictures uploaded once). Shelfish can only see
   the files it makes there (Google's `drive.file` permission). **Restore**
@@ -499,8 +514,8 @@ All in **Backups** (the ... menu).
 - **Undo** after a ribbon tap, a status change, a move, a deleted item, a
   Later, or dragging a book to another year.
 - **The Trash** (... menu): whatever you delete (links, books, files,
-  imported bookmarks) waits there for 30 days with its notes, pictures and
-  place. **Restore** puts it back as it was; **Delete for good** and **Empty
+  imported bookmarks, and a book's pictures, moments and characters) waits
+  there for 30 days with its notes, pictures and place. **Restore** puts it back as it was; **Delete for good** and **Empty
   the Trash** ask first. After 30 days it goes by itself.
 
   ![Trash](docs/screenshots/dark-trash.jpg)
@@ -510,14 +525,20 @@ All in **Backups** (the ... menu).
   keeps following your chapter.
 - **Light**: no GPU process (about half the memory), no tray icon; closing the
   window quits the app, so Ctrl+Alt+S works only while it's open.
+- **Hints**: a few small bubbles point at things the first time you meet
+  them. Each one shows once, ever.
+- **The ... menu** in three groups: your shelf, your data, and help, with
+  **Report a problem** in orange. If something goes wrong in the app,
+  Shelfish offers to report it (once per start).
+
+  ![The ... menu](docs/screenshots/dark-menu.jpg)
 - **No emoji, no clutter**: one orange accent, condensed caps titles,
   everything clickable is a button with a clear border.
-- **First launch**: if the original Shelf app is on this PC
-  (`%APPDATA%\Shelf`), its shelf is copied, read only, once. On a new PC or
-  another Windows account there's nothing to copy: four welcome cards explain
-  the app, and the last one asks **Start empty** or **Keep the examples** (a
-  few example links and the web design guide). "How Shelf works" in the ...
-  menu shows the cards again.
+- **First launch**: a few welcome cards explain the app, and the last one asks
+  **Start empty** or **Keep the examples** (a few example links and a book).
+  Every empty screen shows what will go there and how to start ("Copy a link,
+  then press + or Ctrl+V"). "How Shelfish works" in the ... menu shows the
+  cards again. A new shelf starts in dark mode.
 - **Updating never resets your shelf**: your data lives in
   `%APPDATA%\Shelfish`, outside the app, so installing a newer version
   keeps everything; the welcome only appears when there's no shelf at all.
@@ -526,24 +547,30 @@ All in **Backups** (the ... menu).
 
 | Key | Does |
 |---|---|
-| 1 2 3 4 | Home, Reading, Shelf, Log |
+| 1 2 3 4 | Home, Books, Shelf, Log |
 | N | Add (uses a copied link) |
 | Ctrl+V | Add a copied screenshot or link (on a Book page: a gallery picture) |
 | Space | Another card (Home) |
 | Enter | Open the card (Home) |
 | D / E / L | Done / Edit / Later (Home) |
-| / | Search the Shelf |
+| / | Search (the Shelf, or Books when you're there) |
 | Ctrl+click | Start selecting on the Shelf (then click, Shift+click, Ctrl+A, Delete) |
 | Esc | Close a menu, card or dialog; back from a Book page |
 | Ctrl+Enter | Save in Add / Edit, and a folder in the bookmarks sorter |
 | 1-9 | Bookmarks sorter: put the ticked links in that category |
-| Ctrl+Alt+S | Add from any app (while Shelf is open) |
+| Ctrl+Alt+S | Add from any app (while Shelfish is open; can be turned off in Keyboard shortcuts) |
 
 ## Install and update
 
 The installer is on the [Releases page](https://github.com/yuvraj-malethia/Shelfish/releases/latest)
-(see [Get it](#get-it)). To update, download the new one and run it over the
-old: your shelf is kept. Shelfish tells you when there is a new version.
+(see [Get it](#get-it)). Shelfish tells you when there is a new version; on
+Windows, **Update now** (in the message or in About) downloads it, checks it
+and installs it, then opens Shelfish again. You can also download the new
+installer and run it over the old one. Either way your shelf is kept.
+
+**Test versions early**: tick "Get test versions early" in About to be offered
+pre-releases (marked beta) before everyone else. Leave it off for only the
+finished versions.
 
 To uninstall: Windows Settings > Apps > Shelfish. Your shelf stays in
 `%APPDATA%\Shelfish` until you delete that folder yourself.
@@ -555,7 +582,7 @@ npm install
 npm run dist
 ```
 
-Then run `dist\Shelfish Setup <version>.exe`, or `npm start` to run from
+Then run `dist\Shelfish-Setup.exe`, or `npm start` to run from
 source.
 
 **Releases** are built by GitHub: push a tag that matches the version
@@ -592,7 +619,7 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Ctrl+Alt+S** from other apps works on X11 desktops; most Wayland
   desktops don't let apps listen for keys outside their window.
 - Updates: Shelfish tells you when a new version is out; download the new
-  AppImage, .deb or .pacman the same way.
+  AppImage, .deb or .pacman the same way (Update now is Windows only).
 
 The Linux builds aren't code-signed (Linux doesn't ask for it). A Mac
 version may come later.
@@ -603,6 +630,11 @@ version may come later.
   previous version kept as `shelf.json.bak`) and `files\` (covers, screenshots,
   PDFs, gallery pictures), plus `logs\shelfish.log` (errors only, never your
   items).
+- The first start of every new version copies `shelf.json` to
+  `shelf.json.before-<version>` first (the newest three are kept), so you can
+  always go back.
+- A shelf saved by a newer version of Shelfish (for example after a restore)
+  opens **read-only**: you can look, but nothing is written until you update.
 - Writes go to a temporary file first, then replace the old one; an unreadable
   file is set aside as `.broken-<time>` and the backup is used.
 - The ... menu has **Export**, **Import** and **Show data file**. Exports hold
@@ -624,7 +656,8 @@ version may come later.
   the cloud folder you back up to, your
   own Google Drive if you sign in (only files Shelfish made; see the
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
-  and GitHub for Check for updates (once a day, nothing about you is sent).
+  and GitHub for updates (every few hours, nothing about you is sent; Update
+  now downloads the installer from GitHub).
 - Report a problem copies a few lines (version, Windows version, recent
   errors) for you to paste; Shelfish never sends them itself.
 
@@ -656,17 +689,19 @@ src/store.js          shelf.json + files/: load/normalise, saveItem rules, notes
 src/seed.js           item defaults (makeItem), starter categories, default settings, upgrades
 src/preview.js        a page's title and picture (<meta> tags; oEmbed for YouTube/Vimeo)
 src/covers.js         cover search (Apple Books, AniList, Open Library) and download
-src/cover-tools.js    trim a cover's white margin; a cover's main colour for its spine
+src/cover-tools.js    trim a cover's white margin; a cover's colours for its spine and its page glow
+src/bookmarks.js      read bookmarks from browsers on this PC (Chromium family, Firefox family)
+src/edition.js        "Shelfish Test", a separate copy for trying things as a new user
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
 src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out
 src/google-app.js     Shelfish's Google client: not in the public code; release builds add it
 src/log.js            the error log (logs\shelfish.log)
-src/updates.js        Check for updates (GitHub releases)
+src/updates.js        Check for updates (GitHub releases, test versions) and Update now (download + sha512 check)
 src/renderer/
   index.html          the page shell and dialogs
   app.js              state, navigation, every click (data-action), keys, drop/paste
   home.js             the deal, rows, Later menu, weekly goal
-  reading.js          Reading, Library (sizes, looks, spines, View menu), Gallery,
+  reading.js          Books: In progress, Library (sizes, looks, spines, View menu), Gallery,
                       steppers, drag to arrange, Paste your list, lookFields()
   book.js             a book's page: moments, characters, gallery, viewer, the look card
   shelf.js            drawers, flags, per-category status filter, search, list view,
@@ -675,7 +710,10 @@ src/renderer/
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
-  settings.js         Drive, backup folder
+  settings.js         the Backups window: backup folder, Google Drive
+  about.js            About, What's new, updates, Report a problem
+  welcome.js          the welcome cards (How Shelfish works)
+  hints.js            one-time hint bubbles
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
   styles.css          the whole look (light and dark)
@@ -692,8 +730,9 @@ archive/              earlier versions of changed files (not in git)
 { version, categories: [...], items: [...], log: [...], settings: {...}, trash: [...] }
 ```
 
-`trash` holds deleted items, whole, plus `deletedAt`; ones older than 30
-days are dropped when the shelf loads.
+`trash` holds deleted items, whole, plus `deletedAt`, and deleted parts of a
+book (`part: 'note' | 'character'`, with `itemId` and the `entry`); ones older
+than 30 days are dropped when the shelf loads.
 
 **Item** (defaults in `seed.js` `makeItem`; only fields in `EDITABLE` in
 `store.js` can be changed through `saveItem`):
@@ -715,8 +754,8 @@ days are dropped when the shelf loads.
 | `later` | `YYYY-MM-DD` put off until (Later) |
 | `size` | `{ h, w, d }` in cm, or null |
 | `color` | your own `#rrggbb` for the spine/cover, or '' |
-| `spineColor`, `spineFor` | the cover's colour and the cover (plus recipe version) it came from |
-| `order`, `shelfOrder`, `libraryOrder` | drag positions on Reading, a Shelf category, the Library (0 = not moved) |
+| `spineColor`, `glowColor`, `spineFor` | the cover's main colour (spine), the colour its page glows in, and the cover (plus recipe version) they came from |
+| `order`, `shelfOrder`, `libraryOrder` | drag positions on Books (In progress), a Shelf category, the Library (0 = not moved) |
 | `notes[]` | `{ id, at, kind: quote/favorite/note/panel, text, where, photo }` |
 | `characters[]` | `{ id, at, name, about, where, photo }` |
 | `inbox` | arrived from the phone and not looked at yet |
@@ -730,7 +769,8 @@ count as activity for the goal and calendar.
 **Settings**: `theme`, `shelfViews` (grid/list per category), `weeklyGoal`,
 `libraryLook` (`years`/`shelf`/`spines`), `librarySort`, `libraryShow`
 (`all`/`read`/`reading`/`unread`), `libraryPiles`, `window` (bounds +
-maximized), `laterReminded`, `telegram`, `backup`, `google` (the sealed
+maximized), `laterReminded`, `hints` (seen), `quickAddKey` (Ctrl+Alt+S on),
+`betaUpdates`, `lastRun` (version of the last start), `telegram`, `backup`, `google` (the sealed
 Google sign-in, email, uploaded files). (`gdrive`, the old sign-in that needed
 your own Google key, is dropped on load since 2.5.0.)
 
@@ -775,6 +815,12 @@ through it), then checks your real `shelf.json` was not touched.
 `npm test -- week` runs only the files whose name contains "week";
 `npm test -- --mine` runs on a copy of your own shelf instead.
 `first-run-test.js` uses empty folders, as on a brand-new PC.
+The `full-*-test.js` files click every button in the app like a person would,
+and `zz-coverage-test.js` fails if any button, menu entry or key has no test.
+`layout-test.js` opens every screen and window at three window sizes, light
+and dark, and fails on anything cut off, covered, too small or sticking out.
+`drill-test.js` backs up a full shelf, restores it on a "new PC" and compares
+every file.
 `speed-test.js` fills the shelf with 5,000 things and 20,000 log entries and
 fails if a screen takes over 1.5 s to draw, search over 0.4 s (three times that
 on GitHub, whose shared machines sometimes stall), or the app
@@ -795,6 +841,8 @@ ones I know about. If you find another, please
   Restore. Sync is planned.
 - **Ctrl+Alt+S only works while Shelfish is open**, and on Linux only on X11
   desktops (most Wayland desktops don't allow it).
+- **Update now is Windows only.** On Linux, download the new version the same
+  way as the first time.
 - **Some books don't find a cover or page count**, mostly rare or local
   editions. Use Paste picture and type the pages yourself.
 - **A manga link follows your chapter number**, which works on most reading
@@ -824,6 +872,23 @@ open an issue first, and on your first pull request a bot asks you to sign the
 
 ## Version history
 
+- **3.2.0**: a new look (warmer light mode, orange for what you pick, a soft
+  glow in the colour of where you are; a book's page glows in its cover's
+  colour; dark mode too). **Update now** on Windows: downloaded, checked and
+  installed from the app. Reading is now **Books**, with **search** (also by
+  chapter or caption in the Gallery). Deleted pictures, moments and characters
+  go to the **Trash**. Your shelf is copied before every new version, and a
+  shelf from a newer version opens read-only. A tidier ... menu with **Report a
+  problem**, and an offer to report when something goes wrong. Empty screens
+  show how to start; hints show once, ever; Ctrl+Alt+S can be turned off; test
+  versions early (beta). Fixes: windows no longer blink, full-size close
+  buttons, the Library keeps hidden books in place when you reorder, the
+  picture viewer's arrow keys keep working, a cover search never moves your
+  place back, Gallery pictures work with the keyboard.
+- **3.1.5**: fixes from first use on another PC: a new category made in Add
+  gets the item; Edit categories won't delete a category whose name you
+  cleared; a copied chapter link of a manga you track counts as saved; the
+  first start fills a big screen; new shelves start in dark mode.
 - **3.1.4**: a new version is hard to miss: Shelfish checks every 6 hours,
   the message stays until you close it, and the ... button gets an orange dot.
   Smoother screens: pages and the dock no longer shift when a scrollbar

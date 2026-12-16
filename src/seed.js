@@ -160,7 +160,7 @@ function defaultSettings() {
     welcomeSeen: false, // the welcome was answered once; an untouched shelf without it gets the welcome
     appMenuAsked: false, // Linux AppImage: asked once to add Shelfish to the app menu (main.js offerAppMenu)
     betaUpdates: false, // About -> "Get test versions early": also offer pre-releases (updates.js)
-    quickAddKey: true, // Settings: Ctrl+Alt+S works from any app while Shelfish is open (main.js)
+    quickAddKey: true, // Keyboard shortcuts: Ctrl+Alt+S works from any app while Shelfish is open (main.js)
     hints: [], // one-time hints already seen (hints.js); '*' = all, for a shelf that was in use before them
     telegram: { token: '', bot: '', chatId: 0, offset: 0 },
     backup: { folder: '', keep: 30, last: '', lastAt: '', error: '' },
