@@ -452,7 +452,7 @@ const MENU = [
   ['refresh', 'refresh', t('menu.refresh')],
   ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
-  ['settings', 'gear', t('menu.settings')],
+  ['settings', 'vault', t('menu.settings')],
   ['export', 'download', t('menu.export')],
   ['import', 'upload', t('menu.import')],
   ['folder', 'folder', t('menu.folder')],

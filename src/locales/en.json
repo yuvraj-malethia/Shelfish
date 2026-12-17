@@ -556,7 +556,7 @@
     "backupFailed": "Your daily backup didn't work: {error}",
     "noBackup": "No backup for {count} days.",
     "readOnly": "This shelf was saved by a newer version of Shelfish, so this version only shows it: changes you make here are not saved. Update Shelfish to keep working on it.",
-    "openSettings": "Open Settings",
+    "openSettings": "Open Backups",
     "googleOut": "Google signed Shelfish out, so Drive backups have stopped."
   },
   "menu": {

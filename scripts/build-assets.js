@@ -67,6 +67,7 @@ const ICONS = {
   quote: ['quotes', 'bold'],
   camera: ['camera', 'bold'],
   gear: ['gear-six', 'bold'],
+  vault: ['vault', 'bold'], // Backups: kept safe
   telegram: ['telegram-logo', 'bold'],
   google: ['google-drive-logo', 'bold'],
   cloud: ['cloud-arrow-up', 'bold'],
