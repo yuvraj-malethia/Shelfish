@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, VERSION: FORMAT } = require('./seed');
+const { t } = require('./renderer/i18n.js');
 
 // Fields the UI is allowed to set on an item. Everything else (dates, counts)
 // is managed here.
@@ -112,10 +113,11 @@ function openStore(dir, { appVersion = '' } = {}) {
   // deletedAt }. No title/url/file on purpose: an older Shelfish skips such
   // entries instead of turning them into odd items.
   function trashPart(item, part, entry) {
-    const what = part === 'character' ? entry.name || 'A character'
-      : entry.kind === 'panel' ? 'Picture' : entry.kind === 'quote' ? 'Quote' : entry.kind === 'favorite' ? 'Favourite chapter' : 'Note';
+    const what = part === 'character' ? entry.name || t('trashPart.character')
+      : entry.kind === 'panel' ? t('trashPart.picture') : entry.kind === 'quote' ? t('trashPart.quote') : entry.kind === 'favorite' ? t('trashPart.favorite') : t('trashPart.note');
     const where = entry.where ? `, ${entry.where}` : '';
-    data.trash.unshift({ id: entry.id, part, itemId: item.id, label: `${what} from ${item.title || 'a book'}${where}`, entry, deletedAt: new Date().toISOString() });
+    const label = t('trashPart.label', { what, title: item.title || t('trashPart.aBook'), where });
+    data.trash.unshift({ id: entry.id, part, itemId: item.id, label, entry, deletedAt: new Date().toISOString() });
   }
 
   let batching = false; // updateItems: one write at the end, not one per item
@@ -241,7 +243,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     addPhoto(bytes, ext) {
       const d = new Date();
       const two = (n) => String(n).padStart(2, '0');
-      const fileName = `Phone photo ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}${ext}`;
+      const fileName = `Phone photo ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}${ext}`; // text-ok: a file name / a header
       const name = storedName(fileName);
       fs.writeFileSync(path.join(filesDir, name), bytes);
       return { file: name, fileName };
@@ -320,7 +322,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     addImage(pngBuffer) {
       const d = new Date();
       const two = (n) => String(n).padStart(2, '0');
-      const fileName = `Screenshot ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.png`;
+      const fileName = `Screenshot ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.png`; // text-ok: a file name / a header
       const name = storedName(fileName);
       fs.writeFileSync(path.join(filesDir, name), pngBuffer);
       return { file: name, fileName };

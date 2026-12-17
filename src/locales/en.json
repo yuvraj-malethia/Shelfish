@@ -962,5 +962,93 @@
     "addN": "Add {count}",
     "added": "Added {count}. Finding covers...",
     "noCover": "No cover found for {count}. Edit one: Cover finds more, or pick a colour."
+  },
+  "main": {
+    "testNoUpdate": "This is Shelfish Test, a copy for trying things out: it does not update.",
+    "appMenuAdd": "Add to app menu",
+    "notNow": "Not now",
+    "appMenuAsk": "Add Shelfish to your app menu?",
+    "appMenuDetail": "Then you open it from the menu like any other app, without the terminal. The menu points at this file, so keep Shelfish.AppImage where it is.",
+    "appMenuDone": "Shelfish is in your app menu now.",
+    "appMenuFailed": "Shelfish couldn't add itself to the app menu.",
+    "deleteTitle": "Delete for good",
+    "deleteOne": "Delete \"{title}\" for good?",
+    "deleteN": {
+      "one": "Delete {count} thing for good?",
+      "other": "Delete {count} things for good?"
+    },
+    "cantUndo": "This can't be undone.",
+    "deleteButton": "Delete for good",
+    "cancel": "Cancel",
+    "addPictures": "Add pictures",
+    "pictures": "Pictures",
+    "backupGone": "That backup is gone.",
+    "restoreTitle": "Restore your shelf from a backup",
+    "backupFile": "Shelf backup (shelf.json)",
+    "notBackup": "That file is not a Shelf backup.",
+    "restore": "Restore",
+    "replaceAsk": "Replace your shelf with this backup?",
+    "replaceDetail": "{count} things, from {day}. Your shelf as it is now is kept first, as a copy in the data folder (shelf.json.before-restore-...).",
+    "noDriveBackup": "No Shelfish backup in this Google Drive yet.",
+    "replaceDriveAsk": "Replace your shelf with the newest copy in Google Drive?",
+    "picturesFailed": "Could not download your pictures: {error}",
+    "chooseFolder": "Choose where backups go (a USB drive, or a OneDrive or Google Drive folder)",
+    "chooseBookmarks": "Choose a bookmarks file exported from your browser",
+    "bookmarksFilter": "Bookmarks",
+    "updateOtherSystem": "On this system, download the new version from its page.",
+    "updateBusy": "The update is already downloading.",
+    "newest": "You already have the newest version.",
+    "attach": "Attach a file",
+    "choosePicture": "Choose a picture",
+    "export": "Export your shelf",
+    "import": "Import a shelf export",
+    "notJson": "That file is not valid JSON.",
+    "fileMissing": "That file is missing (maybe it was in an old backup).",
+    "runsPrograms": "Files that run programs are shown in their folder, not opened."
+  },
+  "updates": {
+    "noPage": "No release page is set up.",
+    "noReleases": "No releases to check against yet.",
+    "busy": "GitHub is busy right now, so the check couldn't finish. Try again in an hour.",
+    "error": "GitHub couldn't answer right now (error {status}). Try again later.",
+    "offline": "Couldn't reach GitHub. Check your internet connection and try again.",
+    "cantInstall": "This version can't be installed from here. Use Download instead.",
+    "sendFailed": "GitHub couldn't send the update (error {status}). Try again later.",
+    "noFingerprint": "The update has no fingerprint to check it with, so it wasn't installed. Use Download instead.",
+    "mismatch": "The download didn't match its fingerprint, so it was deleted and not installed. Try again, or use Download.",
+    "stopped": "The download stopped. Check your internet connection and try again."
+  },
+  "google": {
+    "answered": "Google answered {status}",
+    "pageDone": "Shelfish is connected to your Google Drive. You can close this tab.",
+    "pageCancelled": "Sign-in was cancelled. Close this tab and try again in Shelfish.",
+    "cancelled": "You cancelled the sign-in.",
+    "notFinished": "Sign-in did not finish.",
+    "timedOut": "Sign-in timed out. Try again.",
+    "notSignedIn": "Not signed in to Google.",
+    "signedOut": "Google signed Shelfish out. Sign in again in Backups (the ... menu).",
+    "driveAnswered": "Drive answered {status}",
+    "offline": "No internet. Trying again within the hour.",
+    "notBuilt": "This copy of Shelfish was built without Google sign-in.",
+    "noStay": "Google did not allow Shelfish to stay signed in. Try again."
+  },
+  "trashPart": {
+    "character": "A character",
+    "picture": "Picture",
+    "quote": "Quote",
+    "favorite": "Favourite chapter",
+    "note": "Note",
+    "aBook": "a book",
+    "label": "{what} from {title}{where}"
+  },
+  "preview": {
+    "by": "By {author}"
+  },
+  "bookmarks": {
+    "folder": "Bookmarks",
+    "menu": "Bookmarks Menu",
+    "toolbar": "Bookmarks Toolbar",
+    "other": "Other Bookmarks",
+    "mobile": "Mobile Bookmarks"
   }
 }

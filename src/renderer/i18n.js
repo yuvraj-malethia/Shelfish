@@ -79,7 +79,12 @@
   }
 
   const api = { t, textGroup, setWords, translatePage, dateLocale, language: () => lang };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+    // On the PC side English is ready from the start (updates.js, backup.js...
+    // can be used before main.js picks the language, e.g. in tests).
+    try { setWords({ lang: 'en', english: require('../locales/en.json') }); } catch { /* no words file: names are shown */ }
+  }
   else {
     Object.assign(root, api);
     if (root.shelf && root.shelf.words) setWords(root.shelf.words);

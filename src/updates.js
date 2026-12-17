@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const pkg = require('../package.json');
+const { t } = require('./renderer/i18n.js');
 
 // The GitHub repo to ask. electron-builder leaves "build" out of the
 // package.json inside the installed app, so the installed app reads the
@@ -27,7 +28,7 @@ function repoOf(p) {
   return HOME_REPO;
 }
 
-const HOME_REPO = { owner: 'yuvraj-malethia', repo: 'Shelfish' };
+const HOME_REPO = { owner: 'yuvraj-malethia', repo: 'Shelfish' }; // text-ok: the repo
 
 const publish = repoOf(pkg);
 
@@ -67,23 +68,23 @@ function newer(a, b) {
 // releases/latest, which GitHub never points at a pre-release.
 async function checkForUpdate({ beta = false } = {}) {
   const current = pkg.version;
-  if (!publish.owner || !publish.repo) return { current, error: 'No release page is set up.' };
+  if (!publish.owner || !publish.repo) return { current, error: t('updates.noPage') };
   try {
     const api = process.env.SHELF_UPDATE_API || 'https://api.github.com';
     const res = await net.fetch(`${api}/repos/${publish.owner}/${publish.repo}/releases${beta ? '?per_page=20' : '/latest'}`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Shelfish' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Shelfish' }, // text-ok: a header
     });
-    if (res.status === 404) return { current, error: 'No releases to check against yet.' };
+    if (res.status === 404) return { current, error: t('updates.noReleases') };
     // GitHub answers 403 / 429 when it has been asked too often from this
     // internet connection: nothing is wrong with the app, so say so plainly.
-    if (res.status === 403 || res.status === 429) return { current, error: 'GitHub is busy right now, so the check couldn\'t finish. Try again in an hour.' };
-    if (!res.ok) return { current, error: `GitHub couldn't answer right now (error ${res.status}). Try again later.` };
+    if (res.status === 403 || res.status === 429) return { current, error: t('updates.busy') };
+    if (!res.ok) return { current, error: t('updates.error', { status: res.status }) };
     let release = await res.json();
     if (beta) {
       // The newest published one, test version or not.
       const tagged = (Array.isArray(release) ? release : []).filter((r) => r && !r.draft && r.tag_name);
       release = tagged.reduce((best, r) => (!best || newer(r.tag_name, best.tag_name) ? r : best), null);
-      if (!release) return { current, error: 'No releases to check against yet.' };
+      if (!release) return { current, error: t('updates.noReleases') };
     }
     const latest = String(release.tag_name || '').replace(/^v/i, '');
     // Only ever open the project's own release pages.
@@ -91,7 +92,7 @@ async function checkForUpdate({ beta = false } = {}) {
     const safeUrl = url.startsWith(`https://github.com/${publish.owner}/${publish.repo}/`) ? url : '';
     return { current, latest, url: safeUrl, newer: Boolean(latest && safeUrl && newer(latest, current)), test: Boolean(release.prerelease), installer: installerOf(release) };
   } catch (err) {
-    return { current, error: 'Couldn\'t reach GitHub. Check your internet connection and try again.' };
+    return { current, error: t('updates.offline') };
   }
 }
 
@@ -134,18 +135,18 @@ function sha512Of(yml) {
 // A file that doesn't match the fingerprint is deleted, never run.
 async function downloadUpdate(info, onProgress = () => {}) {
   const inst = info && info.installer;
-  if (!inst || !safeDownload(inst.exe) || !safeDownload(inst.yml)) return { error: 'This version can\'t be installed from here. Use Download instead.' };
+  if (!inst || !safeDownload(inst.exe) || !safeDownload(inst.yml)) return { error: t('updates.cantInstall') };
   const dir = path.join(os.tmpdir(), 'shelfish-update');
   try {
-    const ymlRes = await net.fetch(inst.yml, { headers: { 'User-Agent': 'Shelfish' } });
-    if (!ymlRes.ok) return { error: `GitHub couldn't send the update (error ${ymlRes.status}). Try again later.` };
+    const ymlRes = await net.fetch(inst.yml, { headers: { 'User-Agent': 'Shelfish' } }); // text-ok: a header
+    if (!ymlRes.ok) return { error: t('updates.sendFailed', { status: ymlRes.status }) };
     const want = sha512Of(await ymlRes.text());
-    if (!want) return { error: 'The update has no fingerprint to check it with, so it wasn\'t installed. Use Download instead.' };
+    if (!want) return { error: t('updates.noFingerprint') };
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `Shelfish-Setup-${String(info.latest).replace(/[^\w.-]/g, '')}.exe`);
-    const res = await net.fetch(inst.exe, { headers: { 'User-Agent': 'Shelfish' } });
-    if (!res.ok || !res.body) return { error: `GitHub couldn't send the update (error ${res.status}). Try again later.` };
+    const res = await net.fetch(inst.exe, { headers: { 'User-Agent': 'Shelfish' } }); // text-ok: a header
+    if (!res.ok || !res.body) return { error: t('updates.sendFailed', { status: res.status }) };
     const total = Number(res.headers.get('content-length')) || 0;
     const hash = crypto.createHash('sha512');
     const out = fs.createWriteStream(file);
@@ -162,12 +163,12 @@ async function downloadUpdate(info, onProgress = () => {}) {
     await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
     if (hash.digest('base64') !== want) {
       fs.rmSync(dir, { recursive: true, force: true });
-      return { error: 'The download didn\'t match its fingerprint, so it was deleted and not installed. Try again, or use Download.' };
+      return { error: t('updates.mismatch') };
     }
     return { file };
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });
-    return { error: 'The download stopped. Check your internet connection and try again.' };
+    return { error: t('updates.stopped') };
   }
 }
 

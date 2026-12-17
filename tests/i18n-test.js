@@ -23,12 +23,17 @@ const ALL = [...SCREEN_FILES, ...MAIN_FILES, path.join(RENDERER, 'index.html')];
 
 const en = JSON.parse(fs.readFileSync(path.join(root, 'src', 'locales', 'en.json'), 'utf8'));
 
+// A plural is an object holding only plural forms (a group may have a
+// sentence called "other", like common.other).
+const FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
+const isPlural = (v) => v && typeof v === 'object' && !Array.isArray(v) && 'other' in v && Object.keys(v).every((k) => FORMS.includes(k));
+
 // Every name in the English file, with its sentence.
 const names = new Map();
 (function walk(node, prefix) {
   for (const [k, v] of Object.entries(node)) {
     const name = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !Array.isArray(v) && !('other' in v)) walk(v, name);
+    if (v && typeof v === 'object' && !Array.isArray(v) && !isPlural(v)) walk(v, name);
     else names.set(name, v);
   }
 })(en, '');
@@ -56,14 +61,13 @@ check('every sentence in en.json is used', !unused.length, unused.slice(0, 20).j
 // Sentences are well formed.
 const bad = [];
 for (const [name, v] of names) {
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    if (typeof v.one !== 'string' || typeof v.other !== 'string') bad.push(`${name}: a plural needs "one" and "other"`);
-    else if (!/\{count\}/.test(v.other) && !/\{count\}/.test(v.one)) { /* a plural without the number shown is fine ("a page" / "pages") */ }
-  } else if (typeof v !== 'string' || !v.trim()) bad.push(`${name}: empty`);
   if (Array.isArray(v)) {
     if (!v.length || v.some((line) => typeof line !== 'string' || !line.trim())) bad.push(`${name}: a list needs lines`);
     continue;
   }
+  if (isPlural(v)) {
+    if (typeof v.one !== 'string' || typeof v.other !== 'string') bad.push(`${name}: a plural needs "one" and "other"`);
+  } else if (typeof v !== 'string' || !v.trim()) bad.push(`${name}: empty`);
   const texts = typeof v === 'object' ? Object.values(v) : [v];
   for (const text of texts) if (/\{[^}]*\{|\}[^{]*\}/.test(String(text).replace(/\{\w+\}/g, ''))) bad.push(`${name}: broken {placeholder}`);
 }
