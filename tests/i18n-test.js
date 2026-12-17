@@ -28,7 +28,7 @@ const names = new Map();
 (function walk(node, prefix) {
   for (const [k, v] of Object.entries(node)) {
     const name = prefix ? `${prefix}.${k}` : k;
-    if (v && typeof v === 'object' && !('other' in v)) walk(v, name);
+    if (v && typeof v === 'object' && !Array.isArray(v) && !('other' in v)) walk(v, name);
     else names.set(name, v);
   }
 })(en, '');
@@ -40,21 +40,30 @@ for (const file of ALL) {
   const src = fs.readFileSync(file, 'utf8');
   for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'/g)) used.add(m[1]);
   for (const m of src.matchAll(/data-i18n(?:-[a-z-]+)?="([a-zA-Z0-9_.]+)"/g)) used.add(m[1]);
-  for (const m of src.matchAll(/\/\/ i18n: ([a-zA-Z0-9_. ]+)/g)) m[1].trim().split(/\s+/).forEach((n) => used.add(n));
+  for (const m of src.matchAll(/\/\/ i18n: ([a-zA-Z0-9_.* ]+)/g)) m[1].trim().split(/\s+/).forEach((n) => used.add(n));
 }
 
+// "group.*" uses every sentence in that group.
+const groups = [...used].filter((n) => n.endsWith('.*')).map((n) => n.slice(0, -1));
+for (const g of groups) used.delete(g + '*');
+const inGroup = (n) => groups.some((g) => n.startsWith(g));
 const missing = [...used].filter((n) => !names.has(n));
+for (const g of groups) if (![...names.keys()].some((n) => n.startsWith(g))) missing.push(g + '*');
 check('every name the code asks for is in en.json', !missing.length, missing.slice(0, 20).join(', '));
-const unused = [...names.keys()].filter((n) => !used.has(n));
+const unused = [...names.keys()].filter((n) => !used.has(n) && !inGroup(n));
 check('every sentence in en.json is used', !unused.length, unused.slice(0, 20).join(', '));
 
 // Sentences are well formed.
 const bad = [];
 for (const [name, v] of names) {
-  if (v && typeof v === 'object') {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
     if (typeof v.one !== 'string' || typeof v.other !== 'string') bad.push(`${name}: a plural needs "one" and "other"`);
     else if (!/\{count\}/.test(v.other) && !/\{count\}/.test(v.one)) { /* a plural without the number shown is fine ("a page" / "pages") */ }
   } else if (typeof v !== 'string' || !v.trim()) bad.push(`${name}: empty`);
+  if (Array.isArray(v)) {
+    if (!v.length || v.some((line) => typeof line !== 'string' || !line.trim())) bad.push(`${name}: a list needs lines`);
+    continue;
+  }
   const texts = typeof v === 'object' ? Object.values(v) : [v];
   for (const text of texts) if (/\{[^}]*\{|\}[^{]*\}/.test(String(text).replace(/\{\w+\}/g, ''))) bad.push(`${name}: broken {placeholder}`);
 }

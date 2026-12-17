@@ -428,5 +428,74 @@
     "clearSearch": "Clear search",
     "statusToast": "{status}: {title}",
     "movedOne": "Moved to {category}."
+  },
+  "whatsNew": {
+    "3.2.0": [
+      "A new look: softer, warmer colours in light mode, orange for what you pick, and a soft glow in the colour of where you are: the category on the Shelf, and on a book's page a colour from its cover. Dark mode glows too.",
+      "From the next version on, Update now on Windows: the new version downloads, is checked against its fingerprint and installs by itself, then Shelfish opens again. No trip to GitHub.",
+      "Reading is now called Books, and its first tab In progress, so each name means one thing.",
+      "Empty screens show a faded picture of what will go there, and how to start: copy a link, then press + or Ctrl+V.",
+      "Hints show once, ever: once you have seen one it never comes back, and How Shelfish works no longer brings them back.",
+      "Ctrl+Alt+S works inside other programs too, so it can now be turned off in Keyboard shortcuts.",
+      "Search in Books: find a book or manga as you type. In the Gallery it also finds pictures by chapter or caption (\"ch 162\").",
+      "Deleted pictures, moments and characters go to the Trash, so you can put them back.",
+      "Your shelf is copied before a new version first opens it (shelf.json.before-3.2.0 in the data folder), and a shelf saved by a newer Shelfish opens read-only so nothing in it is lost.",
+      "Report a problem is right in the ... menu, in orange. If something goes wrong, Shelfish offers to report it. Every report is read.",
+      "The ... menu is shorter, in three groups, and never taller than the window. Keyboard shortcuts have their own window.",
+      "On the Shelf, the chosen category tab is always shown whole, with + New next to the last one.",
+      "In the Library, moving books while only Books or only Manga are shown no longer mixes up the order of the others.",
+      "Want new versions a few days early? Tick Get test versions early in About. Test versions can have bugs, and Report a problem helps fix them.",
+      "Windows open smoothly and no longer blink when something inside them changes; the X and other flat buttons are full size again; the Backups window is called Backups.",
+      "Small fixes: the picture viewer's arrow keys keep working, messages no longer cover the Select bar, finding a cover never moves your place back (ch 120 stayed 120), and a new shelf no longer says \"No backup for Infinity days\"."
+    ],
+    "3.1.5": [
+      "A new category made with + New in the Add window now gets the item, even if you click Save right after typing its name.",
+      "Edit categories no longer deletes a category whose name you cleared: it asks for a name instead.",
+      "A manga chapter link you copied earlier is recognised as already on your shelf, so + stops offering it again.",
+      "The first time Shelfish opens, it fills the screen. New shelves start in dark mode (change it in the ... menu)."
+    ],
+    "3.1.4": [
+      "New versions are hard to miss: Shelfish checks every 6 hours, the message stays until you close it, and the ... button gets an orange dot.",
+      "Smoother: pages no longer shift when a scrollbar appears, and How Shelfish works and About don't blink.",
+      "Refresh link previews no longer makes the app stutter.",
+      "On the Log, click \"Add a line to remember it by\" to write that line.",
+      "The phone inbox (Telegram bot) is removed."
+    ],
+    "3.1.3": [
+      "Check for updates works now. Before, it always said \"No release page is set up\", so Shelfish never told you about a new version.",
+      "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself."
+    ],
+    "3.1.2": [
+      "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself."
+    ]
+  },
+  "about": {
+    "seePage": "see the release page",
+    "downloadIt": "Download it",
+    "isOut": "Shelfish {version} is out.",
+    "updateNow": "Update now",
+    "downloading": "Downloading the update...",
+    "downloadingToast": "Downloading the update. Shelfish closes and opens again by itself when it is ready.",
+    "installing": "Installing. Shelfish closes and opens again by itself in a moment.",
+    "installingToast": "Installing the update. Shelfish closes and opens again by itself in a moment.",
+    "progress": "Downloading the update: {percent}%",
+    "title": "Shelfish {version}",
+    "whatsNew": "What's new in {version}",
+    "check": "Check for updates",
+    "report": "Report a problem",
+    "idea": "Suggest an idea",
+    "log": "Error log",
+    "betaTip": "Test versions come out a few days before everyone gets them, so problems can be found first. They can have bugs. Your shelf is copied before any new version opens it.",
+    "beta": "Get test versions early",
+    "betaOn": "You'll be offered test versions too. They can have bugs: Report a problem helps fix them.",
+    "betaOff": "Only finished versions from now on. A test version you have stays until the finished one comes out.",
+    "checking": "Checking...",
+    "newest": "You have the newest version.",
+    "ideaOpens": "GitHub opens an idea form: what you'd like, or what you don't like. Every note is read.",
+    "wentWrong": "Something went wrong in Shelfish. If it keeps happening, please report it so it can be fixed.",
+    "reportIt": "Report it",
+    "copiedForm": "The details (version, {system}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing. Every report is read.",
+    "copied": "The details (version, {system}, recent errors) are copied. Paste them into your message, with what you were doing.",
+    "download": "Download"
   }
 }

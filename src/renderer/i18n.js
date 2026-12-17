@@ -66,13 +66,19 @@
     doc.documentElement.lang = lang;
   }
 
+  // A whole group of sentences as it is (e.g. What's new: version -> lines),
+  // English for any entry the chosen language doesn't have yet.
+  function textGroup(key) {
+    return Object.assign({}, lookup(english, key), lookup(words, key));
+  }
+
   // The locale for dates and numbers. In English the code keeps the exact
   // format it always used (mostly British: "Thu 17 Dec"); other languages use their own.
   function dateLocale(englishTag = 'en-GB') {
     return lang === 'en' ? englishTag : lang;
   }
 
-  const api = { t, setWords, translatePage, dateLocale, language: () => lang };
+  const api = { t, textGroup, setWords, translatePage, dateLocale, language: () => lang };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     Object.assign(root, api);
