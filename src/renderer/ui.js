@@ -10,6 +10,8 @@
 // 'Windows' or 'Linux', for the few words that name the system.
 const OS_NAME = window.shelf.platform === 'linux' ? 'Linux' : 'Windows'; // text-ok: names of systems
 
+// Their names (shown when you point at one) are in en.json "icons".
+// i18n: icons.compass icons.headphones icons.book icons.tv icons.bulb icons.palette icons.pin icons.music icons.pen icons.code icons.heart icons.globe icons.flask icons.cube icons.guitar icons.piano icons.mic icons.film icons.brush icons.camera2 icons.game icons.chef icons.plant icons.run icons.barbell icons.puzzle icons.brain icons.atom icons.translate
 const CATEGORY_ICONS = ['compass', 'headphones', 'book', 'tv', 'bulb', 'palette', 'pin', 'music', 'pen', 'code', 'heart', 'globe', 'flask',
   'cube', 'guitar', 'piano', 'mic', 'film', 'brush', 'camera2', 'game', 'chef', 'plant', 'run', 'barbell', 'puzzle', 'brain', 'atom', 'translate'];
 // Ready-made category colours (the colour picker can also give any other).

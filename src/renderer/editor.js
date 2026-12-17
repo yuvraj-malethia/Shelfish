@@ -20,6 +20,7 @@ const GUESSES = [
 const BUILT_IN = new Set(['explore', 'listen', 'read', 'watch', 'learn', 'design']);
 
 // Words that say nothing about where something belongs.
+// text-ok-next: matched against titles people type, never shown.
 const COMMON_WORDS = new Set(`the and for with how what why who when where this that these those your you are was were
   from into about over under than then them they their there here have has had will would can could should not but all any
   its our out get got make made just like more most very best new top one two way ways day days time feel feels ever really
@@ -134,48 +135,48 @@ function editorHtml() {
   return `
     <form class="sheet" id="editor-form" data-status="${it.status}" data-kind="${it.kind || ''}" autocomplete="off">
       <header class="sheet-head">
-        <h2>${editor.isNew ? 'Add to your shelf' : 'Edit'}</h2>
-        <button type="button" class="round-btn flat" data-ed="close" title="Close (Esc)">${icon('x')}</button>
+        <h2>${editor.isNew ? t('editor.addTitle') : t('editor.editTitle')}</h2>
+        <button type="button" class="round-btn flat" data-ed="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       <div class="sheet-body ed-grid">
         <div class="ed-fields">
-          <label class="field"><span>Link</span>
-            <input name="url" type="text" spellcheck="false" placeholder="Paste a link" value="${esc(it.url)}">
+          <label class="field"><span>${t('editor.link')}</span>
+            <input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}">
             <small class="ed-status" id="ed-status"></small>
           </label>
-          <label class="field"><span>Title</span><input name="title" value="${esc(it.title)}" placeholder="What is it?"></label>
-          <label class="field"><span>Why I saved it</span>
-            <textarea name="note" rows="2" placeholder="${esc(it.description || 'Saw it on a reel about...')}">${esc(it.note)}</textarea></label>
+          <label class="field"><span>${t('editor.title')}</span><input name="title" value="${esc(it.title)}" placeholder="${t('editor.titleHint')}"></label>
+          <label class="field"><span>${t('editor.why')}</span>
+            <textarea name="note" rows="2" placeholder="${esc(it.description || t('editor.whyHint'))}">${esc(it.note)}</textarea></label>
           <div class="props">
-            <div class="field prop"><span>Category</span><div id="ed-cats">${categorySeg()}</div></div>
-            <div class="field prop"><span>Status</span>
+            <div class="field prop"><span>${t('editor.category')}</span><div id="ed-cats">${categorySeg()}</div></div>
+            <div class="field prop"><span>${t('shelf.status')}</span>
               ${seg('status', Object.entries(STATUS_LABELS).map(([value, label]) => [value, `${icon(STATUS_ICONS[value])}${label}`]))}</div>
-            <div class="field prop not-ref"><span>How long</span>
+            <div class="field prop not-ref"><span>${t('editor.howLong')}</span>
               ${seg('time', Object.entries(TIME_LABELS).map(([value, label]) => [value, `${icon(value)}${label}`]))}</div>
-            <div class="field prop only-todo"><span>Come back to it</span>
+            <div class="field prop only-todo"><span>${t('editor.comeBack')}</span>
               <div class="later-row">
-                ${seg('later', [['', 'Any time'], ...laterChoices().filter(([label]) => label !== 'In 3 days').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
-                <input name="later" type="date" min="${dayKey(new Date())}" value="${esc(it.later)}" title="Or pick a day">
+                ${seg('later', [['', t('editor.anyTime')], ...laterChoices().filter(([, , id]) => id !== 'days3').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
+                <input name="later" type="date" min="${dayKey(new Date())}" value="${esc(it.later)}" title="${t('editor.pickDay')}">
               </div></div>
-            <label class="field prop only-doing"><span>Where I am</span>
-              <input name="progress" value="${esc(it.progress)}" placeholder="ch 45, page 120, episode 12"></label>
-            <div class="field prop"><span>File</span><div id="ed-file"></div></div>
-            <label class="field prop"><span>Tags</span>
-              <input name="tags" value="${esc(it.tags.join(', '))}" placeholder="maps, history" spellcheck="false"></label>
+            <label class="field prop only-doing"><span>${t('editor.whereIAm')}</span>
+              <input name="progress" value="${esc(it.progress)}" placeholder="${t('editor.whereHint')}"></label>
+            <div class="field prop"><span>${t('editor.file')}</span><div id="ed-file"></div></div>
+            <label class="field prop"><span>${t('editor.tags')}</span>
+              <input name="tags" value="${esc(it.tags.join(', '))}" placeholder="${t('editor.tagsHint')}" spellcheck="false"></label>
           </div>
           <div class="reading-box" id="ed-reading"></div>
-          <div class="field prop only-done"><span>Rating</span>
-            <div class="rate" id="rate">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" title="${n} of 5">${icon('star')}</button>`).join('')}</div></div>
-          <label class="field only-done"><span>One line to remember it by</span>
-            <input name="takeaway" value="${esc(it.takeaway)}" placeholder="The bit worth remembering"></label>
+          <div class="field prop only-done"><span>${t('editor.rating')}</span>
+            <div class="rate" id="rate">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${n}" title="${t('editor.stars', { n })}">${icon('star')}</button>`).join('')}</div></div>
+          <label class="field only-done"><span>${t('editor.takeaway')}</span>
+            <input name="takeaway" value="${esc(it.takeaway)}" placeholder="${t('editor.takeawayHint')}"></label>
         </div>
         <aside class="ed-side"><div id="ed-preview"></div><div class="ed-look" id="ed-look"></div></aside>
       </div>
       <footer class="sheet-foot">
-        ${editor.isNew ? '' : `<button type="button" class="pill-btn flat danger" data-ed="delete">${icon('trash')}Delete</button>`}
+        ${editor.isNew ? '' : `<button type="button" class="pill-btn flat danger" data-ed="delete">${icon('trash')}${t('common.delete')}</button>`}
         <span class="spacer"></span>
-        <button type="button" class="pill-btn" data-ed="close">Cancel</button>
-        <button type="submit" class="pill-btn accent">Save<kbd>Ctrl+Enter</kbd></button>
+        <button type="button" class="pill-btn" data-ed="close">${t('common.cancel')}</button>
+        <button type="submit" class="pill-btn accent">${t('common.save')}<kbd>Ctrl+Enter</kbd></button>
       </footer>
     </form>`;
 }
@@ -249,7 +250,7 @@ function bindEditor(dlg) {
     if (action === 'pick-image' || action === 'paste-image') {
       const info = await (action === 'pick-image' ? shelf.pickImage() : shelf.pasteImage());
       if (info) setPicture(fileUrl(info.file));
-      else if (action === 'paste-image') toast('No picture on the clipboard. Copy one or take a screenshot first.');
+      else if (action === 'paste-image') toast(t('editor.noPicClip'));
     }
     if (action === 'reset-image') setPicture('');
     if (action === 'trim-image') trimPicture();
@@ -302,9 +303,9 @@ function drawFileField() {
   const it = editor.item;
   $('#ed-file').innerHTML = it.file
     ? `<div class="file-chip">${icon(isImageFile(it.file) ? 'image' : 'pdf')}<span>${esc(it.fileName || it.file)}</span>
-        <button type="button" class="pill-btn small" data-ed="open-file">Open</button>
-        <button type="button" class="round-btn flat small" data-ed="remove-file" title="Remove the file">${icon('x')}</button></div>`
-    : `<button type="button" class="pill-btn" data-ed="attach">${icon('paperclip')}Attach a file or screenshot</button>`;
+        <button type="button" class="pill-btn small" data-ed="open-file">${t('editor.openFile')}</button>
+        <button type="button" class="round-btn flat small" data-ed="remove-file" title="${t('editor.removeFile')}">${icon('x')}</button></div>`
+    : `<button type="button" class="pill-btn" data-ed="attach">${icon('paperclip')}${t('editor.attach')}</button>`;
 }
 
 // The card's picture: one you chose or pasted, or '' for the category illustration.
@@ -331,7 +332,7 @@ function categorySeg() {
   const chips = state.data.categories.filter((c) => state.showHidden || !c.hidden || c.id === it.category)
     .map((c) => `<button type="button" data-value="${esc(c.id)}" class="${it.category === c.id ? 'on' : ''}" style="${colorVar(c.color)}">${icon(c.icon)}${esc(c.name)}</button>`);
   return `<div class="seg wrap" data-field="category">${chips.join('')}
-    <button type="button" class="seg-new" data-ed="new-cat" title="Add a category, e.g. Bansuri or Rubik's cube">${icon('plus')}New</button></div>`;
+    <button type="button" class="seg-new" data-ed="new-cat" title="${t('shelf.newTip')}">${icon('plus')}${t('common.new')}</button></div>`;
 }
 
 // "+ New" turns into a name box; Enter (or clicking elsewhere) makes the
@@ -341,7 +342,7 @@ function categorySeg() {
 function askNewCategory(button) {
   const box = document.createElement('input');
   box.className = 'new-cat-name';
-  box.placeholder = 'Category name';
+  box.placeholder = t('common.categoryName');
   box.spellcheck = false;
   button.replaceWith(box);
   box.focus();
@@ -356,7 +357,7 @@ function askNewCategory(button) {
       $('#ed-cats').innerHTML = categorySeg();
       setDraftField('category', id);
       editor.touched.add('category');
-      toast(`New category: ${name}. Its icon and colour can be changed in Edit categories.`);
+      toast(t('import.newCat', { name }));
     } else {
       $('#ed-cats').innerHTML = categorySeg();
     }
@@ -424,24 +425,24 @@ function drawReadingField() {
   const choice = (field, value, label) =>
     `<button type="button" data-value="${value}" class="${(it[field] || '') === value ? 'on' : ''}">${label}</button>`;
   box.innerHTML = `
-    <div class="field"><span>Keep my place</span>
+    <div class="field"><span>${t('editor.keepPlace')}</span>
       <div class="seg" data-field="kind">
-        ${choice('kind', '', 'No')}${choice('kind', 'book', `${icon('book')}Book`)}${choice('kind', 'manga', `${icon('manga')}Manga`)}
+        ${choice('kind', '', t('common.no'))}${choice('kind', 'book', `${icon('book')}${t('common.book')}`)}${choice('kind', 'manga', `${icon('manga')}${t('common.manga')}`)}
       </div>
     </div>
     ${it.kind ? `
-      <div class="field"><span>Counting</span>
+      <div class="field"><span>${t('editor.counting')}</span>
         <div class="seg" data-field="unit">
-          ${choice('unit', 'page', 'Pages')}${choice('unit', 'chapter', 'Chapters')}${choice('unit', 'volume', 'Volumes')}
+          ${choice('unit', 'page', t('unitTitle.page'))}${choice('unit', 'chapter', t('unitTitle.chapter'))}${choice('unit', 'volume', t('unitTitle.volume'))}
         </div>
       </div>
       <div class="field-pair">
-        <label class="field"><span>I'm at</span><input name="at" type="number" min="0" ${Number(it.total) ? `max="${Number(it.total)}"` : ''} step="any" value="${it.at || ''}" placeholder="0"></label>
-        <label class="field"><span>Out of</span><input name="total" type="number" min="0" step="any" value="${it.total || ''}" placeholder="Not sure"></label>
+        <label class="field"><span>${t('editor.at')}</span><input name="at" type="number" min="0" ${Number(it.total) ? `max="${Number(it.total)}"` : ''} step="any" value="${it.at || ''}" placeholder="0"></label>
+        <label class="field"><span>${t('editor.outOf')}</span><input name="total" type="number" min="0" step="any" value="${it.total || ''}" placeholder="${t('editor.notSure')}"></label>
       </div>
       <div class="field-pair">
-        <label class="field"><span>Author</span><input name="author" value="${esc(it.author || '')}" placeholder="Filled in by Find cover"></label>
-        ${it.status === 'done' ? `<label class="field"><span>Finished in (for the Library)</span>
+        <label class="field"><span>${t('editor.author')}</span><input name="author" value="${esc(it.author || '')}" placeholder="${t('editor.authorHint')}"></label>
+        ${it.status === 'done' ? `<label class="field"><span>${t('editor.finishedIn')}</span>
           <select name="doneYear">${finishedYearOptions(it.doneYear || 0)}</select></label>` : ''}
       </div>
 ` : ''}`;
@@ -456,7 +457,7 @@ function drawLookField() {
   if (!box) return;
   box.hidden = !it.kind;
   if (!it.kind) return;
-  box.innerHTML = `<h3 class="ed-look-title">Cover, size and colour</h3>${lookFields(it, 'ed', editor.covers || [])}<small class="ed-status" id="ed-size-status"></small>`;
+  box.innerHTML = `<h3 class="ed-look-title">${t('book.look')}</h3>${lookFields(it, 'ed', editor.covers || [])}<small class="ed-status" id="ed-size-status"></small>`;
   $('#ed-cover-q').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -467,7 +468,7 @@ function drawLookField() {
     const text = event.target.value.trim();
     const size = parseSize(text);
     if (size || !text) it.size = size;
-    showSize(text && !size ? "That doesn't look like a size yet: two or three numbers, e.g. 19.5 x 12.5 x 1 cm." : '');
+    showSize(text && !size ? t('size.badYet') : '');
   });
   $('#ed-color').addEventListener('input', (event) => { it.color = event.target.value; });
   $('#ed-color').addEventListener('change', () => drawLookField()); // shows Automatic
@@ -489,15 +490,15 @@ function showSize(problem = '') {
   for (const btn of document.querySelectorAll('#ed-look [data-size]')) btn.classList.toggle('on', samePreset(it.size, SIZES[btn.dataset.size]));
   const status = $('#ed-size-status');
   if (!status) return;
-  const guessed = it.size && !it.size.d ? `Thickness about ${estimateDepth(it)} cm${it.unit === 'page' && it.total ? `, from ${it.total} pages` : ''}.` : '';
-  status.textContent = problem || (it.size ? guessed : `Stands as a ${it.kind === 'manga' ? 'manga volume' : 'paperback'} until you set a size.`);
+  const guessed = it.size && !it.size.d ? (it.unit === 'page' && it.total ? t('size.thicknessPages', { cm: estimateDepth(it), pages: it.total }) : t('size.thickness', { cm: estimateDepth(it) })) : '';
+  status.textContent = problem || (it.size ? guessed : it.kind === 'manga' ? t('size.standsManga') : t('size.standsPaperback'));
   status.className = `ed-status ${problem ? 'warn' : ''}`;
 }
 
 // 0 = the day you marked it done; a year; -1 = earlier (finished before Shelf).
 function finishedYearOptions(selected) {
   const now = new Date().getFullYear();
-  const options = [[0, 'When I marked it done'], ...Array.from({ length: 16 }, (_, i) => [now - i, String(now - i)]), [-1, 'Earlier']];
+  const options = [[0, t('editor.whenDone')], ...Array.from({ length: 16 }, (_, i) => [now - i, String(now - i)]), [-1, t('editor.earlier')]];
   return options.map(([value, label]) => `<option value="${value}" ${Number(selected) === value ? 'selected' : ''}>${label}</option>`).join('');
 }
 
@@ -510,11 +511,11 @@ async function findCover() {
   if (!results) return;
   if (!query) return $('#ed-cover-q').focus();
   const seq = (editor.coverSeq = (editor.coverSeq || 0) + 1);
-  results.innerHTML = `<p class="ed-status">Looking for "${esc(query)}"...</p>`;
+  results.innerHTML = `<p class="ed-status">${t('cover.looking', { query: esc(query) })}</p>`;
   const show = (list) => {
     if (seq !== editor.coverSeq || !$('#ed-cover-results')) return;
     editor.covers = list;
-    results.innerHTML = list.length ? coverPicks(list, 'ed') : '<p class="ed-status warn">No covers found. Try fewer words, use Change picture, or pick a colour.</p>';
+    results.innerHTML = list.length ? coverPicks(list, 'ed') : `<p class="ed-status warn">${t('cover.noneEditor')}</p>`;
   };
   if (it.kind === 'book') {
     const quick = await shelf.searchCovers(query, it.kind, true);
@@ -553,11 +554,11 @@ function updateEditorPreview() {
   box.innerHTML = `
     ${tile({ ...it, id: it.id || 'draft', title: it.title || site, tags: [] }, 'preview')}
     <div class="picture-tools">
-      <button type="button" class="pill-btn small" data-ed="pick-image" title="Choose a picture from your PC">${icon('image')}Change picture</button>
-      <button type="button" class="pill-btn small" data-ed="paste-image" title="Use a copied picture or screenshot">${icon('clipboard')}Paste picture</button>
-      ${it.image ? `<button type="button" class="pill-btn small flat" data-ed="reset-image" title="Remove this picture">${icon('undo')}No picture</button>` : ''}
-      ${it.kind && it.image ? `<button type="button" class="pill-btn small flat" data-ed="trim-image" title="Cut off a plain white border around the cover">${icon('crop')}Trim edges</button>` : ''}
-      ${it.url ? `<button type="button" class="pill-btn small flat" data-ed="open-link">${icon('external')}Open link</button>` : ''}
+      <button type="button" class="pill-btn small" data-ed="pick-image" title="${t('editor.pickImageTip')}">${icon('image')}${t('editor.changePicture')}</button>
+      <button type="button" class="pill-btn small" data-ed="paste-image" title="${t('editor.pasteTip')}">${icon('clipboard')}${t('book.pastePicture')}</button>
+      ${it.image ? `<button type="button" class="pill-btn small flat" data-ed="reset-image" title="${t('editor.resetTip')}">${icon('undo')}${t('editor.noPicture')}</button>` : ''}
+      ${it.kind && it.image ? `<button type="button" class="pill-btn small flat" data-ed="trim-image" title="${t('editor.trimTip')}">${icon('crop')}${t('editor.trim')}</button>` : ''}
+      ${it.url ? `<button type="button" class="pill-btn small flat" data-ed="open-link">${icon('external')}${t('editor.openLink')}</button>` : ''}
     </div>`;
   for (const btn of document.querySelectorAll('#rate button')) {
     btn.classList.toggle('on', Number(btn.dataset.rate) <= it.rating);
@@ -573,9 +574,9 @@ async function trimPicture() {
   const before = it.image;
   const saved = await shelf.trimCover(before);
   if (editor.item !== it) return;
-  if (!saved) return toast('No plain border to trim.');
+  if (!saved) return toast(t('editor.noBorder'));
   setPicture(fileUrl(saved.file));
-  toast('Trimmed. Save to keep it.', { label: 'Undo', run: () => { if (editor.item === it) setPicture(before); } });
+  toast(t('editor.trimmed'), { label: t('common.undo'), run: () => { if (editor.item === it) setPicture(before); } });
 }
 
 function normaliseUrl(text) {
@@ -606,19 +607,19 @@ async function loadPreview(raw) {
   Object.assign(editor.item, { image: keepImage, icon: '', siteName: '', description: '' });
   updateEditorPreview();
   if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(url)) {
-    setEditorStatus(url ? 'That does not look like a link yet.' : '');
+    setEditorStatus(url ? t('editor.notLinkYet') : '');
     return;
   }
 
   const twin = state.data.items.find((item) => item.id !== editor.item.id && (item.url === url || sameSeriesLink(item, url)));
-  if (twin) setEditorStatus(`Already on your shelf as "${twin.title}".`, 'warn');
-  else setEditorStatus('Looking at the page...');
+  if (twin) setEditorStatus(t('editor.already', { title: twin.title }), 'warn');
+  else setEditorStatus(t('editor.looking'));
   guessFromUrl(url);
 
   const preview = await shelf.fetchPreview(url);
   if (seq !== editor.seq || !$('#editor').open) return;
   if (!preview) {
-    if (!twin) setEditorStatus('Could not reach that page. You can still save it.', 'warn');
+    if (!twin) setEditorStatus(t('editor.unreachable'), 'warn');
     return;
   }
   Object.assign(editor.item, { image: keepImage || preview.image, icon: preview.icon, siteName: preview.siteName, description: preview.description });
@@ -632,7 +633,7 @@ async function loadPreview(raw) {
   if (preview.description) $('[name=note]').placeholder = preview.description;
   const guessed = useTitleGuess();
   if (!twin) {
-    setEditorStatus(preview.title ? `Found it.${guessed ? ` Put in ${guessed.name}, going by the title.` : ''}` : 'No title on that page. Add one yourself.', preview.title ? 'ok' : '');
+    setEditorStatus(preview.title ? (guessed ? t('editor.foundPut', { category: guessed.name }) : t('editor.found')) : t('editor.noTitle'), preview.title ? 'ok' : '');
   }
   updateEditorPreview();
 }
@@ -647,11 +648,11 @@ function guessFromUrl(url) {
 async function saveEditor() {
   // A category name still being typed is made first. If that fails, the item
   // is still saved (in the category it had): saving must never depend on it.
-  if (editor.finishNewCategory) await editor.finishNewCategory().catch(() => toast('Could not make that category. The item is saved without it.'));
+  if (editor.finishNewCategory) await editor.finishNewCategory().catch(() => toast(t('editor.catFailed')));
   const it = editor.item;
   it.url = normaliseUrl(it.url);
   if (it.url && !/^https?:\/\//i.test(it.url)) {
-    setEditorStatus('That link does not look right. Fix it or clear it.', 'warn');
+    setEditorStatus(t('editor.badLink'), 'warn');
     $('[name=url]').classList.add('invalid');
     return $('[name=url]').focus();
   }
@@ -666,10 +667,10 @@ async function saveEditor() {
   if (saved.status === 'done') await syncLog();
   $('#editor').close();
   if (editor.isNew) {
-    toast('Added to your shelf.');
+    toast(t('editor.added'));
     if (state.view === 'home' && !findItem(state.current) && onHome(saved)) setCurrent(saved);
   } else {
-    toast('Saved.');
+    toast(t('common.saved'));
   }
   refresh();
 }
@@ -678,7 +679,7 @@ async function deleteFromEditor() {
   const item = findItem(editor.item.id);
   if (!item) return;
   $('#editor').close();
-  await trashItems([item.id], `Moved "${item.title || hostOf(item.url)}" to the Trash.`);
+  await trashItems([item.id], t('editor.trashed', { title: item.title || hostOf(item.url) }));
 }
 
 // --- Categories dialog -----------------------------------------------------
@@ -692,17 +693,17 @@ function openCategories(startNew = false) {
   dlg.innerHTML = `
     <form class="sheet cats" id="cats-form">
       <header class="sheet-head">
-        <h2>Categories</h2>
-        <button type="button" class="round-btn flat" data-cat-ed="close" title="Close (Esc)">${icon('x')}</button>
+        <h2>${t('cats.title')}</h2>
+        <button type="button" class="round-btn flat" data-cat-ed="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       <div class="sheet-body">
         <ul class="cat-rows" id="cat-rows"></ul>
-        <button type="button" class="pill-btn add-cat" data-cat-ed="add">${icon('plus')}New category</button>
+        <button type="button" class="pill-btn add-cat" data-cat-ed="add">${icon('plus')}${t('cats.new')}</button>
       </div>
       <footer class="sheet-foot">
         <span class="spacer"></span>
-        <button type="button" class="pill-btn" data-cat-ed="close">Cancel</button>
-        <button type="submit" class="pill-btn accent">Save</button>
+        <button type="button" class="pill-btn" data-cat-ed="close">${t('common.cancel')}</button>
+        <button type="submit" class="pill-btn accent">${t('common.save')}</button>
       </footer>
     </form>`;
   drawCategoryRows();
@@ -744,16 +745,16 @@ function openCategories(startNew = false) {
     // one's items would lose their category), so ask for the name instead.
     const nameless = categoryDraft.findIndex((c) => !String(c.name || '').trim());
     if (nameless >= 0) {
-      const input = $(`#cat-rows li[data-i="${nameless}"] input:not([type=color])`);
+      const input = $(`#cat-rows li[data-i="${nameless}"] input:not([type=color])`); // text-ok: a selector
       input.classList.add('invalid');
       input.addEventListener('input', () => input.classList.remove('invalid'), { once: true });
       input.scrollIntoView({ block: 'center' });
       input.focus();
-      return toast('Give every category a name, or remove the empty one.');
+      return toast(t('cats.nameAll'));
     }
     state.data.categories = await shelf.saveCategories(categoryDraft);
     dlg.close();
-    toast('Categories saved.');
+    toast(t('cats.saved'));
     render();
   });
   dlg.showModal();
@@ -764,6 +765,7 @@ function openCategories(startNew = false) {
   }
 }
 
+// i18n: colors.teal colors.plum colors.amber colors.red colors.blue colors.olive colors.rose colors.slate
 function drawCategoryRows() {
   $('#cat-rows').innerHTML = categoryDraft.map((cat, i) => {
     const used = state.data.items.filter((item) => item.category === cat.id).length;
@@ -772,20 +774,20 @@ function drawCategoryRows() {
       <li data-i="${i}" style="${colorVar(cat.color)}">
         <div class="cat-line">
           <span class="cat-badge">${icon(cat.icon)}</span>
-          <input value="${esc(cat.name)}" placeholder="Name" maxlength="40">
-          <button type="button" class="pill-btn small ${home ? '' : 'flat'}" data-cat-ed="home" title="${home ? 'Shown on Home: click to keep it only on the Shelf' : 'Only on the Shelf: click to show it on Home too'}">
-            ${icon(home ? 'home' : 'shelf')}${home ? 'On Home' : 'Shelf only'}</button>
-          <button type="button" class="pill-btn small ${cat.hidden ? 'on-warn' : 'flat'}" data-cat-ed="hidden" title="${cat.hidden ? 'Hidden everywhere until you choose Show hidden categories in the menu' : 'Hide it from every screen, for when someone else uses the app'}">
-            ${icon(cat.hidden ? 'eye-slash' : 'eye')}${cat.hidden ? 'Hidden' : 'Visible'}</button>
+          <input value="${esc(cat.name)}" placeholder="${t('book.name')}" maxlength="40">
+          <button type="button" class="pill-btn small ${home ? '' : 'flat'}" data-cat-ed="home" title="${home ? t('cats.onHomeTip') : t('cats.shelfOnlyTip')}">
+            ${icon(home ? 'home' : 'shelf')}${home ? t('cats.onHome') : t('cats.shelfOnly')}</button>
+          <button type="button" class="pill-btn small ${cat.hidden ? 'on-warn' : 'flat'}" data-cat-ed="hidden" title="${cat.hidden ? t('cats.hiddenTip') : t('cats.hideTip')}">
+            ${icon(cat.hidden ? 'eye-slash' : 'eye')}${cat.hidden ? t('cats.hidden') : t('cats.visible')}</button>
           <span class="count-chip">${used}</span>
-          <button type="button" class="round-btn flat small" data-cat-ed="remove" ${used ? 'disabled title="Move or delete its items first"' : 'title="Remove"'}>${icon('trash')}</button>
+          <button type="button" class="round-btn flat small" data-cat-ed="remove" ${used ? `disabled title="${t('cats.removeFirst')}"` : `title="${t('cats.remove')}"`}>${icon('trash')}</button>
         </div>
         <div class="cat-pick">
-          ${COLORS.map((c) => `<button type="button" class="swatch ${cat.color === c ? 'on' : ''}" style="--c: var(--${c})" data-color="${c}" title="${c}"></button>`).join('')}
-          <label class="swatch swatch-custom ${COLORS.includes(cat.color) ? '' : 'on'}" title="Any colour" style="${COLORS.includes(cat.color) ? '' : colorVar(cat.color)}">
+          ${COLORS.map((c) => `<button type="button" class="swatch ${cat.color === c ? 'on' : ''}" style="--c: var(--${c})" data-color="${c}" title="${t(`colors.${c}`)}"></button>`).join('')}
+          <label class="swatch swatch-custom ${COLORS.includes(cat.color) ? '' : 'on'}" title="${t('cats.anyColour')}" style="${COLORS.includes(cat.color) ? '' : colorVar(cat.color)}">
             ${icon('palette')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
           <span class="pick-sep"></span>
-          ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${name}">${icon(name)}</button>`).join('')}
+          ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${t(`icons.${name}`)}">${icon(name)}</button>`).join('')}
         </div>
       </li>`;
   }).join('');

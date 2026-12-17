@@ -2,7 +2,7 @@
 // - every name the code asks for with t('...') exists in English;
 // - every sentence in English is used somewhere (no leftovers);
 // - no sentence for people is still written straight into the code
-//   (tests/lib/text-scan.js; a line ending in `// text-ok` is allowed);
+//   (tests/lib/text-scan.js; a line with `// text-ok`, or `// text-ok-next` on the line above, is allowed);
 // - {placeholders} and one/other plural forms are well formed;
 // - t() itself: fills {names}, picks plurals, falls back to English.
 const { app } = require('electron');

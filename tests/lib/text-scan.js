@@ -128,6 +128,7 @@ function scanFile(file) {
   const hits = [];
   for (const piece of strings(src)) {
     if (/\/\/ text-ok\b/.test(lines[piece.line - 1] || '')) continue;
+    if (/\/\/ text-ok-next\b/.test(lines[piece.line - 2] || '')) continue; // a marker on the line above (for a multi-line string)
     for (const w of wordsIn(piece)) hits.push({ file, line: piece.line, text: w });
   }
   return hits;
