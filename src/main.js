@@ -23,6 +23,8 @@ const LOCALES = path.join(__dirname, 'locales');
 const readWords = (lang) => { try { return JSON.parse(fs.readFileSync(path.join(LOCALES, lang + '.json'), 'utf8')); } catch { return null; } };
 const WORDS = { lang: 'en', english: readWords('en') || {} };
 WORDS.words = WORDS.english;
+// Tests only: a made-up language file (longer words) to see where text gets cut off.
+if (process.env.SHELF_WORDS_FILE) WORDS.words = JSON.parse(fs.readFileSync(process.env.SHELF_WORDS_FILE, 'utf8'));
 i18n.setWords(WORDS);
 const { t } = i18n;
 // The window asks for them once, before its scripts run (preload.js).
