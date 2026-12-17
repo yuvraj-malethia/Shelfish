@@ -56,5 +56,37 @@
     "finished": "Finished",
     "emptyFinished": "Mark something as done and it lands here with your rating.",
     "recentlyOpened": "Recently opened"
+  },
+  "trash": {
+    "moved": {
+      "one": "Moved {count} thing to the Trash.",
+      "other": "Moved {count} things to the Trash."
+    },
+    "title": "Trash",
+    "note": "Deleted things wait here for 30 days, then go for good.",
+    "empty": "The Trash is empty",
+    "emptyIt": "Empty the Trash",
+    "restoreAll": "Restore all {count}",
+    "file": "File",
+    "deletedFrom": "{where}, deleted {ago}",
+    "putBackTip": "Put it back where it was",
+    "deleteForGood": "Delete for good",
+    "partDeleted": "deleted {ago}",
+    "partNoBook": "Its book is not on your shelf, deleted {ago}",
+    "putBackInBook": "Put it back in its book",
+    "bookFirst": "Put its book back first, then this.",
+    "putBack": "Put back: {title}",
+    "putBackN": {
+      "one": "Put back {count} thing.",
+      "other": "Put back {count} things."
+    }
+  },
+  "common": {
+    "undo": "Undo",
+    "closeEsc": "Close (Esc)",
+    "manga": "Manga",
+    "book": "Book",
+    "untitled": "Untitled",
+    "restore": "Restore"
   }
 }
