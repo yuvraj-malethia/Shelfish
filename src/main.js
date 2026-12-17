@@ -15,6 +15,18 @@ const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
+const i18n = require('./renderer/i18n.js');
+
+// Words in the user's language (src/locales/<language>.json). Only English
+// exists so far; the language will follow the system once more are added.
+const LOCALES = path.join(__dirname, 'locales');
+const readWords = (lang) => { try { return JSON.parse(fs.readFileSync(path.join(LOCALES, lang + '.json'), 'utf8')); } catch { return null; } };
+const WORDS = { lang: 'en', english: readWords('en') || {} };
+WORDS.words = WORDS.english;
+i18n.setWords(WORDS);
+const { t } = i18n;
+// The window asks for them once, before its scripts run (preload.js).
+ipcMain.on('i18n:words', (event) => { event.returnValue = WORDS; });
 
 const QUICK_ADD_KEYS = 'Control+Alt+S';
 const PREVIEWS_AT_ONCE = 3;

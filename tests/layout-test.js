@@ -10,6 +10,18 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const dir = process.env.SHELF_TEST_DIR;
 const shots = process.env.SHELF_LAYOUT_SHOTS;
+// SHELF_LAYOUT_TEXT=<folder>: also save every place's words (visible text plus
+// title / aria-label / placeholder / alt) and a lossless picture, to compare
+// two versions of the app word for word and pixel for pixel.
+const textDir = process.env.SHELF_LAYOUT_TEXT;
+const TEXT = `(() => {
+  const attrs = [];
+  for (const el of document.querySelectorAll('[title], [aria-label], [placeholder], [alt]')) {
+    if (!el.getClientRects().length) continue;
+    for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (el.hasAttribute(a)) attrs.push(a + '=' + el.getAttribute(a));
+  }
+  return document.body.innerText + '\\n---attributes---\\n' + attrs.join('\\n');
+})()`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0; let fail = 0;
 const check = (label, ok, extra = '') => { ok ? pass++ : fail++; console.log(ok ? 'PASS' : 'FAIL', label, extra); };
@@ -116,7 +128,11 @@ app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish
   };
   try {
     if (shots) fs.mkdirSync(shots, { recursive: true });
+    if (textDir) fs.mkdirSync(textDir, { recursive: true });
     await wait(1500);
+    // Text mode: Home's random pick repeats from run to run, so two snapshots
+    // differ only where the app itself changed.
+    if (textDir) await js(`let s = 42; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; state.current = null; drawNext();`);
     // The sample shelf gets a note, a character and a gallery picture, so every tab has something.
     for (const theme of ['light', 'dark']) {
       nativeTheme.themeSource = theme;
@@ -130,6 +146,11 @@ app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish
           const problems = await win.webContents.executeJavaScript(AUDIT);
           check(`${place} at ${w}x${h} x${SCALES[0]} ${theme}`, !problems.length, problems.join('; '));
           if (shots) fs.writeFileSync(path.join(shots, `${theme}-${w}x${h}-x${SCALES[0]}-${place}.jpg`), (await win.webContents.capturePage()).toJPEG(75));
+          if (textDir) {
+            const name = `${theme}-${w}x${h}-${place}`;
+            fs.writeFileSync(path.join(textDir, name + '.txt'), await win.webContents.executeJavaScript(TEXT));
+            fs.writeFileSync(path.join(textDir, name + '.png'), (await win.webContents.capturePage()).toPNG());
+          }
         }
       }
     }

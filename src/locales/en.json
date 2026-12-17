@@ -1,0 +1,60 @@
+{
+  "page": {
+    "screens": "Screens",
+    "editor": "Add or edit",
+    "categories": "Categories",
+    "bulk": "Paste your list",
+    "settings": "Settings",
+    "picture": "Picture",
+    "welcome": "Welcome to Shelfish",
+    "about": "About Shelfish",
+    "import": "Import bookmarks",
+    "trash": "Trash",
+    "keys": "Keyboard shortcuts",
+    "dropHint": "Drop it to add it to your shelf"
+  },
+  "hints": {
+    "ribbon": "Tap a ribbon to move your place on by one. Each step counts toward your week.",
+    "later": "Not today? The hourglass puts it away until a day you pick, then brings it back first.",
+    "bookPage": "Every book has its own page: quotes, favourite chapters, who is who, saved panels. Click a cover.",
+    "follows": "This link follows your place: step a chapter on and it opens the next one.",
+    "libraryLook": "Try View, then Spines: your books stand on a shelf in their own sizes and colours.",
+    "quickAdd": "Copy a link anywhere, then press + or Ctrl+V here: it comes in with its title and picture.",
+    "moreWays": "Your browser bookmarks, backups and settings are in this menu.",
+    "gotIt": "Got it"
+  },
+  "log": {
+    "title": "Log",
+    "thisWeek": "This week",
+    "goalTip": "How many days a week you'd like to pick something",
+    "goal": "Goal",
+    "fewerDays": "Fewer days",
+    "moreDays": "More days",
+    "goalDays": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "daysLeft": {
+      "one": "{count} more day and the week counts.",
+      "other": "{count} more days and the week counts."
+    },
+    "goalDone": "This week's goal is done.",
+    "run": "<b>{count}</b>-day run",
+    "startRun": "Start a run today",
+    "finishedIn": "<b>{count}</b> finished in {month}",
+    "openedThisWeek": "<b>{count}</b> opened this week",
+    "lastSixMonths": "Last six months",
+    "dayOpened": "{count} opened",
+    "dayRead": "read {count}x",
+    "dayFinished": "{count} finished",
+    "dayNothing": "nothing",
+    "mon": "Mon",
+    "wed": "Wed",
+    "fri": "Fri",
+    "writeLine": "Write your one line",
+    "addLine": "Add a line to remember it by",
+    "finished": "Finished",
+    "emptyFinished": "Mark something as done and it lands here with your rating.",
+    "recentlyOpened": "Recently opened"
+  }
+}

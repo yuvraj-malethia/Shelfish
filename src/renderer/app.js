@@ -654,6 +654,7 @@ function backupWarning(b) {
 }
 
 async function init() {
+  translatePage(document);
   state.data = await shelf.getData();
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf

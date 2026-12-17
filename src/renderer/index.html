@@ -9,22 +9,23 @@
 </head>
 <body>
   <main id="view"></main>
-  <nav class="dock" id="dock" aria-label="Screens"></nav>
+  <nav class="dock" id="dock" aria-label="Screens" data-i18n-aria-label="page.screens"></nav>
 
-  <dialog id="editor" aria-label="Add or edit"></dialog>
-  <dialog id="categories" aria-label="Categories"></dialog>
-  <dialog id="bulk" aria-label="Paste your list"></dialog>
-  <dialog id="settings" aria-label="Settings"></dialog>
-  <dialog id="lightbox" class="lightbox" aria-label="Picture"></dialog>
-  <dialog id="welcome" aria-label="Welcome to Shelfish"></dialog>
-  <dialog id="about" aria-label="About Shelfish"></dialog>
-  <dialog id="import" aria-label="Import bookmarks"></dialog>
-  <dialog id="trash" aria-label="Trash"></dialog>
-  <dialog id="keys" aria-label="Keyboard shortcuts"></dialog>
+  <dialog id="editor" aria-label="Add or edit" data-i18n-aria-label="page.editor"></dialog>
+  <dialog id="categories" aria-label="Categories" data-i18n-aria-label="page.categories"></dialog>
+  <dialog id="bulk" aria-label="Paste your list" data-i18n-aria-label="page.bulk"></dialog>
+  <dialog id="settings" aria-label="Settings" data-i18n-aria-label="page.settings"></dialog>
+  <dialog id="lightbox" class="lightbox" aria-label="Picture" data-i18n-aria-label="page.picture"></dialog>
+  <dialog id="welcome" aria-label="Welcome to Shelfish" data-i18n-aria-label="page.welcome"></dialog>
+  <dialog id="about" aria-label="About Shelfish" data-i18n-aria-label="page.about"></dialog>
+  <dialog id="import" aria-label="Import bookmarks" data-i18n-aria-label="page.import"></dialog>
+  <dialog id="trash" aria-label="Trash" data-i18n-aria-label="page.trash"></dialog>
+  <dialog id="keys" aria-label="Keyboard shortcuts" data-i18n-aria-label="page.keys"></dialog>
   <div class="menu" id="menu" hidden></div>
-  <div class="drop-hint" id="drop-hint" hidden>Drop it to add it to your shelf</div>
+  <div class="drop-hint" id="drop-hint" data-i18n="page.dropHint" hidden>Drop it to add it to your shelf</div>
   <div id="toasts" aria-live="polite"></div>
 
+  <script src="i18n.js"></script>
   <script src="icons.js"></script>
   <script src="ui.js"></script>
   <script src="home.js"></script>

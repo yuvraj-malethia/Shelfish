@@ -7,34 +7,34 @@
 const HINTS = [
   {
     id: 'ribbon', views: ['reading'], at: () => $('#view .ribbon'), used: '[data-action="ribbon"]',
-    text: 'Tap a ribbon to move your place on by one. Each step counts toward your week.',
+    text: t('hints.ribbon'),
   },
   {
     id: 'later', views: ['home'], at: () => $('.poster [data-action="later-menu"]'), used: '[data-action="later-menu"]',
-    text: 'Not today? The hourglass puts it away until a day you pick, then brings it back first.',
+    text: t('hints.later'),
   },
   {
     id: 'book-page', views: ['reading'], at: () => $('#view .book .book-cover'), used: '[data-action="book"]',
-    text: 'Every book has its own page: quotes, favourite chapters, who is who, saved panels. Click a cover.',
+    text: t('hints.bookPage'),
   },
   {
     id: 'follows', views: ['reading', 'home'],
     at: () => [...document.querySelectorAll('#view .read-btn, #view .poster [data-action="open"]')]
       .find((b) => { const item = findItem(b.dataset.id); return item && item.kind && linkFollows(item); }),
     used: '.read-btn, .read-pill',
-    text: 'This link follows your place: step a chapter on and it opens the next one.',
+    text: t('hints.follows'),
   },
   {
     id: 'library-look', views: ['reading'], at: () => $('#view [data-action="library-view"]'), used: '[data-action="library-view"]',
-    text: 'Try View, then Spines: your books stand on a shelf in their own sizes and colours.',
+    text: t('hints.libraryLook'),
   },
   {
     id: 'quick-add', views: ['shelf'], at: () => $('#view .add-btn'), used: '[data-action="add"]',
-    text: 'Copy a link anywhere, then press + or Ctrl+V here: it comes in with its title and picture.',
+    text: t('hints.quickAdd'),
   },
   {
     id: 'more-ways', views: ['shelf', 'log'], at: () => $('#view [data-action="menu"]'), used: '[data-action="menu"]',
-    text: 'Your browser bookmarks, backups and settings are in this menu.',
+    text: t('hints.moreWays'),
   },
 ];
 
@@ -79,7 +79,7 @@ function showHint() {
     const el = document.createElement('div');
     el.className = 'tip-bubble';
     el.setAttribute('role', 'status');
-    el.innerHTML = `${icon('bulb')}<span>${esc(hint.text)}</span><button type="button">Got it</button>`;
+    el.innerHTML = `${icon('bulb')}<span>${esc(hint.text)}</span><button type="button">${t('hints.gotIt')}</button>`;
     el.querySelector('button').onclick = () => {
       markHint(hint.id);
       closeHint();
