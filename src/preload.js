@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('shelf', {
   pathForFile: (file) => webUtils.getPathForFile(file),
   quickAddKeys: 'Ctrl+Alt+S',
   shortcutStatus: call('shortcut:status'),
+  languages: call('language:list'),
   platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
   onAppError: (fn) => ipcRenderer.on('app:error', () => fn()),

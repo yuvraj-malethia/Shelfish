@@ -485,6 +485,7 @@ function toggleMenu(button) {
   const theme = state.data.settings.theme;
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
     `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? t('theme.follow', { system: OS_NAME }) : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
+    + languageRow()
     + MENU.map(menuRow).join('');
   const box = button.getBoundingClientRect();
   menu.style.top = `${box.bottom + window.scrollY + 10}px`;
@@ -492,6 +493,26 @@ function toggleMenu(button) {
   // Never taller than the window: a short window scrolls the menu instead.
   menu.style.maxHeight = `${Math.max(200, window.innerHeight - box.bottom - 24)}px`;
   menu.hidden = false;
+}
+
+// Language: shown once Shelfish has more than one. "Same as Windows" follows the system.
+function languageRow() {
+  const l = state.languages;
+  if (!l || l.languages.length < 2) return '';
+  const name = (l.languages.find((x) => x.id === l.current) || {}).name || l.current;
+  return `<button data-menu="language">${icon('globe')}${t('menu.language', { name: esc(name) })}</button>`;
+}
+function openLanguages() {
+  const l = state.languages;
+  const own = (id) => (l.languages.find((x) => x.id === id) || {}).name || id;
+  const choices = [
+    { label: t('language.auto', { system: OS_NAME, name: own(l.system) }), value: 'auto', on: l.choice === 'auto' },
+    ...l.languages.map((x) => ({ label: x.name, value: x.id, on: l.choice === x.id })),
+  ];
+  openPopover($('#view [data-action="menu"]'), choices, ({ value }) => {
+    if (value === l.choice) return;
+    shelf.setSetting('language', value); // Shelfish loads the page again in that language
+  });
 }
 
 async function openKeys() {
@@ -586,6 +607,8 @@ document.addEventListener('click', async (event) => {
         return openAbout();
       case 'keys':
         return openKeys();
+      case 'language':
+        return openLanguages();
       case 'report':
         return toast(await startReport());
     }
@@ -656,6 +679,7 @@ function backupWarning(b) {
 async function init() {
   translatePage(document);
   state.data = await shelf.getData();
+  state.languages = await shelf.languages();
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();

@@ -17,15 +17,48 @@ const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 const i18n = require('./renderer/i18n.js');
 
-// Words in the user's language (src/locales/<language>.json). Only English
-// exists so far; the language will follow the system once more are added.
-const LOCALES = path.join(__dirname, 'locales');
+// Words in the user's language (src/locales/<language>.json): the one chosen
+// in the ... menu (settings.language), or else the system's own language when
+// Shelfish has it, or else English. SHELF_LOCALES_DIR / SHELF_SYSTEM_LANG are for tests.
+const LOCALES = process.env.SHELF_LOCALES_DIR || path.join(__dirname, 'locales');
 const readWords = (lang) => { try { return JSON.parse(fs.readFileSync(path.join(LOCALES, lang + '.json'), 'utf8')); } catch { return null; } };
 const WORDS = { lang: 'en', english: readWords('en') || {} };
 WORDS.words = WORDS.english;
 // Tests only: a made-up language file (longer words) to see where text gets cut off.
 if (process.env.SHELF_WORDS_FILE) WORDS.words = JSON.parse(fs.readFileSync(process.env.SHELF_WORDS_FILE, 'utf8'));
 i18n.setWords(WORDS);
+
+// The languages Shelfish has: [{ id: 'en', name: 'English' }, ...], each named in itself.
+// i18n: language.name
+function languages() {
+  let files = [];
+  try { files = fs.readdirSync(LOCALES).filter((f) => /^[a-z]{2,3}(-[A-Z]{2})?\.json$/.test(f)); } catch { /* none: English only */ }
+  const list = files.map((f) => f.slice(0, -5)).map((id) => ({ id, name: ((readWords(id) || {}).language || {}).name || id }));
+  if (!list.some((l) => l.id === 'en')) list.push({ id: 'en', name: 'English' }); // text-ok: its own name
+  return list.sort((a, b) => (a.id === 'en' ? -1 : b.id === 'en' ? 1 : a.name.localeCompare(b.name)));
+}
+// The system's language, if Shelfish has it ('es-ES' -> 'es'), else English.
+function systemLanguage(have = languages().map((l) => l.id)) {
+  const tags = process.env.SHELF_SYSTEM_LANG ? [process.env.SHELF_SYSTEM_LANG]
+    : (app.getPreferredSystemLanguages ? app.getPreferredSystemLanguages() : []).concat(app.getLocale());
+  for (const tag of tags) {
+    const full = String(tag || '').replace('_', '-');
+    if (have.includes(full)) return full;
+    const base = full.split('-')[0].toLowerCase();
+    if (have.includes(base)) return base;
+  }
+  return 'en';
+}
+// Loads the words for a choice ('auto' or a language id). The window asks for
+// them again when it loads, so a change shows after a reload.
+function useLanguage(choice) {
+  const have = languages().map((l) => l.id);
+  const lang = have.includes(choice) ? choice : systemLanguage(have);
+  WORDS.lang = lang;
+  WORDS.words = lang === 'en' ? WORDS.english : (readWords(lang) || WORDS.english);
+  if (process.env.SHELF_WORDS_FILE) WORDS.words = JSON.parse(fs.readFileSync(process.env.SHELF_WORDS_FILE, 'utf8'));
+  i18n.setWords(WORDS);
+}
 const { t } = i18n;
 // The window asks for them once, before its scripts run (preload.js).
 ipcMain.on('i18n:words', (event) => { event.returnValue = WORDS; });
@@ -123,6 +156,7 @@ function moveOldShelf(dir) {
 
 function start() {
   store = openStore(app.getPath('userData'), { appVersion: pkg.version });
+  useLanguage(store.getAll().settings.language || 'auto');
   nativeTheme.themeSource = store.getAll().settings.theme;
   protocol.handle('shelf-file', (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
@@ -432,6 +466,8 @@ function registerHandlers() {
   handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
   // Settings shows whether Ctrl+Alt+S is on and whether it really works.
   handle('shortcut:status', () => ({ keys: 'Ctrl+Alt+S', on: store.getAll().settings.quickAddKey !== false, working: quickAddOn }));
+  // The ... menu's Language row: what there is and what is chosen.
+  handle('language:list', () => ({ choice: store.getAll().settings.language || 'auto', current: WORDS.lang, system: systemLanguage(), languages: languages() }));
   handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
     if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
@@ -446,6 +482,12 @@ function registerHandlers() {
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'language' && (value === 'auto' || languages().some((l) => l.id === value))) {
+      store.setSetting('language', value);
+      useLanguage(value);
+      // The page has its words from when it loaded: load it again (after this answer).
+      setTimeout(() => win && !win.isDestroyed() && win.webContents.reload(), 50);
+    }
     if (key === 'quickAddKey' && typeof value === 'boolean') {
       store.setSetting('quickAddKey', value);
       setQuickAddKey(value);

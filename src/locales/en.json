@@ -575,7 +575,8 @@
     "updateReady": "Update ready",
     "examples": "Remove the examples",
     "hideHidden": "Hide hidden categories",
-    "showHidden": "Show hidden categories"
+    "showHidden": "Show hidden categories",
+    "language": "Language: {name}"
   },
   "theme": {
     "system": "Auto",
@@ -1050,5 +1051,9 @@
     "toolbar": "Bookmarks Toolbar",
     "other": "Other Bookmarks",
     "mobile": "Mobile Bookmarks"
+  },
+  "language": {
+    "name": "English",
+    "auto": "Same as {system} ({name})"
   }
 }
