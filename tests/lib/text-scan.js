@@ -85,6 +85,7 @@ function codeLike(s) {
   if (/^[A-Z_][A-Z0-9_]*$/.test(t)) return true; // CONSTANT names
   if (/^(Arrow\w+|Escape|Enter|Tab|Backspace|Delete|Home|End|PageUp|PageDown|Control|Shift|Alt|Meta)$/.test(t)) return true; // key names
   if (/^(GET|POST|PATCH|PUT|DELETE)$/.test(t)) return true;
+  if (/^((Ctrl|Alt|Shift|Win|Cmd)\+)+\S+$/.test(t)) return true; // a key combination, the same in every language
   return false;
 }
 
@@ -92,14 +93,14 @@ function codeLike(s) {
 function wordsIn(piece) {
   const found = [];
   const t = piece.text;
-  if (piece.kind === 'tpl' || /<[a-z][^>]*>|<\/[a-z]/.test(t)) {
+  if (/<[a-z][^>]*>|<\/[a-z]|^[^<]*>|<[a-z][^>]*$|\b(title|aria-label|placeholder|alt)="/.test(t)) {
     // HTML-ish: attributes people read, and text between tags.
     for (const m of t.matchAll(/\b(title|aria-label|placeholder|alt|data-tip|label)="([^"$]*)"/g)) if (!codeLike(m[2])) found.push(m[2].trim());
     const between = t.replace(/<[^>]*>/g, '\u0000').replace(/<[^>]*$/g, '\u0000').replace(/^[^<]*>/, '\u0000');
     for (const part of between.split('\u0000')) {
       const p = part.replace(/&[a-z]+;|&#\d+;/g, ' ').trim();
       // Between tags only words live (never class names), so any word counts.
-      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{};]/.test(p)) found.push(p);
+      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{};]/.test(p) && !/="/.test(p)) found.push(p);
     }
     return found;
   }

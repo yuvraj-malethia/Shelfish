@@ -88,7 +88,13 @@
     "book": "Book",
     "untitled": "Untitled",
     "restore": "Restore",
-    "or": "or"
+    "or": "or",
+    "none": "None",
+    "all": "All",
+    "back": "Back",
+    "done": "Done",
+    "new": "New",
+    "categoryName": "Category name"
   },
   "backups": {
     "title": "Backups",
@@ -124,5 +130,51 @@
     "uploaded": "Uploaded to Google Drive.",
     "signedOut": "Signed out of Google Drive. The copies already there stay in your Drive.",
     "restored": "Restored {count} things from {day}."
+  },
+  "import": {
+    "sortTitle": "Sort your links",
+    "title": "Import bookmarks",
+    "noBrowser": "No browser with bookmarks found on this PC.",
+    "htmlFile": "A bookmarks file (.html)",
+    "browsersNote": "Only browsers on this PC with bookmarks are listed: Chrome, Edge, Brave, Vivaldi, Opera, Yandex, Firefox, Zen, LibreWolf, Waterfox. Any other browser can save its bookmarks as an .html file.",
+    "already": "{count} already on your shelf, left out",
+    "allThere": "Everything here is already on your shelf.",
+    "bringIn": {
+      "one": "Bring in {count} link",
+      "other": "Bring in {count} links"
+    },
+    "onShelf": {
+      "one": "{count} link is on your shelf. Now give each folder its place.",
+      "other": "{count} links are on your shelf. Now give each folder its place."
+    },
+    "doneForNow": "Done for now. {count} left to sort later",
+    "allSorted": "All sorted",
+    "openInBrowser": "Open it in your browser",
+    "whereItGoes": "Where it goes: click to change",
+    "bestGuess": "Best guess: click to change",
+    "toSort": "{count} to sort",
+    "tickNone": "Tick none",
+    "tickAll": "Tick all",
+    "putTicked": "Put the {count} ticked in",
+    "tickFirst": "Tick links, then pick where they go",
+    "catLabel": "Category for the ticked links",
+    "key": "Key {n}",
+    "newCatTip": "Make a new category for the ticked links",
+    "trashTip": "Move the ticked links to the Trash",
+    "delete": "Delete {n}",
+    "skipTip": "Leave this folder for later (S)",
+    "skip": "Skip folder",
+    "save": {
+      "one": "Save {count} link",
+      "other": "Save {count} links"
+    },
+    "savedTo": "{count} to {category}",
+    "saved": "Saved: {where}.",
+    "moved": {
+      "one": "Moved {count} link to the Trash.",
+      "other": "Moved {count} links to the Trash."
+    },
+    "newCat": "New category: {name}. Its icon and colour can be changed in Edit categories.",
+    "fileSource": "Bookmarks file"
   }
 }
