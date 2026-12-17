@@ -36,7 +36,7 @@
     let entry = lookup(words, key);
     if (entry === undefined) entry = lookup(english, key);
     if (entry === undefined) {
-      if (typeof console !== 'undefined') console.warn('Missing text:', key);
+      if (typeof console !== 'undefined') console.warn('Missing text:', key); // text-ok: for developers
       return key;
     }
     if (typeof entry === 'object') {

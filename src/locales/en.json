@@ -284,7 +284,12 @@
     "savedFor": "You saved this for {day}",
     "forToday": "For today",
     "putOffTip": "Put off with Later: comes back on Home then",
-    "back": "Back {day}"
+    "back": "Back {day}",
+    "choice": "{label}, {day}",
+    "pick": "Pick a day...",
+    "remove": "Remove the day",
+    "comesBack": "Comes back {day}: {title}",
+    "noLonger": "No longer put off: {title}"
   },
   "ago": {
     "justNow": "just now",
@@ -497,5 +502,86 @@
     "copiedForm": "The details (version, {system}, recent errors) are copied. GitHub opens a problem form: paste them there, with what you were doing. Every report is read.",
     "copied": "The details (version, {system}, recent errors) are copied. Paste them into your message, with what you were doing.",
     "download": "Download"
+  },
+  "dock": {
+    "home": "Home",
+    "reading": "Books",
+    "shelf": "Shelf",
+    "log": "Log"
+  },
+  "app": {
+    "twin": "The copied link is already on your shelf as \"{title}\".",
+    "twinAt": "The copied link is already on your shelf as \"{title}\" (you're at {progress}).",
+    "openedIn": "Opened {site} in your browser.",
+    "opened": "Opened {name}.",
+    "done": "Done: {title}",
+    "rateIt": "Rate it",
+    "keptInbox": "Moved to your shelf.",
+    "backToIt": "Back to it. It waits for you under Keep going.",
+    "started": "Started. It waits for you under Keep going.",
+    "nowAt": "Now at {progress}.",
+    "showingHidden": "Showing hidden categories.",
+    "hiddenAgain": "Hidden categories are hidden again.",
+    "examplesRemoved": {
+      "one": "Removed {count} example. Your own things stay.",
+      "other": "Removed {count} examples. Your own things stay."
+    },
+    "fetching": "Fetching fresh previews in the background.",
+    "exported": "Exported your shelf.",
+    "added": {
+      "one": "Added {count} item.",
+      "other": "Added {count} items."
+    },
+    "nothingNew": "Nothing new in that file.",
+    "previewsDone": "Link previews are up to date.",
+    "newOnShelf": "{count} new on your shelf.",
+    "shelfUpdated": "Your shelf was updated.",
+    "backupFailed": "Your daily backup didn't work: {error}",
+    "noBackup": "No backup for {count} days.",
+    "readOnly": "This shelf was saved by a newer version of Shelfish, so this version only shows it: changes you make here are not saved. Update Shelfish to keep working on it.",
+    "openSettings": "Open Settings",
+    "googleOut": "Google signed Shelfish out, so Drive backups have stopped."
+  },
+  "menu": {
+    "categories": "Edit categories",
+    "bookmarks": "Import bookmarks",
+    "refresh": "Refresh link previews",
+    "trash": "Trash",
+    "settings": "Backups",
+    "export": "Export shelf",
+    "import": "Import a file",
+    "folder": "Show data file",
+    "welcome": "How Shelfish works",
+    "keys": "Keyboard shortcuts",
+    "report": "Report a problem",
+    "about": "About Shelfish",
+    "updateReady": "Update ready",
+    "examples": "Remove the examples",
+    "hideHidden": "Hide hidden categories",
+    "showHidden": "Show hidden categories"
+  },
+  "theme": {
+    "system": "Auto",
+    "light": "Light",
+    "dark": "Dark",
+    "follow": "Follow {system}"
+  },
+  "keys": {
+    "add": "Add (uses a copied link)",
+    "paste": "Add a copied screenshot or link",
+    "space": "Space",
+    "another": "Another card",
+    "enter": "Enter",
+    "open": "Open the card",
+    "doneEdit": "Done / Edit",
+    "search": "Search",
+    "screens": "Home, Books, Shelf, Log",
+    "ctrlClick": "Ctrl+click",
+    "select": "Select several on the Shelf",
+    "anyApp": "Add from any app, even while you are in another program",
+    "anyAppOff": "Add from any app (turned off)",
+    "title": "Keyboard shortcuts",
+    "use": "Use {keys} from any app",
+    "taken": "Another program is using {keys} right now, so it doesn't reach Shelfish. Close that program, then untick and tick this again."
   }
 }

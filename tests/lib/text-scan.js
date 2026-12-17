@@ -74,6 +74,10 @@ function strings(src) {
 
 const WORDY = /[A-Za-z]{2,}/;
 // Strings that are code, not words: class lists, ids, selectors, keys, CSS, paths, urls.
+// Every class name in the stylesheet: a string made only of these is a class list.
+const CSS_CLASSES = new Set([...fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'renderer', 'styles.css'), 'utf8')
+  .matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+
 const TAGS = 'a|b|i|p|li|ul|ol|div|span|button|input|label|select|option|textarea|article|section|header|footer|aside|nav|main|dialog|form|img|svg|kbd|small|details|summary|table|tr|td|th|h[1-6]|body|html';
 const SELECTOR_PART = new RegExp(`^(${TAGS}|[>+~*])?([.#][\\w-]+|:{1,2}[\\w-]+(\\([^)]*\\))?|\\[[^\\]]+\\])*$`);
 
@@ -81,8 +85,11 @@ function codeLike(s) {
   const t = s.trim();
   if (!WORDY.test(t)) return true;
   if (/^[a-z][a-zA-Z0-9]*$/.test(t)) return true; // single lower-case word: a key, class or id
-  if (/^[a-z0-9-]+( [a-z0-9-]+)*$/.test(t) && !/ (a|an|the|to|of|in|on|it|is|for|and|or|your|you)( |$)/.test(t)) return true; // class list like "pill-btn ghost"
-  if (/^[.#[:]|^\w+[.#[]|[{};]|=>|^\.\.\.$/.test(t)) return true; // selectors, CSS, code
+  // A class list like "pill-btn ghost": every word is a class from styles.css,
+  // or code-shaped (a-hyphen, camelCase). Plain words ("just now") are text.
+  if (/^[a-z0-9-]+( [a-z0-9-]+)*$/i.test(t) && t.split(' ').every((w) => CSS_CLASSES.has(w) || /-|[a-z][A-Z]|^\d+$/.test(w))) return true;
+  if (/^[.#[:]|^\w+[.#[][\w-]|[{}]|=>|^\.\.\.$/.test(t)) return true; // selectors, code
+  if (/;\s*$|^[\w-]+\s*:\s*[^;]+;/.test(t)) return true; // CSS: "color: red; ..." 
   if (/[a-z-]+="/.test(t)) return true; // a piece of an HTML tag: attributes
   if (/^\(.*:.*\)$/.test(t)) return true; // a CSS media query
   // A CSS selector: every part is a tag name, .class, #id, :pseudo, [attr] or > + ~.
@@ -107,7 +114,7 @@ function wordsIn(piece) {
     for (const part of between.split('\u0000')) {
       const p = part.replace(/&[a-z]+;|&#\d+;/g, ' ').trim();
       // Between tags only words live (never class names), so any word counts.
-      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{};]/.test(p) && !/="/.test(p)) found.push(p);
+      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{}]/.test(p) && !/="/.test(p)) found.push(p);
     }
     return found;
   }
