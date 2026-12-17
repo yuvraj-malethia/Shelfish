@@ -100,7 +100,11 @@
     "next": "Next",
     "other": "Other",
     "pdf": "PDF",
-    "close": "Close"
+    "close": "Close",
+    "save": "Save",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "saved": "Saved."
   },
   "backups": {
     "title": "Backups",
@@ -307,7 +311,17 @@
     "night": "{day} night",
     "morning": "{day} morning",
     "afternoon": "{day} afternoon",
-    "evening": "{day} evening"
+    "evening": "{day} evening",
+    "kind": {
+      "quote": "Quote",
+      "favorite": "Favourite chapter",
+      "note": "Thought"
+    },
+    "hint": {
+      "quote": "The line, word for word",
+      "favorite": "What made this chapter great (optional)",
+      "note": "What you thought"
+    }
   },
   "ribbon": {
     "place": "Place",
@@ -583,5 +597,73 @@
     "title": "Keyboard shortcuts",
     "use": "Use {keys} from any app",
     "taken": "Another program is using {keys} right now, so it doesn't reach Shelfish. Close that program, then untick and tick this again."
+  },
+  "book": {
+    "moments": "Moments",
+    "characters": "Characters",
+    "gallery": "Gallery",
+    "followsPage": "Link follows your page",
+    "followsChapter": "Link follows your chapter",
+    "finished": "Finished",
+    "backTip": "Back to Books (Esc)",
+    "editDetails": "Edit details",
+    "coverTip": "Choose a different cover",
+    "lookTip": "Another cover, the real size, a colour",
+    "look": "Cover, size and colour",
+    "pictureAdded": "Picture added",
+    "removePicture": "Remove the picture",
+    "picture": "Picture",
+    "pastePicture": "Paste picture",
+    "momentWhere": "Where: ch 45, p. 120",
+    "noMoments": "Save a line you loved, a favourite chapter, or what you thought. The underlining can stay in the book.",
+    "momentMeta": "{kind}, {ago}",
+    "quoteSaved": "Quote saved.",
+    "favSaved": "Favourite chapter saved.",
+    "thoughtSaved": "Thought saved.",
+    "name": "Name",
+    "firstSeenHint": "First seen: ch 3, p. 20",
+    "aboutHint": "Who they are, so you remember later",
+    "saveChanges": "Save changes",
+    "addCharacter": "Add character",
+    "findCharacter": "Find a character",
+    "noCharacters": "Add the people you meet, with who they are and where they showed up. Handy in Game of Thrones.",
+    "firstSeen": "First seen {where}",
+    "charUpdated": "{name} updated.",
+    "charAdded": "{name} added.",
+    "panelWhere": "Where: ch 45",
+    "caption": "Caption (optional)",
+    "addPictures": "Add pictures",
+    "paste": "Paste",
+    "dropHere": "Or drop pictures on this page",
+    "noPictures": "Save the panels and pages you love. Screenshot one, then press Ctrl+V here.",
+    "noChapter": "No chapter",
+    "openPicture": "Open picture",
+    "openPictureAt": "Open picture, {where}",
+    "editPic": "Edit chapter and caption",
+    "picTrashed": "Picture moved to the Trash.",
+    "picsSaved": {
+      "one": "Picture saved to the gallery.",
+      "other": "{count} pictures saved to the gallery."
+    },
+    "deletePic": "Delete this picture",
+    "prev": "Previous (Left)",
+    "next": "Next (Right)",
+    "momentTrashed": "Moved to the Trash.",
+    "charTrashed": "{name} moved to the Trash.",
+    "character": "Character",
+    "noPicClip": "No picture on the clipboard.",
+    "noPicShot": "No picture on the clipboard. Take a screenshot first.",
+    "noPicShotWin": "No picture on the clipboard. Take a screenshot first (Win+Shift+S)."
+  },
+  "size": {
+    "bad": "That doesn't look like a size: two or three numbers, e.g. 19.5 x 12.5 x 1 cm.",
+    "standsAt": "Stands at {size} in the Library.",
+    "cleared": "Size cleared: it stands as a paperback.",
+    "preset": "{label}: stands at {size} in the Library."
+  },
+  "cover": {
+    "looking": "Looking for \"{query}\"...",
+    "noneBook": "No covers found. Try fewer words, or pick a colour below.",
+    "new": "New cover."
   }
 }

@@ -114,7 +114,7 @@ function wordsIn(piece) {
     for (const part of between.split('\u0000')) {
       const p = part.replace(/&[a-z]+;|&#\d+;/g, ' ').trim();
       // Between tags only words live (never class names), so any word counts.
-      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{}]/.test(p) && !/="/.test(p)) found.push(p);
+      if (p && WORDY.test(p) && !/^[^<>]*="[^"]*"?$/.test(p) && !/^\s*[a-z-]+="/.test(p) && !/[{}]/.test(p) && !/="/.test(p) && !/^((Ctrl|Alt|Shift|Win|Cmd)\+)+\S+$/.test(p)) found.push(p);
     }
     return found;
   }

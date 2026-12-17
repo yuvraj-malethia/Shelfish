@@ -7,12 +7,12 @@
 // Under the cover, "Cover, size and colour" opens a small card beside it
 // (nothing moves, nothing scrolls): another cover, the real size, a colour.
 
-const BOOK_TABS = [['moments', 'Moments', 'quote'], ['characters', 'Characters', 'users'], ['gallery', 'Gallery', 'images']];
-const MOMENT_KINDS = [['quote', 'quote', 'Quote'], ['favorite', 'heart', 'Favourite chapter'], ['note', 'pen', 'Thought']];
+const BOOK_TABS = [['moments', t('book.moments'), 'quote'], ['characters', t('book.characters'), 'users'], ['gallery', t('book.gallery'), 'images']];
+const MOMENT_KINDS = [['quote', 'quote', t('moment.kind.quote')], ['favorite', 'heart', t('moment.kind.favorite')], ['note', 'pen', t('moment.kind.note')]];
 const MOMENT_HINTS = {
-  quote: 'The line, word for word',
-  favorite: 'What made this chapter great (optional)',
-  note: 'What you thought',
+  quote: t('moment.hint.quote'),
+  favorite: t('moment.hint.favorite'),
+  note: t('moment.hint.note'),
 };
 // What's being typed but not saved yet (kept while the page redraws).
 const bookDraft = { kind: 'quote', photo: '', editing: null, covers: [] };
@@ -39,33 +39,33 @@ function renderBook(root) {
   };
   const pct = percent(item);
   const chips = [
-    `<span class="chip">${icon(item.kind === 'manga' ? 'manga' : 'book')}${item.kind === 'manga' ? 'Manga' : 'Book'}</span>`,
+    `<span class="chip">${icon(item.kind === 'manga' ? 'manga' : 'book')}${item.kind === 'manga' ? t('common.manga') : t('common.book')}</span>`,
     item.author ? `<span class="chip">${icon('pen')}${esc(item.author)}</span>` : '',
     item.at ? `<span class="chip">${icon('hourglass')}${progressLabel(item)}${pct ? `<span class="of">${pct}%</span>` : ''}</span>` : '',
-    item.url && linkFollows(item) ? `<span class="chip">${icon('link')}Link follows your ${item.unit === 'page' ? 'page' : 'chapter'}</span>` : '',
-    item.status === 'done' ? `<span class="chip">${icon('check-circle')}Finished${item.rating ? ` ${stars(item.rating)}` : ''}</span>` : '',
+    item.url && linkFollows(item) ? `<span class="chip">${icon('link')}${item.unit === 'page' ? t('book.followsPage') : t('book.followsChapter')}</span>` : '',
+    item.status === 'done' ? `<span class="chip">${icon('check-circle')}${t('book.finished')}${item.rating ? ` ${stars(item.rating)}` : ''}</span>` : '',
   ].join('');
   const tabs = BOOK_TABS.map(([tab, label, iconName]) => [tab, label, iconName, counts[tab]]);
 
   root.innerHTML = `
     <section class="book-page" style="${colorVar(cat.color)}">
       <header class="page-head slim">
-        <button class="pill-btn" data-action="back" title="Back to Books (Esc)">${icon('back')}Books</button>
+        <button class="pill-btn" data-action="back" title="${t('book.backTip')}">${icon('back')}${t('dock.reading')}</button>
         <div class="head-tools">
           ${statusChip(item)}
-          <button class="pill-btn" data-action="edit" data-id="${id}">${icon('pencil')}Edit details</button>
-          <button class="round-btn" data-action="menu" title="More">${icon('more')}</button>
+          <button class="pill-btn" data-action="edit" data-id="${id}">${icon('pencil')}${t('book.editDetails')}</button>
+          <button class="round-btn" data-action="menu" title="${t('page.more')}">${icon('more')}</button>
         </div>
       </header>
       <div class="bp-layout">
         <aside class="bp-side">
           <div class="bp-cover-wrap" style="${bookColor(item)}">
-            <div class="bp-cover" data-action="change-cover" data-id="${id}" title="Choose a different cover" role="button" tabindex="0">${cover(item, 'fill')}</div>
+            <div class="bp-cover" data-action="change-cover" data-id="${id}" title="${t('book.coverTip')}" role="button" tabindex="0">${cover(item, 'fill')}</div>
             ${ribbon(item, 'big')}
           </div>
           ${bookControls(item)}
           ${readButton(item)}
-          <button class="pill-btn small flat bp-look-btn" data-action="bp-look" title="Another cover, the real size, a colour">${icon('palette')}Cover, size and colour</button>
+          <button class="pill-btn small flat bp-look-btn" data-action="bp-look" title="${t('book.lookTip')}">${icon('palette')}${t('book.look')}</button>
         </aside>
         <div class="bp-main">
           <h1 class="bp-title cond">${esc(item.title)}</h1>
@@ -89,7 +89,7 @@ function openLookCard(anchor) {
   lookCard = document.createElement('div');
   lookCard.className = 'look-card';
   lookCard.setAttribute('role', 'dialog');
-  lookCard.setAttribute('aria-label', 'Cover, size and colour');
+  lookCard.setAttribute('aria-label', t('book.look'));
   document.body.append(lookCard);
   fillLookCard();
   requestAnimationFrame(() => lookCard?.classList.add('open'));
@@ -104,8 +104,8 @@ function fillLookCard() {
   const item = findItem(state.bookId);
   if (!lookCard || !item || state.view !== 'book') return closeLookCard();
   lookCard.innerHTML = `
-    <div class="look-card-head"><b>Cover, size and colour</b>
-      <button type="button" class="round-btn flat small" data-action="bp-look-close" title="Close (Esc)">${icon('x')}</button></div>
+    <div class="look-card-head"><b>${t('book.look')}</b>
+      <button type="button" class="round-btn flat small" data-action="bp-look-close" title="${t('common.closeEsc')}">${icon('x')}</button></div>
     ${lookFields(item, 'bp', bookDraft.covers)}`;
   placeLookCard();
   $('#bp-cover-q').addEventListener('keydown', (event) => {
@@ -116,10 +116,10 @@ function fillLookCard() {
   const saveSize = async () => {
     const text = size.value.trim();
     const parsed = parseSize(text);
-    if (text && !parsed) return toast("That doesn't look like a size: two or three numbers, e.g. 19.5 x 12.5 x 1 cm.");
+    if (text && !parsed) return toast(t('size.bad'));
     if (JSON.stringify(parsed) === JSON.stringify(item.size || null)) return;
     await updateItem(item.id, { size: parsed });
-    toast(parsed ? `Stands at ${sizeText(parsed)} in the Library.` : 'Size cleared: it stands as a paperback.');
+    toast(parsed ? t('size.standsAt', { size: sizeText(parsed) }) : t('size.cleared'));
     render();
   };
   size.addEventListener('keydown', (event) => {
@@ -159,12 +159,12 @@ async function bookFindCover() {
   const query = ($('#bp-cover-q')?.value || item.title).trim();
   const box = $('#bp-cover-results');
   if (!box || !query) return;
-  box.innerHTML = `<p class="ed-status">Looking for "${esc(query)}"...</p>`;
+  box.innerHTML = `<p class="ed-status">${t('cover.looking', { query: esc(query) })}</p>`;
   placeLookCard();
   const show = (list) => {
     if (!$('#bp-cover-results')) return;
     bookDraft.covers = list;
-    $('#bp-cover-results').innerHTML = list.length ? coverPicks(list, 'bp') : '<p class="ed-status warn">No covers found. Try fewer words, or pick a colour below.</p>';
+    $('#bp-cover-results').innerHTML = list.length ? coverPicks(list, 'bp') : `<p class="ed-status warn">${t('cover.noneBook')}</p>`;
     placeLookCard();
   };
   if (item.kind === 'book') {
@@ -181,17 +181,17 @@ async function bookUseCover(result) {
   // A count below your place is wrong for you (another series, an old count): never let it move you back.
   if (!item.total && result.total && result.total >= (item.at || 0)) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
   await updateItem(item.id, changes);
-  toast('New cover.');
+  toast(t('cover.new'));
   render();
 }
 
 // The draft picture for a moment or a character: a chip once chosen.
 function draftPhotoButtons() {
   return bookDraft.photo
-    ? `<span class="file-chip small"><img class="chip-img" src="${fileUrl(bookDraft.photo)}" alt="">Picture added
-        <button type="button" class="round-btn flat small" data-action="draft-photo-clear" title="Remove the picture">${icon('x')}</button></span>`
-    : `<button type="button" class="pill-btn small flat" data-action="draft-photo-pick">${icon('camera')}Picture</button>
-       <button type="button" class="pill-btn small flat" data-action="draft-photo-paste">${icon('clipboard')}Paste picture</button>`;
+    ? `<span class="file-chip small"><img class="chip-img" src="${fileUrl(bookDraft.photo)}" alt="">${t('book.pictureAdded')}
+        <button type="button" class="round-btn flat small" data-action="draft-photo-clear" title="${t('book.removePicture')}">${icon('x')}</button></span>`
+    : `<button type="button" class="pill-btn small flat" data-action="draft-photo-pick">${icon('camera')}${t('book.picture')}</button>
+       <button type="button" class="pill-btn small flat" data-action="draft-photo-paste">${icon('clipboard')}${t('book.pastePicture')}</button>`;
 }
 
 function emptyTab(text) {
@@ -206,16 +206,16 @@ function momentsTab(item) {
       <div class="seg small">
         ${MOMENT_KINDS.map(([kind, iconName, label]) => `<button type="button" class="${bookDraft.kind === kind ? 'on' : ''}" data-action="moment-kind" data-kind="${kind}">${icon(iconName)}${label}</button>`).join('')}
       </div>
-      <input id="moment-where" spellcheck="false" placeholder="Where: ch 45, p. 120" value="${esc(item.progress || '')}">
+      <input id="moment-where" spellcheck="false" placeholder="${t('book.momentWhere')}" value="${esc(item.progress || '')}">
       <textarea id="moment-text" rows="3" placeholder="${MOMENT_HINTS[bookDraft.kind]}"></textarea>
       <div class="composer-actions">
         ${draftPhotoButtons()}
         <span class="spacer"></span>
-        <button type="button" class="pill-btn accent" data-action="moment-add">${icon('plus')}Save<kbd>Ctrl+Enter</kbd></button>
+        <button type="button" class="pill-btn accent" data-action="moment-add">${icon('plus')}${t('common.save')}<kbd>Ctrl+Enter</kbd></button>
       </div>
     </div>
     ${entries.length ? `<ul class="moments">${entries.map((n) => momentCard(item, n)).join('')}</ul>`
-      : emptyTab('Save a line you loved, a favourite chapter, or what you thought. The underlining can stay in the book.')}`;
+      : emptyTab(t('book.noMoments'))}`;
 }
 
 function momentCard(item, n) {
@@ -223,7 +223,7 @@ function momentCard(item, n) {
   if (n.kind === 'quote' && n.text) body = `<blockquote>${esc(n.text)}</blockquote>`;
   else if (n.text) body = `<p>${esc(n.text)}</p>`;
   const kind = MOMENT_KINDS.find(([k]) => k === n.kind) || MOMENT_KINDS[2];
-  if (n.kind === 'favorite') body = `<p class="fav">${esc(n.text || 'Favourite chapter')}</p>`;
+  if (n.kind === 'favorite') body = `<p class="fav">${esc(n.text || t('moment.kind.favorite'))}</p>`;
   // The chapter sits on a page flag at the left edge, orange for favourites.
   return `
     <li class="moment ${n.kind}">
@@ -231,9 +231,9 @@ function momentCard(item, n) {
       <div class="m-body">
         ${body}
         ${n.photo ? `<button class="moment-photo" data-action="lightbox" data-id="${esc(item.id)}" data-note="${esc(n.id)}"><img src="${fileUrl(n.photo)}" alt="" loading="lazy"></button>` : ''}
-        <small>${esc(kind[2])}, ${timeAgo(n.at)}</small>
+        <small>${t('book.momentMeta', { kind: esc(kind[2]), ago: timeAgo(n.at) })}</small>
       </div>
-      <button class="round-btn flat small" data-action="moment-delete" data-note="${esc(n.id)}" title="Delete">${icon('trash')}</button>
+      <button class="round-btn flat small" data-action="moment-delete" data-note="${esc(n.id)}" title="${t('common.delete')}">${icon('trash')}</button>
     </li>`;
 }
 
@@ -246,7 +246,7 @@ async function addMoment() {
   bookDraft.photo = '';
   await syncLog();
   render();
-  toast(bookDraft.kind === 'quote' ? 'Quote saved.' : bookDraft.kind === 'favorite' ? 'Favourite chapter saved.' : 'Thought saved.');
+  toast(bookDraft.kind === 'quote' ? t('book.quoteSaved') : bookDraft.kind === 'favorite' ? t('book.favSaved') : t('book.thoughtSaved'));
 }
 
 // --- Characters --------------------------------------------------------------------
@@ -256,20 +256,20 @@ function charactersTab(item) {
   return `
     <div class="composer">
       <div class="composer-two">
-        <input id="char-name" spellcheck="false" placeholder="Name" value="${esc(editing ? editing.name : '')}">
-        <input id="char-where" spellcheck="false" placeholder="First seen: ch 3, p. 20" value="${esc(editing ? editing.where : item.progress || '')}">
+        <input id="char-name" spellcheck="false" placeholder="${t('book.name')}" value="${esc(editing ? editing.name : '')}">
+        <input id="char-where" spellcheck="false" placeholder="${t('book.firstSeenHint')}" value="${esc(editing ? editing.where : item.progress || '')}">
       </div>
-      <textarea id="char-about" rows="2" placeholder="Who they are, so you remember later">${esc(editing ? editing.about : '')}</textarea>
+      <textarea id="char-about" rows="2" placeholder="${t('book.aboutHint')}">${esc(editing ? editing.about : '')}</textarea>
       <div class="composer-actions">
         ${draftPhotoButtons()}
         <span class="spacer"></span>
-        ${editing ? `<button type="button" class="pill-btn flat" data-action="char-cancel">Cancel</button>` : ''}
-        <button type="button" class="pill-btn accent" data-action="char-save">${icon(editing ? 'check' : 'plus')}${editing ? 'Save changes' : 'Add character'}</button>
+        ${editing ? `<button type="button" class="pill-btn flat" data-action="char-cancel">${t('common.cancel')}</button>` : ''}
+        <button type="button" class="pill-btn accent" data-action="char-save">${icon(editing ? 'check' : 'plus')}${editing ? t('book.saveChanges') : t('book.addCharacter')}</button>
       </div>
     </div>
-    ${list.length > 5 ? `<label class="search-pill char-search">${icon('search')}<input id="char-search" type="search" placeholder="Find a character" spellcheck="false"></label>` : ''}
+    ${list.length > 5 ? `<label class="search-pill char-search">${icon('search')}<input id="char-search" type="search" placeholder="${t('book.findCharacter')}" spellcheck="false"></label>` : ''}
     ${list.length ? `<div class="characters">${list.map((c) => characterCard(item, c)).join('')}</div>`
-      : emptyTab("Add the people you meet, with who they are and where they showed up. Handy in Game of Thrones.")}`;
+      : emptyTab(t('book.noCharacters'))}`;
 }
 
 function characterCard(item, c) {
@@ -281,11 +281,11 @@ function characterCard(item, c) {
       <div class="char-body">
         <h3>${esc(c.name)}</h3>
         ${c.about ? `<p>${esc(c.about)}</p>` : ''}
-        ${c.where ? `<span class="badge">First seen ${esc(c.where)}</span>` : ''}
+        ${c.where ? `<span class="badge">${t('book.firstSeen', { where: esc(c.where) })}</span>` : ''}
       </div>
       <div class="char-actions">
-        <button class="round-btn flat small" data-action="char-edit" data-char="${esc(c.id)}" title="Edit">${icon('pencil')}</button>
-        <button class="round-btn flat small" data-action="char-delete" data-char="${esc(c.id)}" title="Delete">${icon('trash')}</button>
+        <button class="round-btn flat small" data-action="char-edit" data-char="${esc(c.id)}" title="${t('card.edit')}">${icon('pencil')}</button>
+        <button class="round-btn flat small" data-action="char-delete" data-char="${esc(c.id)}" title="${t('common.delete')}">${icon('trash')}</button>
       </div>
     </article>`;
 }
@@ -302,7 +302,7 @@ async function saveCharacterFromPage() {
     where: $('#char-where').value,
     photo: bookDraft.photo || (existing ? existing.photo : ''),
   }));
-  toast(existing ? `${name} updated.` : `${name} added.`);
+  toast(existing ? t('book.charUpdated', { name }) : t('book.charAdded', { name }));
   Object.assign(bookDraft, { photo: '', editing: null });
   render();
 }
@@ -313,14 +313,14 @@ function galleryTab(item) {
   return `
     <div class="composer gallery-add">
       <div class="composer-two">
-        <input id="panel-where" spellcheck="false" placeholder="Where: ch 45" value="${esc(item.progress || '')}">
-        <input id="panel-caption" placeholder="Caption (optional)">
+        <input id="panel-where" spellcheck="false" placeholder="${t('book.panelWhere')}" value="${esc(item.progress || '')}">
+        <input id="panel-caption" placeholder="${t('book.caption')}">
       </div>
       <div class="composer-actions">
-        <button type="button" class="pill-btn accent" data-action="panel-pick">${icon('images')}Add pictures</button>
-        <button type="button" class="pill-btn" data-action="panel-paste">${icon('clipboard')}Paste</button>
+        <button type="button" class="pill-btn accent" data-action="panel-pick">${icon('images')}${t('book.addPictures')}</button>
+        <button type="button" class="pill-btn" data-action="panel-paste">${icon('clipboard')}${t('book.paste')}</button>
         <span class="spacer"></span>
-        <span class="hint-inline">${icon('upload')}Or drop pictures on this page</span>
+        <span class="hint-inline">${icon('upload')}${t('book.dropHere')}</span>
       </div>
     </div>
     ${groups.length ? `<div class="pic-chapters">${groups.map((g) => `
@@ -328,7 +328,7 @@ function galleryTab(item) {
         <h3 class="pic-ch">${esc(g.label)}</h3>
         <div class="pic-row">${g.notes.map((n) => panelTile(item, n, false)).join('')}</div>
       </section>`).join('')}</div>`
-      : emptyTab('Save the panels and pages you love. Screenshot one, then press Ctrl+V here.')}`;
+      : emptyTab(t('book.noPictures'))}`;
 }
 
 // The chapter (or page) number in "ch 162", "p. 40"; none sorts last.
@@ -349,7 +349,7 @@ function chapterGroups(notes) {
     const ch = chapterOf(n.where);
     const last = groups[groups.length - 1];
     if (last && last.ch === ch) last.notes.push(n);
-    else groups.push({ ch, label: ch === Infinity ? 'No chapter' : n.where, notes: [n] });
+    else groups.push({ ch, label: ch === Infinity ? t('book.noChapter') : n.where, notes: [n] });
   }
   return groups;
 }
@@ -360,21 +360,21 @@ function chapterGroups(notes) {
 function panelTile(item, n, showWhere) {
   const ids = `data-id="${esc(item.id)}" data-note="${esc(n.id)}"`;
   return `
-    <figure class="pic" data-action="lightbox" ${ids} role="button" tabindex="0" aria-label="Open picture${n.where ? `, ${esc(n.where)}` : ''}">
+    <figure class="pic" data-action="lightbox" ${ids} role="button" tabindex="0" aria-label="${n.where ? t('book.openPictureAt', { where: esc(n.where) }) : t('book.openPicture')}">
       <img src="${fileUrl(n.photo)}" alt="" loading="lazy">
       <figcaption>
         ${showWhere && n.where ? `<span class="badge">${esc(n.where)}</span>` : ''}
         ${n.text ? `<span class="pic-text">${esc(n.text)}</span>` : ''}
       </figcaption>
       ${n.kind === 'panel' ? `<div class="pic-actions">
-        <button class="tile-btn" data-action="pic-edit" ${ids} title="Edit chapter and caption">${icon('pencil')}</button>
-        <button class="tile-btn" data-action="pic-delete" ${ids} title="Delete">${icon('trash')}</button>
+        <button class="tile-btn" data-action="pic-edit" ${ids} title="${t('book.editPic')}">${icon('pencil')}</button>
+        <button class="tile-btn" data-action="pic-delete" ${ids} title="${t('common.delete')}">${icon('trash')}</button>
       </div>` : ''}
     </figure>`;
 }
 
 async function deletePicture(itemId, noteId) {
-  await trashedPart(await shelf.deleteNote(itemId, noteId), noteId, 'Picture moved to the Trash.');
+  await trashedPart(await shelf.deleteNote(itemId, noteId), noteId, t('book.picTrashed'));
 }
 
 // Saves pictures (already copied into Shelf's files folder) as gallery panels.
@@ -385,7 +385,7 @@ async function addPanels(itemId, files) {
   await syncLog();
   state.bookTab = 'gallery';
   render();
-  toast(files.length === 1 ? 'Picture saved to the gallery.' : `${files.length} pictures saved to the gallery.`);
+  toast(t('book.picsSaved', { count: files.length }));
 }
 
 // --- Picture viewer -------------------------------------------------------------------
@@ -413,21 +413,21 @@ function drawViewer() {
     $('#lightbox').prepend(root);
   }
   const bar = editing ? `
-      <input id="view-where" spellcheck="false" placeholder="Where: ch 45" value="${esc(pic.where || '')}">
-      <input id="view-text" class="grow" placeholder="Caption (optional)" value="${esc(pic.text || '')}">
-      <button class="pill-btn flat" data-view="cancel">Cancel</button>
-      <button class="pill-btn accent" data-view="save">${icon('check')}Save</button>`
+      <input id="view-where" spellcheck="false" placeholder="${t('book.panelWhere')}" value="${esc(pic.where || '')}">
+      <input id="view-text" class="grow" placeholder="${t('book.caption')}" value="${esc(pic.text || '')}">
+      <button class="pill-btn flat" data-view="cancel">${t('common.cancel')}</button>
+      <button class="pill-btn accent" data-view="save">${icon('check')}${t('common.save')}</button>`
     : `
       ${pic.title ? `<span class="badge">${esc(pic.title)}</span>` : ''}
       ${pic.where ? `<span class="badge">${esc(pic.where)}</span>` : ''}
       ${pic.text ? `<span class="viewer-text">${esc(pic.text)}</span>` : ''}
       <span class="spacer"></span>
-      ${pic.noteId ? `<button class="round-btn" data-view="edit" title="Edit chapter and caption">${icon('pencil')}</button>
-        <button class="round-btn" data-view="delete" title="Delete this picture">${icon('trash')}</button>` : ''}
-      ${list.length > 1 ? `<button class="round-btn" data-view="-1" title="Previous (Left)">${icon('caret-left')}</button>
+      ${pic.noteId ? `<button class="round-btn" data-view="edit" title="${t('book.editPic')}">${icon('pencil')}</button>
+        <button class="round-btn" data-view="delete" title="${t('book.deletePic')}">${icon('trash')}</button>` : ''}
+      ${list.length > 1 ? `<button class="round-btn" data-view="-1" title="${t('book.prev')}">${icon('caret-left')}</button>
         <span class="viewer-count">${index + 1} / ${list.length}</span>
-        <button class="round-btn" data-view="1" title="Next (Right)">${icon('caret-right')}</button>` : ''}
-      <button class="round-btn" data-view="close" title="Close (Esc)">${icon('x')}</button>`;
+        <button class="round-btn" data-view="1" title="${t('book.next')}">${icon('caret-right')}</button>` : ''}
+      <button class="round-btn" data-view="close" title="${t('common.closeEsc')}">${icon('x')}</button>`;
   // Redrawing replaces the buttons: if one had the focus, the same one gets it
   // back, or the next arrow key would go to the page behind and do nothing.
   const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.view || '' : null;
@@ -449,7 +449,7 @@ async function saveViewerEdit() {
   viewer.editing = false;
   drawViewer();
   render();
-  toast('Saved.');
+  toast(t('common.saved'));
 }
 
 async function deleteViewerPicture() {
@@ -546,7 +546,7 @@ async function bookAction(action, el) {
       const preset = SIZES[el.dataset.size];
       $('#bp-size').value = sizeText(preset);
       await updateItem(item.id, { size: { h: preset.h, w: preset.w, d: (item.size && item.size.d) || 0 } });
-      toast(`${preset.label}: stands at ${sizeText(preset)} in the Library.`);
+      toast(t('size.preset', { label: preset.label, size: sizeText(preset) }));
       return render();
     }
     case 'bp-color-auto':
@@ -554,7 +554,7 @@ async function bookAction(action, el) {
       return render();
     case 'moment-delete': {
       const updated = await shelf.deleteNote(item.id, el.dataset.note);
-      return trashedPart(updated, el.dataset.note, 'Moved to the Trash.', () => keepTyping(render));
+      return trashedPart(updated, el.dataset.note, t('book.momentTrashed'), () => keepTyping(render));
     }
     case 'char-save':
       return saveCharacterFromPage();
@@ -568,12 +568,12 @@ async function bookAction(action, el) {
     case 'char-delete': {
       const c = item.characters.find((x) => x.id === el.dataset.char);
       const updated = await shelf.deleteCharacter(item.id, el.dataset.char);
-      return trashedPart(updated, el.dataset.char, `${c ? c.name : 'Character'} moved to the Trash.`);
+      return trashedPart(updated, el.dataset.char, t('book.charTrashed', { name: c ? c.name : t('book.character') }));
     }
     case 'draft-photo-pick':
     case 'draft-photo-paste': {
       const info = await (action === 'draft-photo-pick' ? shelf.pickImage() : shelf.pasteImage());
-      if (!info) return action === 'draft-photo-paste' && toast('No picture on the clipboard.');
+      if (!info) return action === 'draft-photo-paste' && toast(t('book.noPicClip'));
       bookDraft.photo = info.file;
       return keepTyping(render);
     }
@@ -586,7 +586,7 @@ async function bookAction(action, el) {
     }
     case 'panel-paste': {
       const info = await shelf.pasteImage();
-      return info ? addPanels(item.id, [info]) : toast(`No picture on the clipboard. Take a screenshot first${OS_NAME === 'Windows' ? ' (Win+Shift+S)' : ''}.`);
+      return info ? addPanels(item.id, [info]) : toast(OS_NAME === 'Windows' ? t('book.noPicShotWin') : t('book.noPicShot')) // text-ok: 'Windows' is a system name, compared;
     }
     case 'lightbox': {
       const owner = findItem(el.dataset.id);
@@ -595,7 +595,7 @@ async function bookAction(action, el) {
     }
     case 'lightbox-char': {
       const c = findItem(el.dataset.id).characters.find((x) => x.id === el.dataset.char);
-      return openViewer([{ src: fileUrl(c.photo), title: c.name, where: c.where && `First seen ${c.where}`, text: c.about }], 0);
+      return openViewer([{ src: fileUrl(c.photo), title: c.name, where: c.where && t('book.firstSeen', { where: c.where }), text: c.about }], 0);
     }
   }
   return null;
