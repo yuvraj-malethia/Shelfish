@@ -9,10 +9,10 @@ function weeklyGoal() {
   return n >= 1 && n <= 7 ? n : 3;
 }
 const TIME_TILES = [
-  ['quick', 'A few minutes'],
-  ['medium', 'Half an hour'],
-  ['long', 'An evening'],
-  ['any', 'Surprise me'],
+  ['quick', t('time.quick')],
+  ['medium', t('time.medium')],
+  ['long', t('time.long')],
+  ['any', t('time.any')],
 ];
 let drawing = false;
 
@@ -118,13 +118,13 @@ function renderHome(root) {
   root.innerHTML = `
     <section class="home">
       ${pageHead(momentTitle(), `
-        <button class="goal-pill" data-nav="log" title="Your goal: read or open something on ${goal} days a week (change it on the Log)">
-          ${goalSquares(week, goal)}<span><b>${Math.min(week, goal)}</b> of your ${goal}-day goal</span>
+        <button class="goal-pill" data-nav="log" title="${t('home.goalTip', { goal })}">
+          ${goalSquares(week, goal)}<span>${t('home.goal', { done: Math.min(week, goal), goal })}</span>
         </button>`)}
       <div class="hero">
         <div class="hero-stage">${item ? poster(item) : emptyPoster()}</div>
         <aside class="hero-side">
-          <h2 class="side-title cond">How long have you got?</h2>
+          <h2 class="side-title cond">${t('home.howLong')}</h2>
           <div class="time-grid">${TIME_TILES.map(timeTile).join('')}</div>
         </aside>
       </div>
@@ -140,16 +140,16 @@ function inboxRow() {
   const items = state.data.items.filter((item) => item.inbox && visible(item))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (!items.length) return '';
-  return row(`${icon('telegram')}From your phone<span class="count-chip">${items.length}</span>`, items, 'cards',
-    `<button class="pill-btn small" data-action="inbox-keep" title="Move them all onto the shelf">${icon('check')}Keep all</button>`);
+  return row(`${icon('telegram')}${t('home.fromPhone')}<span class="count-chip">${items.length}</span>`, items, 'cards',
+    `<button class="pill-btn small" data-action="inbox-keep" title="${t('home.keepAllTip')}">${icon('check')}${t('home.keepAll')}</button>`);
 }
 
 // Bookmarks brought in from a browser that haven't got their category yet.
 function toSortRow() {
   const items = waitingToSort();
   if (!items.length) return '';
-  return row(`${icon('bookmark')}From your browser, to sort<span class="count-chip">${items.length}</span>`, items.slice(0, 20), 'cards',
-    `<button class="pill-btn small" data-action="sort-links" title="Give each one its category">${icon('tags')}Sort them</button>`);
+  return row(`${icon('bookmark')}${t('home.toSort')}<span class="count-chip">${items.length}</span>`, items.slice(0, 20), 'cards',
+    `<button class="pill-btn small" data-action="sort-links" title="${t('home.sortTip')}">${icon('tags')}${t('home.sort')}</button>`);
 }
 
 function timeTile([value, label]) {
@@ -163,12 +163,12 @@ function primaryAction(item) {
   const id = esc(item.id);
   if (item.kind && item.url) {
     const next = item.status === 'want' ? 1 : item.at + (item.total && item.at >= item.total ? 0 : 1);
-    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open (Enter)">${icon('play')}<span>${linkFollows(item) ? `Read ${UNIT_SHORT[item.unit]} ${next}` : 'Open'}</span></button>`;
+    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="${t('home.openEnter')}">${icon('play')}<span>${linkFollows(item) ? t('home.read', { unit: UNIT_SHORT[item.unit], at: next }) : t('home.open')}</span></button>`;
   }
-  if (item.kind) return `<button class="pill-btn primary" data-action="book" data-id="${id}" title="Open its page (Enter)">${icon('book')}<span>Open</span></button>`;
-  if (item.url || item.file) return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="Open${item.url ? ` ${esc(item.siteName || hostOf(item.url))}` : ''} (Enter)">${icon('play')}<span>Open</span></button>`;
-  if (item.status === 'want') return `<button class="pill-btn primary" data-action="start" data-id="${id}" title="Start it (Enter)">${icon('play')}<span>Start</span></button>`;
-  return `<button class="pill-btn primary" data-action="edit" data-id="${id}" title="Update progress (Enter)">${icon('pencil')}<span>Update</span></button>`;
+  if (item.kind) return `<button class="pill-btn primary" data-action="book" data-id="${id}" title="${t('home.openPageEnter')}">${icon('book')}<span>${t('home.open')}</span></button>`;
+  if (item.url || item.file) return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="${item.url ? t('home.openSite', { site: esc(item.siteName || hostOf(item.url)) }) : t('home.openEnter')}">${icon('play')}<span>${t('home.open')}</span></button>`;
+  if (item.status === 'want') return `<button class="pill-btn primary" data-action="start" data-id="${id}" title="${t('home.startTip')}">${icon('play')}<span>${t('home.start')}</span></button>`;
+  return `<button class="pill-btn primary" data-action="edit" data-id="${id}" title="${t('home.updateTip')}">${icon('pencil')}<span>${t('home.update')}</span></button>`;
 }
 
 // One line under the title: why you saved it, or how far you are.
@@ -176,10 +176,10 @@ function whyLine(item) {
   if (item.note) return item.note;
   if (item.kind && item.total && item.at) {
     const left = Math.max(0, item.total - item.at);
-    return left ? `${left} ${UNIT_WORDS[item.unit]} left.` : 'You are at the end. Mark it as finished?';
+    return left ? t('home.left', { count: left, units: UNIT_WORDS[item.unit] }) : t('home.atEnd');
   }
-  if (item.kind && item.at) return `Your place is ${UNIT_SHORT[item.unit]} ${item.at}.`;
-  return item.description || (item.openedAt ? `Opened ${timeAgo(item.openedAt)}.` : 'Saved and never opened.');
+  if (item.kind && item.at) return t('home.place', { unit: UNIT_SHORT[item.unit], at: item.at });
+  return item.description || (item.openedAt ? t('home.opened', { ago: timeAgo(item.openedAt) }) : t('home.neverOpened'));
 }
 
 // Tonight's pick: a framed poster. The picture sits whole on its category's
@@ -187,29 +187,29 @@ function whyLine(item) {
 function poster(item) {
   const cat = categoryOf(item);
   const id = esc(item.id);
-  const kindTag = item.kind ? (item.kind === 'manga' ? 'Manga' : 'Book') : cat.name;
+  const kindTag = item.kind ? (item.kind === 'manga' ? t('common.manga') : t('common.book')) : cat.name;
   const tags = [
     `<span class="tag pop">${icon(item.kind ? (item.kind === 'manga' ? 'manga' : 'book') : cat.icon)}${esc(kindTag)}</span>`,
     item.kind ? `<span class="tag">${esc(placeText(item))}</span>` : `<span class="tag">${esc(TIME_LABELS[item.time] || '')}</span>`,
-    item.status === 'doing' && !item.kind && item.progress ? `<span class="tag">Up to ${esc(item.progress)}</span>` : '',
+    item.status === 'doing' && !item.kind && item.progress ? `<span class="tag">${t('home.upTo', { progress: esc(item.progress) })}</span>` : '',
     laterTag(item),
   ].join('');
   return `
     <article class="poster ${item.kind ? 'is-book' : ''}" id="draw-card" style="${colorVar(cat.color)}">
       <div class="poster-copy">
         <div class="tags">${tags}</div>
-        <h2 class="cond" title="${esc(item.title)}">${esc(item.title || hostOf(item.url) || 'Untitled')}</h2>
+        <h2 class="cond" title="${esc(item.title)}">${esc(item.title || hostOf(item.url) || t('common.untitled'))}</h2>
         <p class="why">${esc(whyLine(item))}</p>
         ${item.kind && item.total && item.status !== 'want' ? `<div class="bar"><i style="width:${percent(item)}%"></i></div>` : ''}
         <div class="poster-actions">
           ${primaryAction(item)}
-          <button class="pill-btn" data-action="draw">${icon('shuffle')}Another<kbd>Space</kbd></button>
-          <button class="pill-btn" data-action="done" data-id="${id}" title="Mark as done (D)">${icon('check')}Done</button>
-          <button class="round-btn" data-action="later-menu" data-id="${id}" title="Later: not now, it comes back on the day you pick (L)">${icon('hourglass')}</button>
-          <button class="round-btn" data-action="edit" data-id="${id}" title="Edit (E)">${icon('pencil')}</button>
+          <button class="pill-btn" data-action="draw">${icon('shuffle')}${t('home.another')}<kbd>${t('home.space')}</kbd></button>
+          <button class="pill-btn" data-action="done" data-id="${id}" title="${t('home.doneTip')}">${icon('check')}${t('common.done')}</button>
+          <button class="round-btn" data-action="later-menu" data-id="${id}" title="${t('home.laterTip')}">${icon('hourglass')}</button>
+          <button class="round-btn" data-action="edit" data-id="${id}" title="${t('home.editTip')}">${icon('pencil')}</button>
         </div>
       </div>
-      <div class="poster-pic" ${item.kind ? `data-action="book" data-id="${id}" tabindex="0" title="Open its page"` : ''}>
+      <div class="poster-pic" ${item.kind ? `data-action="book" data-id="${id}" tabindex="0" title="${t('home.openPage')}"` : ''}>
         ${cover(item, 'fill')}
         ${ribbon(item, 'big')}
       </div>
@@ -219,14 +219,14 @@ function poster(item) {
 function emptyPoster() {
   const waiting = homeItems().length;
   const fresh = !state.data.items.length; // nothing saved at all: show how to start
-  let title = 'Nothing that short on the shelf';
-  if (fresh) title = 'Save your first thing';
-  else if (!state.data.items.some(onHome)) title = 'Your shelf is empty';
-  else if (!waiting) title = 'You have been through everything';
+  let title = t('home.nothingShort');
+  if (fresh) title = t('home.saveFirst');
+  else if (!state.data.items.some(onHome)) title = t('home.shelfEmpty');
+  else if (!waiting) title = t('home.allSeen');
   const button = waiting
-    ? `<button class="pill-btn primary" data-action="time" data-time="any">${icon('any')}Show everything</button>`
-    : `<button class="pill-btn primary" data-action="add">${icon('plus')}Add something</button>`
-      + (fresh ? `<button class="pill-btn" data-action="add-book" data-kind="book">${icon('book')}Add a book</button>` : '');
+    ? `<button class="pill-btn primary" data-action="time" data-time="any">${icon('any')}${t('home.showAll')}</button>`
+    : `<button class="pill-btn primary" data-action="add">${icon('plus')}${t('home.addSomething')}</button>`
+      + (fresh ? `<button class="pill-btn" data-action="add-book" data-kind="book">${icon('book')}${t('home.addBook')}</button>` : '');
   return `
     <article class="poster empty" style="--c: var(--slate)">
       <div class="poster-copy">
@@ -255,11 +255,11 @@ function rows(hero) {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, 12);
   const books = doing.filter((item) => item.kind);
   const others = doing.filter((item) => !item.kind);
-  return row('Pick your next book', nextBooks, 'covers')
-    + row('Keep going', books, 'covers', '<span class="hint">Tap a ribbon: +1</span>')
-    + row(books.length ? 'Also in progress' : 'Keep going', others, 'cards')
-    + row('Quick ones', quick, 'cards')
-    + row('Saved and forgotten', forgotten, 'cards');
+  return row(t('home.pickNext'), nextBooks, 'covers')
+    + row(t('home.keepGoing'), books, 'covers', `<span class="hint">${t('home.tapRibbon')}</span>`)
+    + row(books.length ? t('home.alsoDoing') : t('home.keepGoing'), others, 'cards')
+    + row(t('home.quick'), quick, 'cards')
+    + row(t('home.forgotten'), forgotten, 'cards');
 }
 
 // A small cover with its ribbon, a progress hairline, title and place.
@@ -267,7 +267,7 @@ function coverCard(item) {
   const id = esc(item.id);
   return `
     <article class="cover-card" style="${bookColor(item)}" data-id="${id}">
-      <div class="cc-cover" data-action="book" data-id="${id}" tabindex="0" title="Open its page">${cover(item, 'fill')}
+      <div class="cc-cover" data-action="book" data-id="${id}" tabindex="0" title="${t('home.openPage')}">${cover(item, 'fill')}
         ${item.url ? `<button class="read-btn" data-action="open" data-id="${id}" title="${esc(readLabel(item))}" aria-label="${esc(readLabel(item))}">${icon('play')}</button>` : ''}</div>
       ${ribbon(item)}
       <div class="hair"><i style="width:${item.total ? percent(item) : 0}%"></i></div>
@@ -284,8 +284,8 @@ function row(title, items, shape, tools = '') {
         <h2 class="cond">${title}</h2>
         <div class="row-tools">
           ${tools}
-          <button class="round-btn sm" data-action="scroll" data-dir="-1" title="Back">${icon('caret-left')}</button>
-          <button class="round-btn sm" data-action="scroll" data-dir="1" title="More">${icon('caret-right')}</button>
+          <button class="round-btn sm" data-action="scroll" data-dir="-1" title="${t('common.back')}">${icon('caret-left')}</button>
+          <button class="round-btn sm" data-action="scroll" data-dir="1" title="${t('page.more')}">${icon('caret-right')}</button>
         </div>
       </div>
       <div class="row-track ${shape}">${items.map((item) => (shape === 'covers' ? coverCard(item) : tile(item))).join('')}</div>
