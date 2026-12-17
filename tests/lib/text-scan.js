@@ -74,6 +74,9 @@ function strings(src) {
 
 const WORDY = /[A-Za-z]{2,}/;
 // Strings that are code, not words: class lists, ids, selectors, keys, CSS, paths, urls.
+const TAGS = 'a|b|i|p|li|ul|ol|div|span|button|input|label|select|option|textarea|article|section|header|footer|aside|nav|main|dialog|form|img|svg|kbd|small|details|summary|table|tr|td|th|h[1-6]|body|html';
+const SELECTOR_PART = new RegExp(`^(${TAGS}|[>+~*])?([.#][\\w-]+|:{1,2}[\\w-]+(\\([^)]*\\))?|\\[[^\\]]+\\])*$`);
+
 function codeLike(s) {
   const t = s.trim();
   if (!WORDY.test(t)) return true;
@@ -81,7 +84,9 @@ function codeLike(s) {
   if (/^[a-z0-9-]+( [a-z0-9-]+)*$/.test(t) && !/ (a|an|the|to|of|in|on|it|is|for|and|or|your|you)( |$)/.test(t)) return true; // class list like "pill-btn ghost"
   if (/^[.#[:]|^\w+[.#[]|[{};]|=>|^\.\.\.$/.test(t)) return true; // selectors, CSS, code
   if (/[a-z-]+="/.test(t)) return true; // a piece of an HTML tag: attributes
-  if (/^\(.*:.*\)$/.test(t) || /(^|[\s,])[.#:][\w-]|\w\s*>\s*[.\w]/.test(t) && !/[a-z]{3,} [a-z]{3,} [a-z]{3,}/.test(t)) return true; // CSS media queries and selectors
+  if (/^\(.*:.*\)$/.test(t)) return true; // a CSS media query
+  // A CSS selector: every part is a tag name, .class, #id, :pseudo, [attr] or > + ~.
+  if (t.split(/[\s,]+/).filter(Boolean).every((part) => SELECTOR_PART.test(part))) return true;
   if (/^(https?:|shelf-file:|mailto:|data:)/.test(t)) return true;
   if (/^[\w./-]+\.(js|json|png|jpg|svg|css|html|pdf|exe)$/.test(t)) return true;
   if (/^[A-Z_][A-Z0-9_]*$/.test(t)) return true; // CONSTANT names

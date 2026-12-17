@@ -369,5 +369,64 @@
     "alsoDoing": "Also in progress",
     "quick": "Quick ones",
     "forgotten": "Saved and forgotten"
+  },
+  "shelf": {
+    "notDone": "Not done",
+    "title": "Shelf",
+    "search": "Search, or #tag",
+    "selectTip": "Pick several things to move, change or delete (or Ctrl+click a card)",
+    "select": "Select",
+    "sortTip": "Give each imported link its category",
+    "catsTip": "Rename, recolour, hide or reorder categories",
+    "editCats": "Edit categories",
+    "newTip": "Add a category, e.g. Bansuri or Rubik's cube",
+    "dragTab": "Drag to move this category",
+    "sortN": {
+      "one": "Sort {count} link",
+      "other": "Sort {count} links"
+    },
+    "matches": {
+      "one": "{count} match",
+      "other": "{count} matches"
+    },
+    "selected": "Selected",
+    "nSelected": "{count} selected",
+    "selectNone": "Select none",
+    "selectAll": "Select all {count}",
+    "moveTo": "Move to",
+    "status": "Status",
+    "deleteTip": "Move to the Trash (Delete)",
+    "delete": "Delete",
+    "stopTip": "Stop selecting (Esc)",
+    "things": {
+      "one": "{count} thing",
+      "other": "{count} things"
+    },
+    "movedTo": "Moved {what} to {category}.",
+    "statusSet": "{status}: {what}.",
+    "trashed": {
+      "one": "Moved {count} thing to the Trash.",
+      "other": "Moved {count} things to the Trash."
+    },
+    "openCat": "Open {name}",
+    "viewTip": "Show as cards or as a list",
+    "cards": "Cards",
+    "list": "List",
+    "addTo": "Add something to {name}",
+    "add": "Add",
+    "seeAll": "See all {count} in {name}",
+    "noMatch": "Nothing matches that",
+    "noneDone": "Nothing finished here yet",
+    "nothingToDo": "Nothing to do here",
+    "allDone": "All done here",
+    "empty": "Nothing here yet",
+    "showRefs": {
+      "one": "Show {count} reference",
+      "other": "Show {count} references"
+    },
+    "showDone": "Show {count} done",
+    "clearSearch": "Clear search",
+    "statusToast": "{status}: {title}",
+    "movedOne": "Moved to {category}."
   }
 }
