@@ -7,8 +7,8 @@ async function openSettings() {
   dlg.innerHTML = `
     <div class="sheet settings">
       <header class="sheet-head">
-        <h2>Backups</h2>
-        <button type="button" class="round-btn flat" data-set="close" title="Close (Esc)">${icon('x')}</button>
+        <h2>${t('backups.title')}</h2>
+        <button type="button" class="round-btn flat" data-set="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       <div class="sheet-body settings-body">
         <section class="set-section" id="set-backup"></section>
@@ -38,33 +38,33 @@ function drawGoogle(status) {
   let body;
   if (status.connected && status.expired) {
     body = `
-      <p class="set-state">${icon('google')}Google signed Shelfish out of <b>${esc(status.email || 'your Drive')}</b> (it does that after a password change, or if you removed access).</p>
+      <p class="set-state">${icon('google')}${t('backups.ggExpired', { email: esc(status.email || t('backups.yourDrive')) })}</p>
       <div class="set-row">
-        <button type="button" class="pill-btn accent" data-set="gg-connect">${icon('google')}Sign in again</button>
-        <button type="button" class="pill-btn flat" data-set="gg-disconnect">Sign out</button>
+        <button type="button" class="pill-btn accent" data-set="gg-connect">${icon('google')}${t('backups.signInAgain')}</button>
+        <button type="button" class="pill-btn flat" data-set="gg-disconnect">${t('backups.signOut')}</button>
       </div>`;
   } else if (status.connected) {
     body = `
-      <p class="set-state ok">${icon('check-circle')}Backing up to <b>${esc(status.email || 'your Drive')}</b>, in the folder "Shelfish backups". A copy goes up each day Shelfish is open; the last 30 days are kept.</p>
-      ${when ? `<p class="set-state">${icon('cloud')}Last upload ${esc(when)}</p>` : ''}
+      <p class="set-state ok">${icon('check-circle')}${t('backups.ggOn', { email: esc(status.email || t('backups.yourDrive')) })}</p>
+      ${when ? `<p class="set-state">${icon('cloud')}${t('backups.lastUpload', { when: esc(when) })}</p>` : ''}
       <div class="set-row">
-        <button type="button" class="pill-btn accent" data-set="gg-now">${icon('refresh')}Back up now</button>
-        <button type="button" class="pill-btn flat" data-set="gg-restore" title="Put your shelf back as it is in the newest copy in Drive">${icon('undo')}Restore</button>
-        <button type="button" class="pill-btn flat" data-set="gg-disconnect">Sign out</button>
+        <button type="button" class="pill-btn accent" data-set="gg-now">${icon('refresh')}${t('backups.backUpNow')}</button>
+        <button type="button" class="pill-btn flat" data-set="gg-restore" title="${t('backups.ggRestoreTip')}">${icon('undo')}${t('common.restore')}</button>
+        <button type="button" class="pill-btn flat" data-set="gg-disconnect">${t('backups.signOut')}</button>
       </div>`;
   } else {
     body = `
-      <p class="set-state">Sign in with Google and a copy of your shelf goes to your own Google Drive every day, no Drive app needed. Shelfish can only see the files it makes there.</p>
-      <div class="set-row"><button type="button" class="pill-btn accent" data-set="gg-connect">${icon('google')}Sign in with Google</button></div>`;
+      <p class="set-state">${t('backups.ggOff')}</p>
+      <div class="set-row"><button type="button" class="pill-btn accent" data-set="gg-connect">${icon('google')}${t('backups.signInGoogle')}</button></div>`;
   }
   box.innerHTML = `
-    <h3>${icon('google')}Google Drive</h3>
+    <h3>${icon('google')}${t('backups.googleDrive')}</h3>
     ${body}
     ${status.error && !status.expired ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
 }
 
 function lastCopy(iso) {
-  return iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  return iso ? new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 }
 
 function drawBackup(status) {
@@ -73,35 +73,35 @@ function drawBackup(status) {
   const when = lastCopy(status.lastAt);
   // One button per cloud folder this PC has that backups aren't in yet.
   const others = (status.clouds || []).filter((c) => c.name !== status.cloud);
-  const cloudButtons = others.map((c) => `<button type="button" class="pill-btn ${status.cloud ? '' : 'accent'}" data-set="bk-cloud" data-cloud="${esc(c.id)}">${icon('cloud')}Back up to ${esc(c.name)}</button>`).join('');
+  const cloudButtons = others.map((c) => `<button type="button" class="pill-btn ${status.cloud ? '' : 'accent'}" data-set="bk-cloud" data-cloud="${esc(c.id)}">${icon('cloud')}${t('backups.backUpTo', { cloud: esc(c.name) })}</button>`).join('');
   const where = status.cloud
-    ? `<p class="set-state ok">${icon('cloud')}In your ${esc(status.cloud)}: it goes to the cloud by itself whenever you're online.</p>`
+    ? `<p class="set-state ok">${icon('cloud')}${t('backups.inCloud', { cloud: esc(status.cloud) })}</p>`
     : googleNow.connected
-      ? `<p class="set-state">${icon('folder')}On this PC, and a copy goes to your Google Drive too (below).</p>`
+      ? `<p class="set-state">${icon('folder')}${t('backups.pcAndDrive')}</p>`
     : status.folder && (status.clouds || []).length
-      ? `<p class="set-state">${icon('folder')}Only on this PC. Back up to ${esc(status.clouds.map((c) => c.name).join(' or '))} and it's safe even if this PC breaks.</p>`
+      ? `<p class="set-state">${icon('folder')}${t('backups.onlyPcClouds', { clouds: esc(status.clouds.map((c) => c.name).join(` ${t('common.or')} `)) })}</p>`
       : status.folder
-        ? `<p class="set-state">${icon('folder')}Only on this PC. Sign in with Google below and a copy goes to your Drive too.</p>`
+        ? `<p class="set-state">${icon('folder')}${t('backups.onlyPcGoogle')}</p>`
         : '';
   box.innerHTML = `
-    <h3>${icon('cloud')}Backup folder</h3>
+    <h3>${icon('cloud')}${t('backups.folder')}</h3>
     ${status.folder ? `
       <p class="set-state ok">${icon('folder')}<span class="path">${esc(status.root)}</span></p>
       ${where}
-      ${when ? `<p class="set-state">${icon('check-circle')}Last copy ${esc(when)}. A new one is made each day Shelfish is open; the last 30 days are kept.</p>` : ''}
+      ${when ? `<p class="set-state">${icon('check-circle')}${t('backups.lastCopy', { when: esc(when) })}</p>` : ''}
       ${cloudButtons ? `<div class="set-row">${cloudButtons}</div>` : ''}
       <div class="set-row">
-        <button type="button" class="pill-btn ${status.cloud ? 'accent' : ''}" data-set="bk-now">${icon('refresh')}Back up now</button>
-        <button type="button" class="pill-btn" data-set="bk-open">${icon('folder')}Open folder</button>
-        <button type="button" class="pill-btn flat" data-set="bk-choose">Change folder</button>
-        <button type="button" class="pill-btn flat" data-set="bk-restore" title="Restore from a backup: put your shelf back as it was on a day you pick">${icon('undo')}Restore</button>
+        <button type="button" class="pill-btn ${status.cloud ? 'accent' : ''}" data-set="bk-now">${icon('refresh')}${t('backups.backUpNow')}</button>
+        <button type="button" class="pill-btn" data-set="bk-open">${icon('folder')}${t('backups.openFolder')}</button>
+        <button type="button" class="pill-btn flat" data-set="bk-choose">${t('backups.changeFolder')}</button>
+        <button type="button" class="pill-btn flat" data-set="bk-restore" title="${t('backups.restoreTip')}">${icon('undo')}${t('common.restore')}</button>
       </div>`
     : `
       ${cloudButtons ? `<div class="set-row">${cloudButtons}</div>` : ''}
-      <p class="set-state">Pick a folder (a USB drive works too) and Shelfish saves a copy of your shelf there every day, even offline. Shelfish uses your Documents folder until you pick one.</p>
-      <div class="set-row"><button type="button" class="pill-btn accent" data-set="bk-choose">${icon('folder')}Choose folder</button>
-        <button type="button" class="pill-btn flat" data-set="bk-restore">${icon('undo')}Restore from a backup</button></div>`}
-    ${status.error ? `<p class="ed-status warn">Last backup failed: ${esc(status.error)}</p>` : ''}`;
+      <p class="set-state">${t('backups.pickFolder')}</p>
+      <div class="set-row"><button type="button" class="pill-btn accent" data-set="bk-choose">${icon('folder')}${t('backups.chooseFolder')}</button>
+        <button type="button" class="pill-btn flat" data-set="bk-restore">${icon('undo')}${t('backups.restoreFrom')}</button></div>`}
+    ${status.error ? `<p class="ed-status warn">${t('backups.failed', { error: esc(status.error) })}</p>` : ''}`;
 }
 
 async function settingsClick(event) {
@@ -116,29 +116,29 @@ async function settingsClick(event) {
     if (action === 'bk-cloud') {
       const status = await shelf.backupCloud(button.dataset.cloud);
       drawBackup(status);
-      if (status.cloud && !status.error) toast(`Backing up to ${status.cloud}. The first copy is there now.`);
+      if (status.cloud && !status.error) toast(t('backups.cloudOn', { cloud: status.cloud }));
     }
     if (action === 'bk-now') {
       drawBackup(await shelf.backupNow());
-      toast('Backup saved.');
+      toast(t('backups.saved'));
     }
     if (action === 'bk-open') await shelf.backupOpen();
     if (action === 'gg-connect') {
-      button.innerHTML = `${icon('google')}Finish signing in in your browser...`;
+      button.innerHTML = `${icon('google')}${t('backups.finishSignIn')}`;
       const status = await shelf.googleConnect();
       drawGoogle(status);
       drawBackup(await shelf.backupStatus());
-      if (status.connected && !status.error) toast(`Signed in. Your first copy is in ${status.email || 'your Drive'}.`);
+      if (status.connected && !status.error) toast(t('backups.signedIn', { email: status.email || t('backups.yourDrive') }));
     }
     if (action === 'gg-now') {
       const status = await shelf.googleNow();
       drawGoogle(status);
-      if (!status.error) toast('Uploaded to Google Drive.');
+      if (!status.error) toast(t('backups.uploaded'));
     }
     if (action === 'gg-disconnect') {
       drawGoogle(await shelf.googleDisconnect());
       drawBackup(await shelf.backupStatus());
-      toast('Signed out of Google Drive. The copies already there stay in your Drive.');
+      toast(t('backups.signedOut'));
     }
     if (action === 'gg-restore') {
       const result = await shelf.googleRestore(false);
@@ -146,7 +146,7 @@ async function settingsClick(event) {
       if (result.restored) {
         state.data = await shelf.getData();
         render();
-        toast(`Restored ${result.count} things from ${result.day}.`);
+        toast(t('backups.restored', { count: result.count, day: result.day }));
       }
     }
     if (action === 'bk-restore') {
@@ -155,7 +155,7 @@ async function settingsClick(event) {
       if (result.restored) {
         state.data = await shelf.getData();
         render();
-        toast(`Restored ${result.count} things from ${result.day}.`);
+        toast(t('backups.restored', { count: result.count, day: result.day }));
       }
     }
   } finally {
