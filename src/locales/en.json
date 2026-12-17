@@ -343,7 +343,9 @@
     "markDone": "Mark as done",
     "move": "Move to another category",
     "edit": "Edit",
-    "changeStatus": "Change status"
+    "changeStatus": "Change status",
+    "openPageDrag": "Open its page (drag to move)",
+    "saved": "Moments, characters and pictures saved"
   },
   "home": {
     "goalTip": "Your goal: read or open something on {goal} days a week (change it on the Log)",
@@ -665,7 +667,12 @@
     "thickness": "Thickness about {cm} cm.",
     "thicknessPages": "Thickness about {cm} cm, from {pages} pages.",
     "standsManga": "Stands as a manga volume until you set a size.",
-    "standsPaperback": "Stands as a paperback until you set a size."
+    "standsPaperback": "Stands as a paperback until you set a size.",
+    "pocket": "Pocket",
+    "paperback": "Paperback",
+    "large": "Large",
+    "hardback": "Hardback",
+    "manga": "Manga"
   },
   "cover": {
     "looking": "Looking for \"{query}\"...",
@@ -794,5 +801,166 @@
     "brain": "brain",
     "atom": "atom",
     "translate": "translate"
+  },
+  "reading": {
+    "inProgress": "In progress",
+    "library": "Library",
+    "gallery": "Gallery",
+    "books": "Books",
+    "upNext": "Up next",
+    "title": "Books",
+    "search": "Search books and manga",
+    "bulkTip": "Add many books or manga from a list",
+    "bulk": "Paste your list",
+    "addOne": "Add a book or manga",
+    "empty": "Keep your place in every book and manga",
+    "addFirst": "Add one",
+    "endOf": "End of {title}?",
+    "markFinished": "Mark as finished",
+    "lastOne": "That was the last one.",
+    "stepped": "{title}: {unit} {at}",
+    "outOf": "{units} (out of {total})"
+  },
+  "look": {
+    "cover": "Cover",
+    "searchHint": "Search, e.g. harry potter 3",
+    "find": "Find covers",
+    "size": "Size on your shelf",
+    "sizeHint": "Or paste it: 19.5 x 12.5 x 1 cm",
+    "sizeTip": "Amazon's Dimensions line works as it is",
+    "colour": "Colour",
+    "colourTip": "The spine's colour, and the cover's when there's no picture",
+    "autoTip": "Use the colour from the cover again",
+    "auto": "Automatic",
+    "fromCover": "From the cover"
+  },
+  "library": {
+    "look": {
+      "years": "By year",
+      "shelf": "One shelf",
+      "spines": "Spines"
+    },
+    "sort": {
+      "mine": "Your order",
+      "size": "Size",
+      "title": "Title",
+      "author": "Author",
+      "rating": "Rating",
+      "finished": "Date finished"
+    },
+    "show": {
+      "all": "All books",
+      "read": "Read",
+      "reading": "Reading now",
+      "unread": "Up next & Not now"
+    },
+    "readingNow": "Reading now",
+    "upNext": "Up next",
+    "notNow": "Not now",
+    "empty": "Every book you add stands here",
+    "bulkTip": "Books you have, read or not: one per line",
+    "booksRead": {
+      "one": "<b>{count}</b> book read",
+      "other": "<b>{count}</b> books read"
+    },
+    "mangaDone": "<b>{count}</b> manga finished",
+    "pages": "<b>{count}</b> pages",
+    "chapters": "<b>{count}</b> chapters",
+    "notRead": "<b>{count}</b> not read yet",
+    "viewTip": "Which books, their order, piles",
+    "view": "View",
+    "lookTip": "How the Library looks",
+    "noneRead": "No finished books here yet.",
+    "noneReading": "Nothing being read right now.",
+    "allRead": "Every book here is read or being read.",
+    "earlier": "Earlier",
+    "dragTip": "{title} (drag to move)",
+    "byDragTip": "{title}, {author} (drag to move)",
+    "by": "{title}, {author}",
+    "rateIt": "Rate it",
+    "readingAt": "Reading, {place}",
+    "notNowAt": "Not now, {place}",
+    "menu": {
+      "show": "Show",
+      "order": "Order",
+      "piles": "Piles",
+      "useOrder": "Make this my order",
+      "flat": "A few books lying flat",
+      "standing": "All standing"
+    },
+    "yourOrder": "This is your order now: drag books to adjust it.",
+    "movedEarlier": "{title}: finished earlier.",
+    "movedYear": "{title}: finished in {year}."
+  },
+  "gallery": {
+    "empty": "Paste a page or panel on a book's page"
+  },
+  "stats": {
+    "readingNow": "<b>{count}</b> reading now",
+    "readOn": {
+      "one": "Read on <b>{count}</b> day this week",
+      "other": "Read on <b>{count}</b> days this week"
+    },
+    "page": {
+      "one": "<b>{count}</b> page in {month}",
+      "other": "<b>{count}</b> pages in {month}"
+    },
+    "chapter": {
+      "one": "<b>{count}</b> chapter in {month}",
+      "other": "<b>{count}</b> chapters in {month}"
+    },
+    "volume": {
+      "one": "<b>{count}</b> volume in {month}",
+      "other": "<b>{count}</b> volumes in {month}"
+    }
+  },
+  "step": {
+    "back": {
+      "page": "Back one page",
+      "chapter": "Back one chapter",
+      "volume": "Back one volume"
+    },
+    "forward": {
+      "page": "Forward one page",
+      "chapter": "Forward one chapter",
+      "volume": "Forward one volume"
+    },
+    "type": "Click to type where you are",
+    "last": "That was the last one",
+    "continue": "Continue reading",
+    "start": "Start reading",
+    "outOf5": "{n} out of 5"
+  },
+  "read": {
+    "read": "Read {unit} {at}",
+    "open": "Open {site}",
+    "link": "link",
+    "follows": "Opens {site} at your place; the link moves with you",
+    "notIn": "Your place ({place}) isn't in this link, so it won't move with you",
+    "noneYet": "none yet",
+    "addTip": "Paste the link to the chapter you're on",
+    "add": "Add reading link",
+    "linkHint": "Link to the chapter you're on, e.g. ...chapter-216/"
+  },
+  "bulk": {
+    "status": {
+      "now": "Reading now",
+      "want": "Want to read",
+      "done": "Already finished",
+      "owned": "Not now"
+    },
+    "thisYear": "This year",
+    "theseAre": "These are",
+    "andTheyAre": "And they are",
+    "finished": "Finished",
+    "onePerLine": "One per line, with where you are",
+    "add": "Add",
+    "upNext": "up next",
+    "notNow": "not now",
+    "whenTip": "When you finished it",
+    "notStarted": "not started",
+    "addN": "Add {count}",
+    "added": "Added {count}. Finding covers...",
+    "noCover": "No cover found for {count}. Edit one: Cover finds more, or pick a colour."
   }
 }

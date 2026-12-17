@@ -90,6 +90,7 @@ function codeLike(s) {
   if (/^[a-z0-9-]+( [a-z0-9-]+)*$/i.test(t) && t.split(' ').every((w) => CSS_CLASSES.has(w) || /-|[a-z][A-Z]|^\d+$/.test(w))) return true;
   if (/^[.#[:]|^\w+[.#[][\w-]|[{}]|=>|^\.\.\.$/.test(t)) return true; // selectors, code
   if (/;\s*$|^[\w-]+\s*:\s*[^;]+;/.test(t)) return true; // CSS: "color: red; ..." 
+  if (/(^|[;\s])--[\w-]+\s*:|^(px|%|em|rem|deg|ms|s)\s*;/.test(t)) return true; // CSS variables: "px; --w: "
   if (/[a-z-]+="/.test(t)) return true; // a piece of an HTML tag: attributes
   if (/^\(.*:.*\)$/.test(t)) return true; // a CSS media query
   // A CSS selector: every part is a tag name, .class, #id, :pseudo, [attr] or > + ~.

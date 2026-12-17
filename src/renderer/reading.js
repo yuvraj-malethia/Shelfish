@@ -8,8 +8,8 @@
 // arrange them, also to another year), Gallery (every saved panel and page).
 // "Paste your list" adds many at once.
 
-const READING_VIEWS = [['reading', 'In progress', 'book-open'], ['library', 'Library', 'check-circle'], ['gallery', 'Gallery', 'images']];
-const KIND_FILTERS = [['all', 'All'], ['book', 'Books'], ['manga', 'Manga']];
+const READING_VIEWS = [['reading', t('reading.inProgress'), 'book-open'], ['library', t('reading.library'), 'check-circle'], ['gallery', t('reading.gallery'), 'images']];
+const KIND_FILTERS = [['all', t('common.all')], ['book', t('reading.books')], ['manga', t('common.manga')]];
 
 // searched = false: ignore the search box (for saving an order, which must
 // cover every book, not only the ones the search shows).
@@ -56,21 +56,21 @@ function renderReading(root) {
     body = `
       ${searching ? '' : readingStats()}
       <div class="books" data-reorder="order">${now.map(bookCard).join('')}${searching ? '' : addBookCard()}</div>
-      ${next.length ? `<h2 class="section-title cond">Up next</h2><div class="books" data-reorder="order">${next.map(bookCard).join('')}</div>` : ''}`;
+      ${next.length ? `<h2 class="section-title cond">${t('reading.upNext')}</h2><div class="books" data-reorder="order">${next.map(bookCard).join('')}</div>` : ''}`;
   }
   // While searching, only some books show: dragging would save an order for
   // those alone, so it waits until the search is cleared (like the Shelf).
   if (searching) body = body.replace(/ data-reorder="[^"]*"/g, '');
   const tabs = [
-    ['reading', 'In progress', 'book', now.length + next.length],
-    ['library', 'Library', 'shelf', done.length],
-    ['gallery', 'Gallery', 'images', panels],
+    ['reading', t('reading.inProgress'), 'book', now.length + next.length],
+    ['library', t('reading.library'), 'shelf', done.length],
+    ['gallery', t('reading.gallery'), 'images', panels],
   ];
   root.innerHTML = `
     <section class="reading">
-      ${pageHead('Books', `${hasAny ? `<label class="search-box reading-search">${icon('search')}
-          <input id="reading-search" type="search" placeholder="Search books and manga" value="${esc(state.readingQuery)}" spellcheck="false" autocomplete="off" aria-label="Search books and manga">
-        </label>` : ''}<button class="pill-btn" data-action="bulk" title="Add many books or manga from a list">${icon('list')}Paste your list</button>`)}
+      ${pageHead(t('reading.title'), `${hasAny ? `<label class="search-box reading-search">${icon('search')}
+          <input id="reading-search" type="search" placeholder="${t('reading.search')}" value="${esc(state.readingQuery)}" spellcheck="false" autocomplete="off" aria-label="${t('reading.search')}">
+        </label>` : ''}<button class="pill-btn" data-action="bulk" title="${t('reading.bulkTip')}">${icon('list')}${t('reading.bulk')}</button>`)}
       <div class="tabbar">
         ${flags(tabs, state.readingTab, 'reading-tab')}
         <div class="seg">
@@ -85,11 +85,11 @@ function renderReading(root) {
 // Book sizes. Presets are common printed sizes in cm (height x width); a
 // book without a size stands as a paperback (manga as a manga volume).
 const SIZES = {
-  pocket: { label: 'Pocket', h: 17.5, w: 11 },
-  paperback: { label: 'Paperback', h: 19.8, w: 12.9 },
-  large: { label: 'Large', h: 23.4, w: 15.3 },
-  hardback: { label: 'Hardback', h: 24, w: 16 },
-  manga: { label: 'Manga', h: 19, w: 12.7 },
+  pocket: { label: t('size.pocket'), h: 17.5, w: 11 },
+  paperback: { label: t('size.paperback'), h: 19.8, w: 12.9 },
+  large: { label: t('size.large'), h: 23.4, w: 15.3 },
+  hardback: { label: t('size.hardback'), h: 24, w: 16 },
+  manga: { label: t('size.manga'), h: 19, w: 12.7 },
 };
 const CM = 10; // pixels per cm on the Library's shelves
 
@@ -121,26 +121,26 @@ function lookFields(item, where, covers = []) {
   const shown = item.color || item.spineColor || '#8a8a8a';
   return `
     <div class="look-sec">
-      <span class="look-label">Cover</span>
+      <span class="look-label">${t('look.cover')}</span>
       <div class="cover-search">
-        <input id="${where}-cover-q" type="search" spellcheck="false" placeholder="Search, e.g. harry potter 3" value="${esc(item.title)}">
-        <button type="button" class="round-btn small" ${act('find-cover')} title="Find covers">${icon('search')}</button>
+        <input id="${where}-cover-q" type="search" spellcheck="false" placeholder="${t('look.searchHint')}" value="${esc(item.title)}">
+        <button type="button" class="round-btn small" ${act('find-cover')} title="${t('look.find')}">${icon('search')}</button>
       </div>
       <div class="cover-results" id="${where}-cover-results">${coverPicks(covers, where)}</div>
     </div>
     <div class="look-sec">
-      <span class="look-label">Size on your shelf</span>
+      <span class="look-label">${t('look.size')}</span>
       <div class="seg wrap small">
         ${Object.entries(SIZES).map(([key, preset]) => `<button type="button" class="${samePreset(item.size, preset) ? 'on' : ''}" ${act('size')} data-size="${key}" title="${sizeText(preset)}">${preset.label}</button>`).join('')}
       </div>
-      <input id="${where}-size" spellcheck="false" placeholder="Or paste it: 19.5 x 12.5 x 1 cm" value="${esc(sizeText(item.size))}" title="Amazon's Dimensions line works as it is">
+      <input id="${where}-size" spellcheck="false" placeholder="${t('look.sizeHint')}" value="${esc(sizeText(item.size))}" title="${t('look.sizeTip')}">
     </div>
     <div class="look-sec look-row">
-      <span class="look-label">Colour</span>
-      <input type="color" id="${where}-color" value="${esc(shown)}" title="The spine's colour, and the cover's when there's no picture">
+      <span class="look-label">${t('look.colour')}</span>
+      <input type="color" id="${where}-color" value="${esc(shown)}" title="${t('look.colourTip')}">
       ${item.color
-        ? `<button type="button" class="pill-btn small flat" ${act('color-auto')} title="Use the colour from the cover again">${icon('undo')}Automatic</button>`
-        : '<span class="muted">From the cover</span>'}
+        ? `<button type="button" class="pill-btn small flat" ${act('color-auto')} title="${t('look.autoTip')}">${icon('undo')}${t('look.auto')}</button>`
+        : `<span class="muted">${t('look.fromCover')}</span>`}
     </div>`;
 }
 
@@ -149,7 +149,7 @@ function coverPicks(list, where) {
   return list.map((r, i) => `
     <button type="button" class="cover-pick" ${pick}="${i}" title="${esc(`${r.title}${r.author ? `, ${r.author}` : ''}${r.year ? ` (${r.year})` : ''} - ${r.source}`)}">
       <img src="${esc(r.thumb || r.image)}" alt="" loading="lazy">
-      <span>${esc(r.total ? `${r.total} ${r.unit === 'page' ? 'p.' : r.unit === 'volume' ? 'vol' : 'ch'}` : r.year || '')}</span>
+      <span>${esc(r.total ? `${r.total} ${UNIT_SHORT[r.unit === 'page' || r.unit === 'volume' ? r.unit : 'chapter']}` : r.year || '')}</span>
     </button>`).join('');
 }
 
@@ -171,8 +171,8 @@ function bookBox(item) {
 //   years  - face-out, a shelf per year (drag books, also to another year)
 //   shelf  - face-out, all on one shelf, in your order or sorted
 //   spines - standing spine-out like a real shelf, a little pile now and then
-const LIBRARY_LOOKS = [['years', 'By year'], ['shelf', 'One shelf'], ['spines', 'Spines']];
-const LIBRARY_SORTS = [['mine', 'Your order'], ['size', 'Size'], ['title', 'Title'], ['author', 'Author'], ['rating', 'Rating'], ['finished', 'Date finished']];
+const LIBRARY_LOOKS = [['years', t('library.look.years')], ['shelf', t('library.look.shelf')], ['spines', t('library.look.spines')]];
+const LIBRARY_SORTS = [['mine', t('library.sort.mine')], ['size', t('library.sort.size')], ['title', t('library.sort.title')], ['author', t('library.sort.author')], ['rating', t('library.sort.rating')], ['finished', t('library.sort.finished')]];
 
 function libraryLook() {
   return LIBRARY_LOOKS.some(([v]) => v === state.data.settings.libraryLook) ? state.data.settings.libraryLook : 'years';
@@ -182,9 +182,12 @@ function librarySort() {
   return LIBRARY_SORTS.some(([v]) => v === state.data.settings.librarySort) ? state.data.settings.librarySort : 'mine';
 }
 
+// Finished before Shelf: a value (it's the shelf's data-year), shown as t('library.earlier').
+const EARLIER = 'Earlier'; // text-ok
+
 function finishedYear(item) {
   if (item.doneYear > 0) return item.doneYear;
-  if (item.doneYear === -1 || !item.doneAt) return 'Earlier';
+  if (item.doneYear === -1 || !item.doneAt) return EARLIER;
   return new Date(item.doneAt).getFullYear();
 }
 
@@ -193,7 +196,7 @@ const sortTitle = (item) => item.title.replace(/^(the|a|an)\s+/i, '');
 
 function sortLibrary(list, sort) {
   const byTitle = (a, b) => sortTitle(a).localeCompare(sortTitle(b));
-  const year = (item) => { if (item.status !== 'done') return -1; const y = finishedYear(item); return y === 'Earlier' ? 0 : y; }; // unfinished last
+  const year = (item) => { if (item.status !== 'done') return -1; const y = finishedYear(item); return y === EARLIER ? 0 : y; }; // unfinished last
   const compare = {
     mine: byLibraryOrder,
     size: (a, b) => bookBox(b).h - bookBox(a).h || bookBox(b).w - bookBox(a).w || byTitle(a, b),
@@ -208,10 +211,10 @@ function sortLibrary(list, sort) {
 // Which books the Library shows. It holds every book: finished, being read,
 // Up next (decided to read next) and Not now (yours, not now; it keeps your
 // page if you started). "Not read yet" = Up next + Not now.
-const LIBRARY_SHOWS = [['all', 'All books'], ['read', 'Read'], ['reading', 'Reading now'], ['unread', 'Up next & Not now']];
+const LIBRARY_SHOWS = [['all', t('library.show.all')], ['read', t('library.show.read')], ['reading', t('library.show.reading')], ['unread', t('library.show.unread')]];
 const UNREAD = ['want', 'owned'];
 // By year: the shelves that aren't years, and their names.
-const STATUS_SHELVES = { doing: 'Reading now', want: 'Up next', owned: 'Not now' };
+const STATUS_SHELVES = { doing: t('library.readingNow'), want: t('library.upNext'), owned: t('library.notNow') };
 
 function libraryShow() {
   return LIBRARY_SHOWS.some(([v]) => v === state.data.settings.libraryShow) ? state.data.settings.libraryShow : 'all';
@@ -227,9 +230,9 @@ function libraryView(items) {
     return `
       <div class="empty-grid">
         ${ghost('spines')}
-        <h2 class="cond">Every book you add stands here</h2>
+        <h2 class="cond">${t('library.empty')}</h2>
         <div class="empty-actions">
-          <button class="pill-btn primary" data-action="bulk" title="Books you have, read or not: one per line">${icon('list')}Paste your list</button>
+          <button class="pill-btn primary" data-action="bulk" title="${t('library.bulkTip')}">${icon('list')}${t('reading.bulk')}</button>
         </div>
       </div>`;
   }
@@ -240,22 +243,22 @@ function libraryView(items) {
   const pages = books.filter((i) => i.unit === 'page').reduce((sum, i) => sum + (i.total || i.at), 0);
   const chapters = manga.filter((i) => i.unit === 'chapter').reduce((sum, i) => sum + (i.total || i.at), 0);
   const pills = [
-    books.length && statPill('book', 'amber', `<b>${books.length}</b> ${books.length === 1 ? 'book' : 'books'} read`),
-    manga.length && statPill('manga', 'plum', `<b>${manga.length}</b> manga finished`),
-    pages && statPill('reading', 'teal', `<b>${pages.toLocaleString('en-GB')}</b> pages`),
-    chapters && statPill('manga', 'red', `<b>${chapters.toLocaleString('en-GB')}</b> chapters`),
-    notStarted && statPill('shelf', 'blue', `<b>${notStarted}</b> not read yet`),
+    books.length && statPill('book', 'amber', t('library.booksRead', { count: books.length })),
+    manga.length && statPill('manga', 'plum', t('library.mangaDone', { count: manga.length })),
+    pages && statPill('reading', 'teal', t('library.pages', { count: pages.toLocaleString(dateLocale()) })),
+    chapters && statPill('manga', 'red', t('library.chapters', { count: chapters.toLocaleString(dateLocale()) })),
+    notStarted && statPill('shelf', 'blue', t('library.notRead', { count: notStarted })),
   ].filter(Boolean);
   const tools = `
     <div class="lib-tools">
-      <button class="pill-btn small" data-action="library-view" title="Which books, their order, piles">${icon('rows')}View${icon('caret-down', 'caret')}</button>
-      <div class="seg small" title="How the Library looks">
+      <button class="pill-btn small" data-action="library-view" title="${t('library.viewTip')}">${icon('rows')}${t('library.view')}${icon('caret-down', 'caret')}</button>
+      <div class="seg small" title="${t('library.lookTip')}">
         ${LIBRARY_LOOKS.map(([value, label]) => `<button class="${look === value ? 'on' : ''}" data-action="library-look" data-look="${value}">${label}</button>`).join('')}
       </div>
     </div>`;
   if (!done.length) {
     return `<div class="stat-row">${pills.join('')}<span class="spacer"></span>${tools}</div>
-      <div class="empty-strip">${icon('shelf')}${{ read: 'No finished books here yet.', reading: 'Nothing being read right now.', unread: 'Every book here is read or being read.' }[show]}</div>`;
+      <div class="empty-strip">${icon('shelf')}${{ read: t('library.noneRead'), reading: t('library.noneReading'), unread: t('library.allRead') }[show]}</div>`;
   }
   // Every book on a shelf stands on the same line: the space above it is the tallest book's.
   const stand = Math.max(...done.map((item) => bookBox(item).h)) * CM + 12;
@@ -268,11 +271,11 @@ function libraryView(items) {
       groups.get(year).push(item);
     }
     // Reading now, Up next, the years newest first, Earlier, then Not now.
-    const rank = (y) => ({ doing: 1e6, want: 1e6 - 1, Earlier: -1, owned: -2 }[y] ?? y);
+    const rank = (y) => ({ doing: 1e6, want: 1e6 - 1, Earlier: -1, owned: -2 }[y] ?? y); // text-ok: values
     const years = [...groups.keys()].sort((a, b) => rank(b) - rank(a));
     shelves = years.map((year) => `
       <section class="lib-year">
-        <h2 class="section-title cond">${STATUS_SHELVES[year] || year}<span class="count-chip">${groups.get(year).length}</span></h2>
+        <h2 class="section-title cond">${STATUS_SHELVES[year] || (year === EARLIER ? t('library.earlier') : year)}<span class="count-chip">${groups.get(year).length}</span></h2>
         <div class="ledge" data-reorder="libraryOrder" data-year="${year}">${groups.get(year).map((item) => libraryBook(item, true)).join('')}</div>
       </section>`).join('');
   } else {
@@ -299,19 +302,25 @@ function libraryBook(item, draggable) {
   const { h, w } = bookBox(item);
   return `
     <button class="faceout ${item.status}" style="${bookColor(item)}; --h:${h * CM}px; --w:${w * CM}px" data-action="book" data-id="${esc(item.id)}" ${draggable ? 'draggable="true"' : ''}
-      title="${esc(item.title)}${item.author ? `, ${esc(item.author)}` : ''}${draggable ? ' (drag to move)' : ''}">
+      title="${bookTip(item, draggable)}">
       <span class="stand">${item.image ? `<img src="${esc(item.image)}" alt="" loading="lazy" draggable="false" data-cover="${esc(item.id)}">` : `<span class="nocover cond">${esc(item.title)}</span>`}</span>
       <span class="board"></span>
       <span class="label"><b>${esc(item.title)}</b>${libraryLabel(item)}</span>
     </button>`;
 }
 
+// A book's tooltip: title, author, and that it can be dragged.
+function bookTip(item, draggable) {
+  if (draggable) return item.author ? t('library.byDragTip', { title: esc(item.title), author: esc(item.author) }) : t('library.dragTip', { title: esc(item.title) });
+  return item.author ? t('library.by', { title: esc(item.title), author: esc(item.author) }) : esc(item.title);
+}
+
 // The line under a face-out book: its stars, or where it stands.
 function libraryLabel(item) {
-  if (item.status === 'done') return item.rating ? stars(item.rating) : '<span class="muted">Rate it</span>';
-  if (item.status === 'doing') return `<span class="muted">Reading, ${esc(placeText(item))}</span>`;
-  if (item.status === 'owned') return `<span class="muted">${item.at ? `Not now, ${esc(placeText(item))}` : 'Not now'}</span>`;
-  return '<span class="muted">Up next</span>';
+  if (item.status === 'done') return item.rating ? stars(item.rating) : `<span class="muted">${t('library.rateIt')}</span>`;
+  if (item.status === 'doing') return `<span class="muted">${t('library.readingAt', { place: esc(placeText(item)) })}</span>`;
+  if (item.status === 'owned') return `<span class="muted">${item.at ? t('library.notNowAt', { place: esc(placeText(item)) }) : t('library.notNow')}</span>`;
+  return `<span class="muted">${t('library.upNext')}</span>`;
 }
 
 // --- Spines --------------------------------------------------------------------------
@@ -359,7 +368,7 @@ function spineBook(item, draggable) {
   const { h, w, d } = bookBox(item);
   return `
     <button class="spine" style="${spineStyle(item)}; --h:${h * CM}px; --sw:${spineWidth(d)}px" data-action="book" data-id="${esc(item.id)}" ${draggable ? 'draggable="true"' : ''}
-      title="${esc(item.title)}${item.author ? `, ${esc(item.author)}` : ''}${draggable ? ' (drag to move)' : ''}">
+      title="${bookTip(item, draggable)}">
       <span class="spine-body"><span class="spine-title cond">${esc(item.title)}</span></span>
       ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}
     </button>`;
@@ -370,7 +379,7 @@ function flatBook(item) {
   const { h, d } = bookBox(item);
   return `
     <button class="lying" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
-      title="${esc(item.title)}${item.author ? `, ${esc(item.author)}` : ''}"><span class="spine-title cond">${esc(item.title)}</span>
+      title="${bookTip(item, false)}"><span class="spine-title cond">${esc(item.title)}</span>
       ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(bookBox(item).w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}</button>`;
 }
 
@@ -415,19 +424,19 @@ function setLibrary(key, value) {
 function openLibraryView(anchor) {
   const look = libraryLook();
   const choices = [
-    { heading: 'Show' },
+    { heading: t('library.menu.show') },
     ...LIBRARY_SHOWS.map(([value, label]) => ({ key: 'libraryShow', value, label, on: value === libraryShow() })),
   ];
   if (look !== 'years') {
-    choices.push({ heading: 'Order' }, ...LIBRARY_SORTS.map(([value, label]) => ({ key: 'librarySort', value, label, on: value === librarySort() })));
+    choices.push({ heading: t('library.menu.order') }, ...LIBRARY_SORTS.map(([value, label]) => ({ key: 'librarySort', value, label, on: value === librarySort() })));
     // A sorted shelf can become your own order, to fine-tune by dragging.
-    if (librarySort() !== 'mine') choices.push({ key: 'useOrder', value: true, label: 'Make this my order', icon: 'drag' });
+    if (librarySort() !== 'mine') choices.push({ key: 'useOrder', value: true, label: t('library.menu.useOrder'), icon: 'drag' });
   }
   if (look === 'spines') {
     const piles = state.data.settings.libraryPiles !== false;
-    choices.push({ heading: 'Piles' },
-      { key: 'libraryPiles', value: true, label: 'A few books lying flat', on: piles },
-      { key: 'libraryPiles', value: false, label: 'All standing', on: !piles });
+    choices.push({ heading: t('library.menu.piles') },
+      { key: 'libraryPiles', value: true, label: t('library.menu.flat'), on: piles },
+      { key: 'libraryPiles', value: false, label: t('library.menu.standing'), on: !piles });
   }
   openPopover(anchor, choices, ({ key, value }) => (key === 'useOrder' ? useSortAsMine() : setLibrary(key, value)));
 }
@@ -437,7 +446,7 @@ function openLibraryView(anchor) {
 async function useSortAsMine() {
   await saveLibraryOrder(sortLibrary(readingItems(false), librarySort()).map((item) => item.id));
   setLibrary('librarySort', 'mine');
-  toast('This is your order now: drag books to adjust it.');
+  toast(t('library.yourOrder'));
 }
 
 // --- Gallery: every saved panel and page, by book, in chapter order ---------------
@@ -466,7 +475,7 @@ function galleryView() {
     return `
       <div class="empty-grid">
         ${ghost('pics')}
-        <h2 class="cond">Paste a page or panel on a book's page</h2>
+        <h2 class="cond">${t('gallery.empty')}</h2>
       </div>`;
   }
   // The viewer goes through the pictures in the same order as shown (pictureList).
@@ -481,6 +490,7 @@ function galleryView() {
 }
 
 // One-line pills: what you read this week and this month.
+// i18n: stats.page stats.chapter stats.volume
 // Pages read = net movement per book this month, so going +10 by mistake and
 // back again counts as nothing (and a book can't count below zero).
 function readingStats() {
@@ -504,12 +514,12 @@ function readingStats() {
   const read = { page: 0, chapter: 0, volume: 0 };
   for (const [key, amount] of net) read[key.split(' ')[1]] += Math.max(0, amount);
   const reading = state.data.items.filter((item) => item.kind && item.status === 'doing' && visible(item)).length;
-  const month = new Date().toLocaleDateString('en-GB', { month: 'long' });
-  const pills = [statPill('reading', 'amber', `<b>${reading}</b> reading now`)];
-  pills.push(statPill('fire', 'red', `Read on <b>${weekDays.size}</b> ${weekDays.size === 1 ? 'day' : 'days'} this week`));
+  const month = new Date().toLocaleDateString(dateLocale(), { month: 'long' });
+  const pills = [statPill('reading', 'amber', t('stats.readingNow', { count: reading }))];
+  pills.push(statPill('fire', 'red', t('stats.readOn', { count: weekDays.size })));
   for (const unit of ['chapter', 'page', 'volume']) {
     const n = Math.round(read[unit] * 10) / 10;
-    if (n) pills.push(statPill(unit === 'page' ? 'book' : 'manga', 'plum', `<b>${n}</b> ${n === 1 ? unit : UNIT_WORDS[unit]} in ${month}`));
+    if (n) pills.push(statPill(unit === 'page' ? 'book' : 'manga', 'plum', t(`stats.${unit}`, { count: n, month })));
   }
   return `<div class="stat-row">${pills.join('')}</div>`;
 }
@@ -520,6 +530,7 @@ function progressLabel(item) {
 }
 
 // Under a cover: the -/+ stepper while reading, Start for "up next", stars once finished.
+// i18n: step.back.page step.back.chapter step.back.volume step.forward.page step.forward.chapter step.forward.volume
 function bookControls(item) {
   const id = esc(item.id);
   if (item.status === 'doing') {
@@ -527,20 +538,20 @@ function bookControls(item) {
     const atEnd = item.total && item.at >= item.total;
     return `
       <div class="stepper">
-        <button class="step" data-action="step" data-id="${id}" data-dir="-1" title="Back one ${unit}" ${item.at <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
-        <button class="step-value" data-action="set-at" data-id="${id}" title="Click to type where you are">${progressLabel(item)}</button>
-        <button class="step" data-action="step" data-id="${id}" data-dir="1" title="${atEnd ? 'That was the last one' : `Forward one ${unit}`}" ${atEnd ? 'disabled' : ''}>${icon('plus')}</button>
+        <button class="step" data-action="step" data-id="${id}" data-dir="-1" title="${t(`step.back.${unit}`)}" ${item.at <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
+        <button class="step-value" data-action="set-at" data-id="${id}" title="${t('step.type')}">${progressLabel(item)}</button>
+        <button class="step" data-action="step" data-id="${id}" data-dir="1" title="${atEnd ? t('step.last') : t(`step.forward.${unit}`)}" ${atEnd ? 'disabled' : ''}>${icon('plus')}</button>
       </div>`;
   }
-  if (item.status === 'want' || item.status === 'owned') return `<button class="pill-btn start-btn" data-action="start" data-id="${id}">${icon('play')}${item.at ? 'Continue reading' : 'Start reading'}</button>`;
+  if (item.status === 'want' || item.status === 'owned') return `<button class="pill-btn start-btn" data-action="start" data-id="${id}">${icon('play')}${item.at ? t('step.continue') : t('step.start')}</button>`;
   return ratingPicker(item);
 }
 
 // Five stars you click to rate; clicking the rating you gave clears it.
 function ratingPicker(item) {
-  let out = `<div class="rate" title="Rate it">`;
+  let out = `<div class="rate" title="${t('library.rateIt')}">`;
   for (let n = 1; n <= 5; n++) {
-    out += `<button class="${n <= item.rating ? 'on' : ''}" data-action="rate" data-id="${esc(item.id)}" data-rating="${n}" aria-label="${n} out of 5">${icon('star')}</button>`;
+    out += `<button class="${n <= item.rating ? 'on' : ''}" data-action="rate" data-id="${esc(item.id)}" data-rating="${n}" aria-label="${t('step.outOf5', { n })}">${icon('star')}</button>`;
   }
   return `${out}</div>`;
 }
@@ -585,24 +596,24 @@ function sameSeriesLink(item, url) {
 }
 
 function readLabel(item) {
-  return linkFollows(item) ? `Read ${UNIT_SHORT[item.unit] || ''} ${item.at}` : `Open ${hostOf(item.url) || 'link'}`;
+  return linkFollows(item) ? t('read.read', { unit: UNIT_SHORT[item.unit] || '', at: item.at }) : t('read.open', { site: hostOf(item.url) || t('read.link') });
 }
 
 // Under the cover on the Book page: Read ch 216, or a way to add the link.
 function readButton(item) {
   if (item.url) {
-    const tip = linkFollows(item) ? `Opens ${hostOf(item.url)} at your place; the link moves with you`
-      : `Your place (${item.progress || 'none yet'}) isn't in this link, so it won't move with you`;
+    const tip = linkFollows(item) ? t('read.follows', { site: hostOf(item.url) })
+      : t('read.notIn', { place: item.progress || t('read.noneYet') });
     return `<button class="pill-btn primary read-pill" data-action="open" data-id="${esc(item.id)}" title="${esc(tip)}">${icon('play')}${esc(readLabel(item))}</button>`;
   }
   if (item.status === 'done') return '';
-  return `<button class="pill-btn read-pill" data-action="add-link" data-id="${esc(item.id)}" title="Paste the link to the chapter you're on">${icon('link')}Add reading link</button>`;
+  return `<button class="pill-btn read-pill" data-action="add-link" data-id="${esc(item.id)}" title="${t('read.addTip')}">${icon('link')}${t('read.add')}</button>`;
 }
 
 function addReadingLink(id) {
   openEditor(findItem(id));
   const box = $('#editor [name="url"]');
-  box.placeholder = "Link to the chapter you're on, e.g. ...chapter-216/";
+  box.placeholder = t('read.linkHint');
   box.focus();
 }
 
@@ -613,13 +624,13 @@ function bookCard(item) {
   const saved = item.notes.length + item.characters.length;
   return `
     <article class="book ${item.status}" style="${bookColor(item)}" data-id="${id}" draggable="true">
-      <div class="book-cover" data-action="book" data-id="${id}" tabindex="0" title="Open its page (drag to move)">
+      <div class="book-cover" data-action="book" data-id="${id}" tabindex="0" title="${t('card.openPageDrag')}">
         ${cover(item, 'fill')}
-        ${saved ? `<span class="saved-chip" title="Moments, characters and pictures saved">${icon('quote')}${saved}</span>` : ''}
+        ${saved ? `<span class="saved-chip" title="${t('card.saved')}">${icon('quote')}${saved}</span>` : ''}
         ${item.url ? `<button class="read-btn" data-action="open" data-id="${id}" title="${esc(readLabel(item))}">${icon('play')}</button>` : ''}
         <div class="cover-actions">
-          <button class="qa" data-action="edit" data-id="${id}" title="Edit details">${icon('pencil')}</button>
-          <button class="qa" data-action="change-cover" data-id="${id}" title="Choose a different cover">${icon('image')}</button>
+          <button class="qa" data-action="edit" data-id="${id}" title="${t('book.editDetails')}">${icon('pencil')}</button>
+          <button class="qa" data-action="change-cover" data-id="${id}" title="${t('book.coverTip')}">${icon('image')}</button>
         </div>
       </div>
       ${ribbon(item)}
@@ -629,16 +640,16 @@ function bookCard(item) {
 }
 
 function addBookCard() {
-  return `<button class="add-tile book-add" data-action="add-book">${icon('plus')}<span>Add a book or manga</span></button>`;
+  return `<button class="add-tile book-add" data-action="add-book">${icon('plus')}<span>${t('reading.addOne')}</span></button>`;
 }
 
 function noReadingMatch() {
   return `
     <div class="empty-grid">
       <span class="empty-icon">${icon('search')}</span>
-      <h2 class="cond">Nothing matches that</h2>
+      <h2 class="cond">${t('shelf.noMatch')}</h2>
       <div class="empty-actions">
-        <button class="pill-btn" data-action="clear-reading-search">${icon('x')}Clear search</button>
+        <button class="pill-btn" data-action="clear-reading-search">${icon('x')}${t('shelf.clearSearch')}</button>
       </div>
     </div>`;
 }
@@ -647,10 +658,10 @@ function emptyReading() {
   return `
     <div class="empty-grid">
       ${ghost('book')}
-      <h2 class="cond">Keep your place in every book and manga</h2>
+      <h2 class="cond">${t('reading.empty')}</h2>
       <div class="empty-actions">
-        <button class="pill-btn primary" data-action="add-book">${icon('plus')}Add one</button>
-        <button class="pill-btn" data-action="bulk">${icon('list')}Paste your list</button>
+        <button class="pill-btn primary" data-action="add-book">${icon('plus')}${t('reading.addFirst')}</button>
+        <button class="pill-btn" data-action="bulk">${icon('list')}${t('reading.bulk')}</button>
       </div>
     </div>`;
 }
@@ -671,7 +682,7 @@ async function setProgress(id, at) {
   await syncLog();
   refresh();
   if (saved.total && saved.at >= saved.total && before.at < saved.total && saved.status !== 'done') {
-    toast(`End of ${saved.title}?`, { label: 'Mark as finished', run: () => markDone(id) });
+    toast(t('reading.endOf', { title: saved.title }), { label: t('reading.markFinished'), run: () => markDone(id) });
   }
 }
 
@@ -679,12 +690,12 @@ async function setProgress(id, at) {
 async function ribbonStep(id) {
   const before = findItem(id);
   if (!before) return;
-  if (before.total && before.at >= before.total) return toast('That was the last one.');
+  if (before.total && before.at >= before.total) return toast(t('reading.lastOne'));
   const from = before.at;
   await setProgress(id, from + 1);
   const now = findItem(id);
   if (now.at !== from && !(now.total && now.at >= now.total)) {
-    toast(`${now.title}: ${UNIT_SHORT[now.unit]} ${now.at}`, { label: 'Undo', run: () => setProgress(id, from) });
+    toast(t('reading.stepped', { title: now.title, unit: UNIT_SHORT[now.unit], at: now.at }), { label: t('common.undo'), run: () => setProgress(id, from) });
   }
 }
 
@@ -698,7 +709,7 @@ function editProgressInline(button) {
   input.step = 'any';
   input.className = 'step-input';
   input.value = item.at;
-  input.title = `${UNIT_WORDS[item.unit]}${item.total ? ` (out of ${item.total})` : ''}`;
+  input.title = item.total ? t('reading.outOf', { units: UNIT_WORDS[item.unit], total: item.total }) : UNIT_WORDS[item.unit];
   button.replaceWith(input);
   input.focus();
   input.select();
@@ -792,10 +803,10 @@ async function dropInLibrary(card, year) {
   if (year === draggedFrom) return;
   const item = findItem(card.dataset.id);
   const before = item.doneYear || 0;
-  const saved = await updateItem(item.id, { doneYear: year === 'Earlier' ? -1 : Number(year) });
+  const saved = await updateItem(item.id, { doneYear: year === EARLIER ? -1 : Number(year) });
   render();
-  toast(`${saved.title}: finished ${year === 'Earlier' ? 'earlier' : `in ${year}`}.`, {
-    label: 'Undo',
+  toast(year === EARLIER ? t('library.movedEarlier', { title: saved.title }) : t('library.movedYear', { title: saved.title, year }), {
+    label: t('common.undo'),
     run: async () => {
       await updateItem(item.id, { doneYear: before });
       render();
@@ -856,7 +867,9 @@ function parseReadingLine(line) {
   return title ? { title, author: byline ? byline[2].trim() : '', at, total, unit } : null;
 }
 
-const BULK_STATUS = [['now', 'Reading now'], ['want', 'Want to read'], ['done', 'Already finished'], ['owned', 'Not now']];
+// The example in the box is the input format, which parseReadingLine reads in English (ch, p., vol).
+const BULK_EXAMPLE = 'Berserk - 120&#10;Vagabond ch 180 / 327&#10;Atomic Habits p. 45&#10;Dune'; // text-ok
+const BULK_STATUS = [['now', t('bulk.status.now')], ['want', t('bulk.status.want')], ['done', t('bulk.status.done')], ['owned', t('bulk.status.owned')]];
 
 function openBulk() {
   const dlg = $('#bulk');
@@ -867,41 +880,41 @@ function openBulk() {
   // earlier); a line's own pick in the list wins (rowYears, by title).
   let year = thisYear;
   const rowYears = new Map();
-  const years = [[thisYear, 'This year'], [thisYear - 1, String(thisYear - 1)], [thisYear - 2, String(thisYear - 2)], [thisYear - 3, String(thisYear - 3)], [-1, 'Earlier']];
-  const yearOptions = [...Array.from({ length: 10 }, (_, i) => [thisYear - i, i ? String(thisYear - i) : 'This year']), [-1, 'Earlier']];
+  const years = [[thisYear, t('bulk.thisYear')], [thisYear - 1, String(thisYear - 1)], [thisYear - 2, String(thisYear - 2)], [thisYear - 3, String(thisYear - 3)], [-1, t('library.earlier')]];
+  const yearOptions = [...Array.from({ length: 10 }, (_, i) => [thisYear - i, i ? String(thisYear - i) : t('bulk.thisYear')]), [-1, t('library.earlier')]];
   const yearOf = (r) => rowYears.get(r.title.toLowerCase()) ?? year;
   dlg.innerHTML = `
     <form class="sheet bulk" id="bulk-form">
       <header class="sheet-head">
-        <h2>Paste your list</h2>
-        <button type="button" class="round-btn flat" data-bulk="close" title="Close (Esc)">${icon('x')}</button>
+        <h2>${t('reading.bulk')}</h2>
+        <button type="button" class="round-btn flat" data-bulk="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       <div class="sheet-body bulk-body">
-        <div class="field"><span>These are</span>
+        <div class="field"><span>${t('bulk.theseAre')}</span>
           <div class="seg" id="bulk-kind">
-            <button type="button" data-kind="manga">${icon('manga')}Manga</button>
-            <button type="button" data-kind="book">${icon('book')}Books</button>
+            <button type="button" data-kind="manga">${icon('manga')}${t('common.manga')}</button>
+            <button type="button" data-kind="book">${icon('book')}${t('reading.books')}</button>
           </div>
         </div>
-        <div class="field"><span>And they are</span>
+        <div class="field"><span>${t('bulk.andTheyAre')}</span>
           <div class="seg" id="bulk-status">
             ${BULK_STATUS.map(([value, label]) => `<button type="button" data-status="${value}">${label}</button>`).join('')}
           </div>
         </div>
-        <div class="field" id="bulk-year-field"><span>Finished</span>
+        <div class="field" id="bulk-year-field"><span>${t('bulk.finished')}</span>
           <div class="seg" id="bulk-year">
             ${years.map(([value, label]) => `<button type="button" data-year="${value}">${label}</button>`).join('')}
           </div>
         </div>
-        <label class="field"><span>One per line, with where you are</span>
-          <textarea id="bulk-text" rows="7" spellcheck="false" placeholder="Berserk - 120&#10;Vagabond ch 180 / 327&#10;Atomic Habits p. 45&#10;Dune"></textarea>
+        <label class="field"><span>${t('bulk.onePerLine')}</span>
+          <textarea id="bulk-text" rows="7" spellcheck="false" placeholder="${BULK_EXAMPLE}"></textarea>
         </label>
         <ul class="bulk-preview" id="bulk-preview"></ul>
       </div>
       <footer class="sheet-foot">
         <span class="spacer"></span>
-        <button type="button" class="pill-btn" data-bulk="close">Cancel</button>
-        <button type="submit" class="pill-btn accent" id="bulk-save" disabled>Add</button>
+        <button type="button" class="pill-btn" data-bulk="close">${t('common.cancel')}</button>
+        <button type="submit" class="pill-btn accent" id="bulk-save" disabled>${t('bulk.add')}</button>
       </footer>
     </form>`;
 
@@ -913,20 +926,20 @@ function openBulk() {
     $('#bulk-year-field').hidden = status !== 'done';
     const rows = parse();
     const label = (r) => {
-      if (status === 'want') return '<span class="badge">up next</span>';
-      if (status === 'owned') return '<span class="badge">not now</span>';
+      if (status === 'want') return `<span class="badge">${t('bulk.upNext')}</span>`;
+      if (status === 'owned') return `<span class="badge">${t('bulk.notNow')}</span>`;
       if (status === 'done') {
         // Each finished book gets its own year picker, set from the switch above.
         const picked = yearOf(r);
-        return `<label class="row-year" title="When you finished it">${icon('check-circle')}<select data-row="${esc(r.title.toLowerCase())}">
+        return `<label class="row-year" title="${t('bulk.whenTip')}">${icon('check-circle')}<select data-row="${esc(r.title.toLowerCase())}">
           ${yearOptions.map(([value, text]) => `<option value="${value}" ${value === picked ? 'selected' : ''}>${text}</option>`).join('')}
         </select></label>`;
       }
-      return `<span class="badge">${r.at ? `${UNIT_SHORT[r.unit || (kind === 'book' ? 'page' : 'chapter')]} ${r.at}${r.total ? ` / ${r.total}` : ''}` : 'not started'}</span>`;
+      return `<span class="badge">${r.at ? `${UNIT_SHORT[r.unit || (kind === 'book' ? 'page' : 'chapter')]} ${r.at}${r.total ? ` / ${r.total}` : ''}` : t('bulk.notStarted')}</span>`;
     };
     $('#bulk-preview').innerHTML = rows.map((r) => `<li><b>${esc(r.title)}</b>${r.author ? `<span class="by">${esc(r.author)}</span>` : ''}${label(r)}</li>`).join('');
     $('#bulk-save').disabled = !rows.length;
-    $('#bulk-save').innerHTML = rows.length ? `Add ${rows.length}` : 'Add';
+    $('#bulk-save').innerHTML = rows.length ? t('bulk.addN', { count: rows.length }) : t('bulk.add');
   };
 
   const form = $('#bulk-form');
@@ -971,7 +984,7 @@ function openBulk() {
     state.readingTab = status === 'done' || status === 'owned' ? 'library' : 'reading';
     if (added.some((i) => state.readingKind !== 'all' && i.kind !== state.readingKind)) state.readingKind = 'all'; // don't hide what you just added
     state.view === 'reading' ? render() : go('reading');
-    toast(`Added ${added.length}. Finding covers...`);
+    toast(t('bulk.added', { count: added.length }));
     findCoversFor(added);
   });
   draw();
@@ -1003,5 +1016,5 @@ async function findCoversFor(items) {
     upsertItem(await shelf.saveItem({ ...findItem(item.id), ...changes }));
     refreshSoon();
   }
-  if (missed) toast(`No cover found for ${missed}. Edit one: Cover finds more, or pick a colour.`);
+  if (missed) toast(t('bulk.noCover', { count: missed }));
 }
