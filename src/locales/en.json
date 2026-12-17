@@ -11,7 +11,9 @@
     "import": "Import bookmarks",
     "trash": "Trash",
     "keys": "Keyboard shortcuts",
-    "dropHint": "Drop it to add it to your shelf"
+    "dropHint": "Drop it to add it to your shelf",
+    "more": "More",
+    "add": "Add (N)"
   },
   "hints": {
     "ribbon": "Tap a ribbon to move your place on by one. Each step counts toward your week.",
@@ -95,7 +97,10 @@
     "done": "Done",
     "new": "New",
     "categoryName": "Category name",
-    "next": "Next"
+    "next": "Next",
+    "other": "Other",
+    "pdf": "PDF",
+    "close": "Close"
   },
   "backups": {
     "title": "Backups",
@@ -235,5 +240,88 @@
     "restoreFailed": "Could not restore that backup.",
     "backFromCloud": "Welcome back: {count} things restored from {day}. Backups keep going to your {cloud}.",
     "emptyReady": "Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing."
+  },
+  "status": {
+    "want": "Want to",
+    "doing": "In progress",
+    "done": "Done",
+    "ref": "Reference",
+    "owned": "Not now"
+  },
+  "time": {
+    "quick": "A few minutes",
+    "medium": "Half an hour",
+    "long": "An evening"
+  },
+  "timeShort": {
+    "quick": "5 min",
+    "medium": "30 min",
+    "long": "Evening"
+  },
+  "unitShort": {
+    "page": "p.",
+    "chapter": "ch",
+    "volume": "vol"
+  },
+  "units": {
+    "page": "pages",
+    "chapter": "chapters",
+    "volume": "volumes"
+  },
+  "first": {
+    "copyLink": "Copy a link, then press + or Ctrl+V",
+    "dropFile": "Drop or paste a file",
+    "fromAnyApp": "{keys} from any app"
+  },
+  "later": {
+    "tomorrow": "Tomorrow",
+    "days3": "In 3 days",
+    "weekend": "This weekend",
+    "nextWeek": "Next week",
+    "today": "today",
+    "tomorrowLower": "tomorrow",
+    "savedFor": "You saved this for {day}",
+    "forToday": "For today",
+    "putOffTip": "Put off with Later: comes back on Home then",
+    "back": "Back {day}"
+  },
+  "ago": {
+    "justNow": "just now",
+    "anHour": "an hour ago",
+    "yesterday": "yesterday",
+    "lastWeek": "last week",
+    "aYear": "a year ago",
+    "hours": "{count} hours ago",
+    "days": "{count} days ago",
+    "weeks": "{count} weeks ago",
+    "months": "{count} months ago",
+    "years": "{count} years ago"
+  },
+  "moment": {
+    "night": "{day} night",
+    "morning": "{day} morning",
+    "afternoon": "{day} afternoon",
+    "evening": "{day} evening"
+  },
+  "ribbon": {
+    "place": "Place",
+    "tip": "{unit}: {at}. Tap for +1",
+    "tipNoTotal": "{unit}: {at}. No total yet. Tap for +1",
+    "label": "{title}, {unit} {at}. Add one"
+  },
+  "place": {
+    "total": "{count} {units}",
+    "notStarted": "Not started",
+    "of": "{unit} {at} of {total}",
+    "running": "{unit} {at}, still running"
+  },
+  "card": {
+    "bumpTip": "Add one to your progress",
+    "open": "Open",
+    "notDone": "Not done after all",
+    "markDone": "Mark as done",
+    "move": "Move to another category",
+    "edit": "Edit",
+    "changeStatus": "Change status"
   }
 }

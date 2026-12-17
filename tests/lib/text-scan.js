@@ -6,7 +6,7 @@
 // parts of template literals `...`. From those it keeps what looks like words
 // for people: text between HTML tags, the title / aria-label / placeholder /
 // alt attributes, and plain sentences. Code-ish strings (class names, ids,
-// selectors, keys, CSS) are left out. A line ending in `// text-ok` is skipped.
+// selectors, keys, CSS) are left out. A line with a `// text-ok` comment is skipped.
 const fs = require('fs');
 const path = require('path');
 
@@ -81,6 +81,7 @@ function codeLike(s) {
   if (/^[a-z0-9-]+( [a-z0-9-]+)*$/.test(t) && !/ (a|an|the|to|of|in|on|it|is|for|and|or|your|you)( |$)/.test(t)) return true; // class list like "pill-btn ghost"
   if (/^[.#[:]|^\w+[.#[]|[{};]|=>|^\.\.\.$/.test(t)) return true; // selectors, CSS, code
   if (/[a-z-]+="/.test(t)) return true; // a piece of an HTML tag: attributes
+  if (/^\(.*:.*\)$/.test(t) || /(^|[\s,])[.#:][\w-]|\w\s*>\s*[.\w]/.test(t) && !/[a-z]{3,} [a-z]{3,} [a-z]{3,}/.test(t)) return true; // CSS media queries and selectors
   if (/^(https?:|shelf-file:|mailto:|data:)/.test(t)) return true;
   if (/^[\w./-]+\.(js|json|png|jpg|svg|css|html|pdf|exe)$/.test(t)) return true;
   if (/^[A-Z_][A-Z0-9_]*$/.test(t)) return true; // CONSTANT names
@@ -94,7 +95,7 @@ function codeLike(s) {
 function wordsIn(piece) {
   const found = [];
   const t = piece.text;
-  if (/<[a-z][^>]*>|<\/[a-z]|^[^<]*>|<[a-z][^>]*$|\b(title|aria-label|placeholder|alt)="/.test(t)) {
+  if (/<[a-z][^>]*>|<\/[a-z]|^[^<]*["'\w]>|<[a-z][^>]*$|\b(title|aria-label|placeholder|alt)="/.test(t) && !/^[^<]*\s>\s/.test(t)) {
     // HTML-ish: attributes people read, and text between tags.
     for (const m of t.matchAll(/\b(title|aria-label|placeholder|alt|data-tip|label)="([^"$]*)"/g)) if (!codeLike(m[2])) found.push(m[2].trim());
     const between = t.replace(/<[^>]*>/g, '\u0000').replace(/<[^>]*$/g, '\u0000').replace(/^[^<]*>/, '\u0000');
@@ -114,7 +115,7 @@ function scanFile(file) {
   const lines = src.split('\n');
   const hits = [];
   for (const piece of strings(src)) {
-    if (/\/\/ text-ok\s*$/.test(lines[piece.line - 1] || '')) continue;
+    if (/\/\/ text-ok\b/.test(lines[piece.line - 1] || '')) continue;
     for (const w of wordsIn(piece)) hits.push({ file, line: piece.line, text: w });
   }
   return hits;
