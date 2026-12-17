@@ -80,6 +80,7 @@ function codeLike(s) {
   if (/^[a-z][a-zA-Z0-9]*$/.test(t)) return true; // single lower-case word: a key, class or id
   if (/^[a-z0-9-]+( [a-z0-9-]+)*$/.test(t) && !/ (a|an|the|to|of|in|on|it|is|for|and|or|your|you)( |$)/.test(t)) return true; // class list like "pill-btn ghost"
   if (/^[.#[:]|^\w+[.#[]|[{};]|=>|^\.\.\.$/.test(t)) return true; // selectors, CSS, code
+  if (/[a-z-]+="/.test(t)) return true; // a piece of an HTML tag: attributes
   if (/^(https?:|shelf-file:|mailto:|data:)/.test(t)) return true;
   if (/^[\w./-]+\.(js|json|png|jpg|svg|css|html|pdf|exe)$/.test(t)) return true;
   if (/^[A-Z_][A-Z0-9_]*$/.test(t)) return true; // CONSTANT names

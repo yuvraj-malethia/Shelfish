@@ -94,7 +94,8 @@
     "back": "Back",
     "done": "Done",
     "new": "New",
-    "categoryName": "Category name"
+    "categoryName": "Category name",
+    "next": "Next"
   },
   "backups": {
     "title": "Backups",
@@ -176,5 +177,63 @@
     },
     "newCat": "New category: {name}. Its icon and colour can be changed in Edit categories.",
     "fileSource": "Bookmarks file"
+  },
+  "welcome": {
+    "feed": {
+      "title": "One thing, not a feed",
+      "l1": "Home deals you one thing you saved, instead of a list to scroll.",
+      "l2": "Pick how long you have: a few minutes, half an hour, an evening.",
+      "l3": "Open it, take Another (Space), or mark it Done."
+    },
+    "save": {
+      "title": "Save from anywhere",
+      "l1": "Copy a link anywhere, then press N here: its title and picture fill in.",
+      "l2": "Drop in a PDF, or paste a screenshot.",
+      "l3": "Bring your browser bookmarks: ... menu, Import bookmarks. One pick sorts a whole folder."
+    },
+    "ribbon": {
+      "title": "Your place, on a ribbon",
+      "l1": "Every book and manga wears a ribbon with your page or chapter.",
+      "l2": "Finished a chapter? Tap the ribbon: +1. A wrong tap has Undo.",
+      "l3": "Every step counts toward your week on the Log."
+    },
+    "manga": {
+      "title": "Manga that opens at your chapter",
+      "l1": "Reading online? Edit the manga and paste the link of the chapter you are on.",
+      "l2": "Tap the ribbon when you finish a chapter: the link moves on to the next one.",
+      "l3": "Read always opens where you are. Works on any site whose links hold the chapter number, like .../chapter-216/."
+    },
+    "later": {
+      "title": "Not today? Later",
+      "l1": "On Home, the hourglass (or L) puts a thing away until a day you pick.",
+      "l2": "On that day Home deals it first, so nothing is lost and nothing nags."
+    },
+    "library": {
+      "title": "A Library like your own bookshelf",
+      "l1": "Books, Library: every book you own, at its real size, in its own colour.",
+      "l2": "View, Spines stands them on a shelf; drag them into your own order.",
+      "l3": "Click a cover for its page: quotes, favourite chapters, who is who, panels."
+    },
+    "yours": {
+      "title": "Your shelf stays yours",
+      "l1": "Everything is kept on this PC. No account, no tracking.",
+      "l2": "A copy is saved every day into a folder you choose; Backups in the ... menu can restore it.",
+      "l3": "Or sign in with Google in Backups: a daily copy goes to your own Drive."
+    },
+    "back": "Welcome back",
+    "foundOne": "Your shelf is in your {cloud}: {count} thing, backed up {when}. Restore it here?",
+    "found": "Your shelf is in your {cloud}: {count} things, backed up {when}. Restore it here?",
+    "fresh": "Start fresh",
+    "restoreMine": "Restore my shelf",
+    "keepTip": "Keep the example links and book",
+    "keep": "Keep the examples",
+    "empty": "Start empty",
+    "driveTip": "Used Shelfish before? Bring back the copy in your Google Drive",
+    "drive": "Restore from Google Drive",
+    "driveFailed": "Could not restore from Google Drive.",
+    "backFromDrive": "Welcome back: {count} things restored from {day}. Backups keep going to your Google Drive.",
+    "restoreFailed": "Could not restore that backup.",
+    "backFromCloud": "Welcome back: {count} things restored from {day}. Backups keep going to your {cloud}.",
+    "emptyReady": "Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing."
   }
 }
