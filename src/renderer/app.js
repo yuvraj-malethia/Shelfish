@@ -21,7 +21,7 @@ const state = {
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
-const DOCK = [['home', 'Home'], ['reading', 'Books'], ['shelf', 'Shelf'], ['log', 'Log']];
+const DOCK = [['home', t('dock.home')], ['reading', t('dock.reading')], ['shelf', t('dock.shelf')], ['log', t('dock.log')]];
 
 function render() {
   if (state.view !== 'shelf') state.picking = null;
@@ -132,7 +132,7 @@ async function addNew(prefill = {}) {
   const twin = url && (state.data.items.find((item) => item.url === url)
     || state.data.items.find((item) => sameSeriesLink(item, url)));
   openEditor(null, { ...prefill, url: twin ? '' : url });
-  if (twin) toast(`The copied link is already on your shelf as "${twin.title}"${twin.progress ? ` (you're at ${twin.progress})` : ''}.`);
+  if (twin) toast(twin.progress ? t('app.twinAt', { title: twin.title, progress: twin.progress }) : t('app.twin', { title: twin.title }));
 }
 
 async function addFromFile(info) {
@@ -146,7 +146,7 @@ async function openItem(id) {
   if (!item) return;
   upsertItem(item);
   await syncLog();
-  toast(item.url ? `Opened ${item.siteName || hostOf(item.url)} in your browser.` : `Opened ${item.fileName || item.title}.`);
+  toast(item.url ? t('app.openedIn', { site: item.siteName || hostOf(item.url) }) : t('app.opened', { name: item.fileName || item.title }));
   refresh();
 }
 
@@ -159,7 +159,7 @@ async function updateItem(id, changes) {
 async function markDone(id) {
   const saved = await updateItem(id, { status: 'done' });
   await syncLog();
-  toast(`Done: ${saved.title}`, { label: 'Rate it', run: () => openEditor(findItem(id)) });
+  toast(t('app.done', { title: saved.title }), { label: t('app.rateIt'), run: () => openEditor(findItem(id)) });
   if (state.view === 'home' && id === state.current) drawNext();
   else refresh();
 }
@@ -170,7 +170,7 @@ async function markUndone(id) {
   const status = (item.kind && item.at > 0) || item.progress ? 'doing' : 'want';
   const saved = await updateItem(id, { status });
   await syncLog();
-  toast(`${STATUS_LABELS[status]}: ${saved.title}`);
+  toast(t('shelf.statusToast', { status: STATUS_LABELS[status], title: saved.title }));
   refresh();
 }
 
@@ -178,9 +178,9 @@ async function markUndone(id) {
 // the day it's the first card (and your phone gets a message if the bot is here).
 function openLaterMenu(anchor, id) {
   const item = findItem(id);
-  const choices = laterChoices().map(([label, day]) => ({ value: day, label: `${label}, ${shortDate(day)}`, icon: 'hourglass', on: item.later === day }));
-  choices.push({ value: 'pick', label: 'Pick a day...', icon: 'pencil' });
-  if (item.later) choices.push({ value: '', label: 'Remove the day', icon: 'x' });
+  const choices = laterChoices().map(([label, day]) => ({ value: day, label: t('later.choice', { label, day: shortDate(day) }), icon: 'hourglass', on: item.later === day }));
+  choices.push({ value: 'pick', label: t('later.pick'), icon: 'pencil' });
+  if (item.later) choices.push({ value: '', label: t('later.remove'), icon: 'x' });
   openPopover(anchor, choices, async ({ value }) => {
     if (value === 'pick') {
       openEditor(item);
@@ -188,8 +188,8 @@ function openLaterMenu(anchor, id) {
     }
     const before = item.later || '';
     const saved = await updateItem(id, { later: value });
-    toast(value ? `Comes back ${laterLabel(value)}: ${saved.title}` : `No longer put off: ${saved.title}`,
-      { label: 'Undo', run: async () => { await updateItem(id, { later: before }); refresh(); } });
+    toast(value ? t('later.comesBack', { day: laterLabel(value), title: saved.title }) : t('later.noLonger', { title: saved.title }),
+      { label: t('common.undo'), run: async () => { await updateItem(id, { later: before }); refresh(); } });
     if (state.view === 'home' && id === state.current && value) drawNext();
     else refresh();
   });
@@ -198,14 +198,14 @@ function openLaterMenu(anchor, id) {
 // "Keep all": everything from the phone moves out of the inbox onto the shelf.
 async function keepInbox() {
   for (const item of state.data.items.filter((it) => it.inbox)) upsertItem(await updateItem(item.id, { inbox: false }));
-  toast('Moved to your shelf.');
+  toast(t('app.keptInbox'));
   refresh();
 }
 
 async function startItem(id) {
   const was = findItem(id).at;
   await updateItem(id, { status: 'doing' });
-  toast(was ? 'Back to it. It waits for you under Keep going.' : 'Started. It waits for you under Keep going.');
+  toast(was ? t('app.backToIt') : t('app.started'));
   refresh();
 }
 
@@ -216,7 +216,7 @@ async function bump(id) {
   if (item.kind) return stepProgress(id, 1);
   const progress = item.progress.replace(/(\d+)(?!.*\d)/, (n) => String(Number(n) + 1));
   await updateItem(id, { progress });
-  toast(`Now at ${progress}.`);
+  toast(t('app.nowAt', { progress }));
   refresh();
 }
 
@@ -279,7 +279,7 @@ document.addEventListener('click', (event) => {
     case 'show-hidden':
       state.showHidden = !state.showHidden;
       closeMenu();
-      toast(state.showHidden ? 'Showing hidden categories.' : 'Hidden categories are hidden again.');
+      toast(state.showHidden ? t('app.showingHidden') : t('app.hiddenAgain'));
       return render();
     case 'add-book': return openEditor(null, { kind: el.dataset.kind || (state.readingKind === 'book' ? 'book' : 'manga') });
     case 'reading-kind':
@@ -394,7 +394,7 @@ document.addEventListener('dragend', () => { dragInside = false; });
 // (to drag a file in from there) or clicking clears it too.
 window.addEventListener('blur', () => { dragInside = false; });
 document.addEventListener('mousedown', () => { dragInside = false; });
-const fromOutside = (event) => !dragInside && [...event.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list');
+const fromOutside = (event) => !dragInside && [...event.dataTransfer.types].some((type) => type === 'Files' || type === 'text/uri-list'); // text-ok: drag data types
 let dragDepth = 0;
 document.addEventListener('dragenter', (event) => {
   event.preventDefault();
@@ -447,34 +447,34 @@ document.addEventListener('paste', async (event) => {
 // Three groups (your shelf, your data, help), split by a line: ['-'].
 // Shortcuts have their own window, so the menu stays short.
 const MENU = [
-  ['categories', 'tags', 'Edit categories'],
-  ['bookmarks', 'bookmark', 'Import bookmarks'],
-  ['refresh', 'refresh', 'Refresh link previews'],
-  ['trash', 'trash', 'Trash'],
+  ['categories', 'tags', t('menu.categories')],
+  ['bookmarks', 'bookmark', t('menu.bookmarks')],
+  ['refresh', 'refresh', t('menu.refresh')],
+  ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
-  ['settings', 'gear', 'Backups'],
-  ['export', 'download', 'Export shelf'],
-  ['import', 'upload', 'Import a file'],
-  ['folder', 'folder', 'Show data file'],
+  ['settings', 'vault', t('menu.settings')],
+  ['export', 'download', t('menu.export')],
+  ['import', 'upload', t('menu.import')],
+  ['folder', 'folder', t('menu.folder')],
   ['-', '', ''],
-  ['welcome', 'bulb', 'How Shelfish works'],
-  ['keys', 'keyboard', 'Keyboard shortcuts'],
-  ['report', 'bug', 'Report a problem'],
-  ['about', 'info', 'About Shelfish'],
+  ['welcome', 'bulb', t('menu.welcome')],
+  ['keys', 'keyboard', t('menu.keys')],
+  ['report', 'bug', t('menu.report')],
+  ['about', 'info', t('menu.about')],
 ];
 
-const THEMES = [['system', 'monitor', 'Auto'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']];
+const THEMES = [['system', 'monitor', t('theme.system')], ['light', 'sun', t('theme.light')], ['dark', 'moon', t('theme.dark')]];
 
 function menuRow([key, iconName, label]) {
   if (key === '-') return '<hr class="menu-sep">';
   let extra = '';
-  if (key === 'about' && state.update) extra = '<span class="count-chip update-chip">Update ready</span>';
+  if (key === 'about' && state.update) extra = `<span class="count-chip update-chip">${t('menu.updateReady')}</span>`;
   if (key === 'trash' && state.data.trash && state.data.trash.length) extra = `<span class="count-chip">${state.data.trash.length}</span>`;
   let row = `<button data-menu="${key}"${key === 'report' ? ' class="menu-report"' : ''}>${icon(iconName)}${label}${extra}</button>`;
   // Shown only when they apply, after Trash.
   if (key === 'trash') {
-    if (state.data.items.some((item) => item.example)) row += `<button data-menu="examples">${icon('trash')}Remove the examples</button>`;
-    if (state.data.categories.some((c) => c.hidden)) row += `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? 'Hide hidden categories' : 'Show hidden categories'}</button>`;
+    if (state.data.items.some((item) => item.example)) row += `<button data-menu="examples">${icon('trash')}${t('menu.examples')}</button>`;
+    if (state.data.categories.some((c) => c.hidden)) row += `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? t('menu.hideHidden') : t('menu.showHidden')}</button>`;
   }
   return row;
 }
@@ -484,7 +484,8 @@ function toggleMenu(button) {
   if (!menu.hidden) return closeMenu();
   const theme = state.data.settings.theme;
   menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
-    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? `Follow ${OS_NAME}` : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
+    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? t('theme.follow', { system: OS_NAME }) : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
+    + languageRow()
     + MENU.map(menuRow).join('');
   const box = button.getBoundingClientRect();
   menu.style.top = `${box.bottom + window.scrollY + 10}px`;
@@ -494,27 +495,47 @@ function toggleMenu(button) {
   menu.hidden = false;
 }
 
+// Language: shown once Shelfish has more than one. "Same as Windows" follows the system.
+function languageRow() {
+  const l = state.languages;
+  if (!l || l.languages.length < 2) return '';
+  const name = (l.languages.find((x) => x.id === l.current) || {}).name || l.current;
+  return `<button data-menu="language">${icon('globe')}${t('menu.language', { name: esc(name) })}</button>`;
+}
+function openLanguages() {
+  const l = state.languages;
+  const own = (id) => (l.languages.find((x) => x.id === id) || {}).name || id;
+  const choices = [
+    { label: t('language.auto', { system: OS_NAME, name: own(l.system) }), value: 'auto', on: l.choice === 'auto' },
+    ...l.languages.map((x) => ({ label: x.name, value: x.id, on: l.choice === x.id })),
+  ];
+  openPopover($('#view [data-action="menu"]'), choices, ({ value }) => {
+    if (value === l.choice) return;
+    shelf.setSetting('language', value); // Shelfish loads the page again in that language
+  });
+}
+
 async function openKeys() {
   const quick = await shelf.shortcutStatus();
   const keys = [
-    ['N', 'Add (uses a copied link)'],
-    ['Ctrl+V', 'Add a copied screenshot or link'],
-    ['Space', 'Another card'],
-    ['Enter', 'Open the card'],
-    ['D / E', 'Done / Edit'],
-    ['/', 'Search'],
-    ['1 2 3 4', 'Home, Books, Shelf, Log'],
-    ['Ctrl+click', 'Select several on the Shelf'],
-    [quick.keys, quick.on ? 'Add from any app, even while you are in another program' : 'Add from any app (turned off)'],
+    ['N', t('keys.add')],
+    ['Ctrl+V', t('keys.paste')],
+    [t('keys.space'), t('keys.another')],
+    [t('keys.enter'), t('keys.open')],
+    ['D / E', t('keys.doneEdit')],
+    ['/', t('keys.search')],
+    ['1 2 3 4', t('keys.screens')],
+    [t('keys.ctrlClick'), t('keys.select')],
+    [quick.keys, quick.on ? t('keys.anyApp') : t('keys.anyAppOff')],
   ];
   $('#keys').innerHTML = `
     <div class="sheet keys-sheet">
-      <header class="sheet-head"><h2 class="cond">${icon('keyboard')}Keyboard shortcuts</h2>
-        <button type="button" class="round-btn flat" data-keys="close" title="Close (Esc)">${icon('x')}</button></header>
+      <header class="sheet-head"><h2 class="cond">${icon('keyboard')}${t('keys.title')}</h2>
+        <button type="button" class="round-btn flat" data-keys="close" title="${t('common.closeEsc')}">${icon('x')}</button></header>
       <dl class="keys-list">${keys.map(([k, what]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(what)}</dd>`).join('')}</dl>
       <div class="keys-switch">
-        <label class="about-beta"><input type="checkbox" data-keys="qk-toggle"${quick.on ? ' checked' : ''}>Use ${esc(quick.keys)} from any app</label>
-        ${quick.on && !quick.working ? `<p class="ed-status warn">Another program is using ${esc(quick.keys)} right now, so it doesn't reach Shelfish. Close that program, then untick and tick this again.</p>` : ''}
+        <label class="about-beta"><input type="checkbox" data-keys="qk-toggle"${quick.on ? ' checked' : ''}>${t('keys.use', { keys: esc(quick.keys) })}</label>
+        ${quick.on && !quick.working ? `<p class="ed-status warn">${t('keys.taken', { keys: esc(quick.keys) })}</p>` : ''}
       </div>
     </div>`;
   // It works inside other programs too, so it can be turned off for someone who uses those keys there.
@@ -550,8 +571,8 @@ document.addEventListener('click', async (event) => {
         const { data, removed } = await shelf.startEmpty();
         state.data = data;
         render();
-        return toast(`Removed ${removed.items.length} example${removed.items.length === 1 ? '' : 's'}. Your own things stay.`, {
-          label: 'Undo',
+        return toast(t('app.examplesRemoved', { count: removed.items.length }), {
+          label: t('common.undo'),
           run: async () => {
             state.data = await shelf.putBack(removed);
             render();
@@ -568,17 +589,17 @@ document.addEventListener('click', async (event) => {
         return openCategories();
       case 'refresh':
         await shelf.refreshPreviews();
-        return toast('Fetching fresh previews in the background.');
+        return toast(t('app.fetching'));
       case 'export': {
         const file = await shelf.exportData();
-        return file && toast('Exported your shelf.');
+        return file && toast(t('app.exported'));
       }
       case 'import': {
         const result = await shelf.importData();
         if (!result) return;
         state.data = await shelf.getData();
         render();
-        return toast(result.added ? `Added ${result.added} ${result.added === 1 ? 'item' : 'items'}.` : 'Nothing new in that file.');
+        return toast(result.added ? t('app.added', { count: result.added }) : t('app.nothingNew'));
       }
       case 'folder':
         return shelf.showDataFolder();
@@ -586,11 +607,13 @@ document.addEventListener('click', async (event) => {
         return openAbout();
       case 'keys':
         return openKeys();
+      case 'language':
+        return openLanguages();
       case 'report':
         return toast(await startReport());
     }
   } catch (err) {
-    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); // text-ok: Electron's wording, removed
   }
 });
 
@@ -617,7 +640,7 @@ shelf.onItemUpdated((item) => {
 shelf.onPreviewsDone(async () => {
   state.data = await shelf.getData();
   if (!$('#editor').open) refresh();
-  toast('Link previews are up to date.');
+  toast(t('app.previewsDone'));
 });
 
 // Another program changed the shelf while the app was open.
@@ -626,7 +649,7 @@ shelf.onDataChanged(async () => {
   state.data = await shelf.getData();
   const added = state.data.items.length - before;
   if (!$('#editor').open) refresh();
-  toast(added > 0 ? `${added} new on your shelf.` : 'Your shelf was updated.');
+  toast(added > 0 ? t('app.newOnShelf', { count: added }) : t('app.shelfUpdated'));
 });
 
 // Ctrl+Alt+S from any app: a copied link, or a screenshot taken with Win+Shift+S.
@@ -635,7 +658,7 @@ shelf.onQuickAdd(async ({ url, hasImage }) => {
   if (url) {
     const known = state.data.items.find((item) => item.url === url || sameSeriesLink(item, url));
     openEditor(null, { url: known ? '' : url });
-    if (known) toast(`The copied link is already on your shelf as "${known.title}".`);
+    if (known) toast(t('app.twin', { title: known.title }));
     return;
   }
   if (hasImage) return addFromFile(await shelf.pasteImage());
@@ -647,30 +670,32 @@ shelf.onQuickAdd(async ({ url, hasImage }) => {
 // something in it is yours (backup.js skips the examples).
 function backupWarning(b) {
   if (!b.folder) return '';
-  if (b.error) return `Your daily backup didn't work: ${b.error}`;
+  if (b.error) return t('app.backupFailed', { error: b.error });
   if (!b.lastAt) return '';
   const days = daysSince(b.lastAt);
-  return days > 7 ? `No backup for ${Math.floor(days)} days.` : '';
+  return days > 7 ? t('app.noBackup', { count: Math.floor(days) }) : '';
 }
 
 async function init() {
+  translatePage(document);
   state.data = await shelf.getData();
+  state.languages = await shelf.languages();
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();
   // A shelf saved by a newer Shelfish is opened read-only (store.js): say so
   // until it's closed, so nobody thinks their changes are being kept.
   if ((await shelf.aboutGet()).readOnly) {
-    toast('This shelf was saved by a newer version of Shelfish, so this version only shows it: changes you make here are not saved. Update Shelfish to keep working on it.', { label: 'Check for updates', run: openAbout, stay: true });
+    toast(t('app.readOnly'), { label: t('about.check'), run: openAbout, stay: true });
   }
   // The daily backup failed or hasn't run for a week: say so, once per start.
   setTimeout(async () => {
     const message = backupWarning(await shelf.backupStatus());
-    if (message) toast(message, { label: 'Open Settings', run: openSettings });
+    if (message) toast(message, { label: t('app.openSettings'), run: openSettings });
   }, 20000);
   // Google can sign Shelfish out (a password change, access removed): say so.
   setTimeout(async () => {
-    if ((await shelf.googleStatus()).expired) toast('Google signed Shelfish out, so Drive backups have stopped.', { label: 'Sign in again', run: openSettings });
+    if ((await shelf.googleStatus()).expired) toast(t('app.googleOut'), { label: t('backups.signInAgain'), run: openSettings });
   }, 30000);
 }
 

@@ -1,6 +1,7 @@
 // Fetches a web page and reads its title, description and preview image from
 // the <meta> tags sites add for link previews (Open Graph / Twitter cards).
 // Only the first part of the page is read; the tags are always in <head>.
+const { t } = require('./renderer/i18n.js');
 const MAX_BYTES = 600_000;
 const TIMEOUT_MS = 8000;
 
@@ -56,7 +57,7 @@ async function fetchOembed(url, endpoint, userAgent) {
   if (!data.title) return null;
   return {
     title: tidy(data.title).slice(0, 200),
-    description: data.author_name ? `By ${tidy(data.author_name)}` : '',
+    description: data.author_name ? t('preview.by', { author: tidy(data.author_name) }) : '',
     image: absolute(data.thumbnail_url, url),
     icon: iconFor(url),
     siteName: tidy(data.provider_name) || new URL(url).hostname.replace(/^www\./, ''),

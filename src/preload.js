@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('shelf', {
+  // The words in the user's language, for i18n.js (asked once, before the page's scripts run).
+  words: ipcRenderer.sendSync('i18n:words'),
   getData: call('data:get'),
   saveItem: call('item:save'),
   deleteItems: call('items:delete'),
@@ -75,6 +77,7 @@ contextBridge.exposeInMainWorld('shelf', {
   pathForFile: (file) => webUtils.getPathForFile(file),
   quickAddKeys: 'Ctrl+Alt+S',
   shortcutStatus: call('shortcut:status'),
+  languages: call('language:list'),
   platform: process.platform, // 'win32' or 'linux': a few words differ
   onItemUpdated: (fn) => ipcRenderer.on('item:updated', (_e, item) => fn(item)),
   onAppError: (fn) => ipcRenderer.on('app:error', () => fn()),

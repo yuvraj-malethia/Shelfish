@@ -61,7 +61,8 @@
       }
     },
     "appImage": {
-      "artifactName": "Shelfish.AppImage"
+      "artifactName": "Shelfish.AppImage",
+      "compression": "gzip"
     },
     "deb": {
       "artifactName": "shelfish.deb"

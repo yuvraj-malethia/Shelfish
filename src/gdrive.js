@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const { shell, safeStorage } = require('electron');
 const { isUntouched } = require('./seed');
+const { t } = require('./renderer/i18n.js');
 
 // SHELF_GOOGLE_FAKE points everything at a fake Google in tests (and then the
 // sign-in page is fetched directly instead of opened in your browser).
@@ -37,7 +38,7 @@ const API = FAKE ? `${FAKE}/drive/v3` : 'https://www.googleapis.com/drive/v3';
 const UPLOAD = FAKE ? `${FAKE}/upload/drive/v3` : 'https://www.googleapis.com/upload/drive/v3';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FOLDER = 'application/vnd.google-apps.folder';
-const ROOT_NAME = 'Shelfish backups';
+const ROOT_NAME = 'Shelfish backups'; // text-ok: the Drive folder's name
 const KEEP_DAYS = 30;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -73,7 +74,7 @@ function createDrive(store) {
       signal: AbortSignal.timeout(20000),
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error_description || body.error || `Google answered ${res.status}`);
+    if (!res.ok) throw new Error(body.error_description || body.error || t('google.answered', { status: res.status }));
     return body;
   }
 
@@ -90,17 +91,18 @@ function createDrive(store) {
           return res.end();
         }
         const code = url.searchParams.get('state') === state && url.searchParams.get('code');
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); // text-ok: a header
+        // text-ok-next: the page's frame (the sentence comes from the words file)
         res.end(`<!doctype html><title>Shelfish</title><body style="font:20px system-ui;display:grid;place-items:center;height:90vh">
-          ${code ? 'Shelfish is connected to your Google Drive. You can close this tab.' : 'Sign-in was cancelled. Close this tab and try again in Shelfish.'}</body>`);
+          ${code ? t('google.pageDone') : t('google.pageCancelled')}</body>`);
         clearTimeout(timer);
         server.close();
         if (code) resolve({ code, redirect });
-        else reject(new Error(url.searchParams.get('error') === 'access_denied' ? 'You cancelled the sign-in.' : 'Sign-in did not finish.'));
+        else reject(new Error(url.searchParams.get('error') === 'access_denied' ? t('google.cancelled') : t('google.notFinished')));
       });
       const timer = setTimeout(() => {
         server.close();
-        reject(new Error('Sign-in timed out. Try again.'));
+        reject(new Error(t('google.timedOut')));
       }, SIGN_IN_TIMEOUT_MS);
       server.listen(0, '127.0.0.1', () => {
         redirect = `http://127.0.0.1:${server.address().port}`;
@@ -117,11 +119,11 @@ function createDrive(store) {
   async function accessToken() {
     if (access.token && Date.now() < access.expires) return access.token;
     const s = settings();
-    if (!s.refresh) throw new Error('Not signed in to Google.');
+    if (!s.refresh) throw new Error(t('google.notSignedIn'));
     const tokens = await postForm(TOKEN, {
       client_id: GOOGLE_APP.clientId, client_secret: GOOGLE_APP.clientSecret, refresh_token: await unseal(s.refresh), grant_type: 'refresh_token',
     }).catch((err) => {
-      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? 'Google signed Shelfish out. Sign in again in Backups (the ... menu).' : err.message);
+      throw new Error(/invalid_grant|expired|revoked/i.test(err.message) ? t('google.signedOut') : err.message);
     });
     access = { token: tokens.access_token, expires: Date.now() + (tokens.expires_in - 60) * 1000 };
     return access.token;
@@ -131,7 +133,7 @@ function createDrive(store) {
     const res = await fetch(url, {
       method,
       headers: {
-        authorization: `Bearer ${await accessToken()}`,
+        authorization: `Bearer ${await accessToken()}`, // text-ok: a file name / a header
         ...(json ? { 'content-type': 'application/json' } : type ? { 'content-type': type } : {}),
       },
       body: json ? JSON.stringify(json) : body,
@@ -143,7 +145,7 @@ function createDrive(store) {
     }
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error?.message || `Drive answered ${res.status}`);
+      throw new Error(data.error?.message || t('google.driveAnswered', { status: res.status }));
     }
     return res;
   }
@@ -165,8 +167,8 @@ function createDrive(store) {
   }
   const quote = (text) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   async function find(name, parentId, mimeType) {
-    const q = [`name = '${quote(name)}'`, `'${parentId}' in parents`, 'trashed = false'];
-    if (mimeType) q.push(`mimeType = '${mimeType}'`);
+    const q = [`name = '${quote(name)}'`, `'${parentId}' in parents`, 'trashed = false']; // text-ok: Drive's search language
+    if (mimeType) q.push(`mimeType = '${mimeType}'`); // text-ok
     return (await list(q.join(' and ')))[0]?.id || '';
   }
   async function folder(name, parentId = 'root', make = true) {
@@ -181,16 +183,16 @@ function createDrive(store) {
     if (existing) return api('PATCH', `${UPLOAD}/files/${existing}?uploadType=media`, { body: bytes, type });
     const boundary = `shelf${crypto.randomBytes(8).toString('hex')}`;
     const body = Buffer.concat([
-      Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [parentId] })}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [parentId] })}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`), // text-ok: an upload's headers
       bytes,
       Buffer.from(`\r\n--${boundary}--`),
     ]);
-    return api('POST', `${UPLOAD}/files?uploadType=multipart&fields=id`, { body, type: `multipart/related; boundary=${boundary}` });
+    return api('POST', `${UPLOAD}/files?uploadType=multipart&fields=id`, { body, type: `multipart/related; boundary=${boundary}` }); // text-ok: a header
   }
 
   // The copies in Drive, newest first: [{ id, name, day }].
   async function backups(root) {
-    const files = await list(`'${root}' in parents and name contains 'shelf-' and trashed = false`);
+    const files = await list(`'${root}' in parents and name contains 'shelf-' and trashed = false`); // text-ok: Drive's search language
     return files.filter((f) => BACKUP_NAME.test(f.name))
       .map((f) => ({ ...f, day: f.name.match(BACKUP_NAME)[1] }))
       .sort((a, b) => b.day.localeCompare(a.day));
@@ -218,7 +220,7 @@ function createDrive(store) {
       for (const old of (await backups(root)).slice(KEEP_DAYS)) await api('DELETE', `${API}/files/${old.id}`);
       update({ last: today(), lastAt: new Date().toISOString(), error: '' });
     } catch (err) {
-      update({ error: offline(err) ? 'No internet. Trying again within the hour.' : err.message });
+      update({ error: offline(err) ? t('google.offline') : err.message });
     } finally {
       running = false;
     }
@@ -230,13 +232,13 @@ function createDrive(store) {
     return {
       available: Boolean(GOOGLE_APP), // false in a copy built without Shelfish's Google client
       connected: Boolean(s.refresh), email: s.email, lastAt: s.lastAt, error: s.error,
-      expired: /signed Shelfish out/i.test(s.error), // "Sign in again" fixes it
+      expired: s.error === t('google.signedOut') || /signed Shelfish out/i.test(s.error), // "Sign in again" fixes it; text-ok: the old English error
     };
   }
 
   // Google's page in the browser, then the sealed sign-in is kept here.
   async function signIn() {
-    if (!GOOGLE_APP) throw new Error('This copy of Shelfish was built without Google sign-in.');
+    if (!GOOGLE_APP) throw new Error(t('google.notBuilt'));
     if (pending) return pending;
     pending = (async () => {
       const before = settings();
@@ -246,7 +248,7 @@ function createDrive(store) {
       const tokens = await postForm(TOKEN, {
         client_id: GOOGLE_APP.clientId, client_secret: GOOGLE_APP.clientSecret, code, code_verifier: verifier, grant_type: 'authorization_code', redirect_uri: redirect,
       });
-      if (!tokens.refresh_token) throw new Error('Google did not allow Shelfish to stay signed in. Try again.');
+      if (!tokens.refresh_token) throw new Error(t('google.noStay'));
       access = { token: tokens.access_token, expires: Date.now() + (tokens.expires_in - 60) * 1000 };
       update({ refresh: await seal(tokens.refresh_token), error: '' });
       const about = await api('GET', `${API}/about?fields=user(emailAddress)`);
@@ -295,7 +297,7 @@ function createDrive(store) {
       const filesFolder = root && await folder('files', root, false);
       if (!filesFolder) return 0;
       let got = 0;
-      for (const file of await list(`'${filesFolder}' in parents and trashed = false`)) {
+      for (const file of await list(`'${filesFolder}' in parents and trashed = false`)) { // text-ok: Drive's search language
         // Only plain file names, saved inside the files folder.
         if (!file.name || file.name.startsWith('.') || path.basename(file.name) !== file.name) continue;
         if (fs.existsSync(path.join(store.filesDir, file.name))) continue;

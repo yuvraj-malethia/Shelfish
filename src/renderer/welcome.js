@@ -3,43 +3,24 @@
 // Library). Shown once on a brand-new shelf (settings.welcome), where the last
 // card asks whether to keep the example links or start empty. "How Shelfish
 // works" in the ... menu shows the cards again (without that question).
-// Each card: [icon, colour, title, the how-to, one short line each].
+// Each card: [icon, colour, its name in en.json, how many lines].
 
+// The words of each card live in en.json as welcome.<id>.title, .l1, .l2 ...
+// i18n: welcome.feed.title welcome.feed.l1 welcome.feed.l2 welcome.feed.l3
+// i18n: welcome.save.title welcome.save.l1 welcome.save.l2 welcome.save.l3
+// i18n: welcome.ribbon.title welcome.ribbon.l1 welcome.ribbon.l2 welcome.ribbon.l3
+// i18n: welcome.manga.title welcome.manga.l1 welcome.manga.l2 welcome.manga.l3
+// i18n: welcome.later.title welcome.later.l1 welcome.later.l2
+// i18n: welcome.library.title welcome.library.l1 welcome.library.l2 welcome.library.l3
+// i18n: welcome.yours.title welcome.yours.l1 welcome.yours.l2 welcome.yours.l3
 const WELCOME_CARDS = [
-  ['shuffle', 'teal', 'One thing, not a feed', [
-    'Home deals you one thing you saved, instead of a list to scroll.',
-    'Pick how long you have: a few minutes, half an hour, an evening.',
-    'Open it, take Another (Space), or mark it Done.',
-  ]],
-  ['plus', 'amber', 'Save from anywhere', [
-    'Copy a link anywhere, then press N here: its title and picture fill in.',
-    'Drop in a PDF, or paste a screenshot.',
-    'Bring your browser bookmarks: ... menu, Import bookmarks. One pick sorts a whole folder.',
-  ]],
-  ['bookmark', 'rose', 'Your place, on a ribbon', [
-    'Every book and manga wears a ribbon with your page or chapter.',
-    'Finished a chapter? Tap the ribbon: +1. A wrong tap has Undo.',
-    'Every step counts toward your week on the Log.',
-  ]],
-  ['link', 'plum', 'Manga that opens at your chapter', [
-    'Reading online? Edit the manga and paste the link of the chapter you are on.',
-    'Tap the ribbon when you finish a chapter: the link moves on to the next one.',
-    'Read always opens where you are. Works on any site whose links hold the chapter number, like .../chapter-216/.',
-  ]],
-  ['hourglass', 'blue', 'Not today? Later', [
-    'On Home, the hourglass (or L) puts a thing away until a day you pick.',
-    'On that day Home deals it first, so nothing is lost and nothing nags.',
-  ]],
-  ['shelf', 'teal', 'A Library like your own bookshelf', [
-    'Books, Library: every book you own, at its real size, in its own colour.',
-    'View, Spines stands them on a shelf; drag them into your own order.',
-    'Click a cover for its page: quotes, favourite chapters, who is who, panels.',
-  ]],
-  ['folder', 'amber', 'Your shelf stays yours', [
-    'Everything is kept on this PC. No account, no tracking.',
-    'A copy is saved every day into a folder you choose; Backups in the ... menu can restore it.',
-    'Or sign in with Google in Backups: a daily copy goes to your own Drive.',
-  ]],
+  ['shuffle', 'teal', 'feed', 3],
+  ['plus', 'amber', 'save', 3],
+  ['bookmark', 'rose', 'ribbon', 3],
+  ['link', 'plum', 'manga', 3],
+  ['hourglass', 'blue', 'later', 2],
+  ['shelf', 'teal', 'library', 3],
+  ['folder', 'amber', 'yours', 3],
 ];
 
 // found: a backup from your other PC (OneDrive / Google Drive), offered first.
@@ -55,18 +36,18 @@ async function openWelcome(firstRun = false) {
 
 function drawFound() {
   const { day, count, cloud } = welcome.found;
-  const when = new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const when = new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   $('#welcome').innerHTML = `
     <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
       <div class="welcome-card">
         <span class="welcome-icon" style="--c: var(--blue)">${icon('cloud')}</span>
-        <h2 class="cond">Welcome back</h2>
-        <p>Your shelf is in your ${esc(cloud)}: ${count} thing${count === 1 ? '' : 's'}, backed up ${esc(when)}. Restore it here?</p>
+        <h2 class="cond">${t('welcome.back')}</h2>
+        <p>${count === 1 ? t('welcome.foundOne', { cloud: esc(cloud), count, when: esc(when) }) : t('welcome.found', { cloud: esc(cloud), count, when: esc(when) })}</p>
       </div>
       <footer class="sheet-foot">
         <span class="spacer"></span>
-        <button type="button" class="pill-btn" data-wel="fresh">Start fresh</button>
-        <button type="button" class="pill-btn accent" data-wel="restore">${icon('undo')}Restore my shelf</button>
+        <button type="button" class="pill-btn" data-wel="fresh">${t('welcome.fresh')}</button>
+        <button type="button" class="pill-btn accent" data-wel="restore">${icon('undo')}${t('welcome.restoreMine')}</button>
       </footer>
     </div>`;
 }
@@ -77,29 +58,29 @@ function drawWelcome() {
   const dots = WELCOME_CARDS.map((_, i) => `<i class="${i === welcome.step ? 'on' : ''}"></i>`).join('');
   let buttons;
   if (!last) {
-    buttons = `<button type="button" class="pill-btn accent" data-wel="next">Next${icon('caret-right')}</button>`;
+    buttons = `<button type="button" class="pill-btn accent" data-wel="next">${t('common.next')}${icon('caret-right')}</button>`;
   } else if (welcome.firstRun) {
     // A new shelf comes with a few example links; most people want their own.
-    buttons = `<button type="button" class="pill-btn" data-wel="keep" title="Keep the example links and book">Keep the examples</button>
-      <button type="button" class="pill-btn accent" data-wel="empty">Start empty</button>`;
+    buttons = `<button type="button" class="pill-btn" data-wel="keep" title="${t('welcome.keepTip')}">${t('welcome.keep')}</button>
+      <button type="button" class="pill-btn accent" data-wel="empty">${t('welcome.empty')}</button>`;
   } else {
-    buttons = '<button type="button" class="pill-btn accent" data-wel="close">Done</button>';
+    buttons = `<button type="button" class="pill-btn accent" data-wel="close">${t('common.done')}</button>`;
   }
   // Every card is drawn in the same place and only the current one is shown,
   // so the dialog keeps one size and Next / Back never move. No fade when
   // going from card to card (it looked like a blink).
-  const cards = WELCOME_CARDS.map(([iconName, color, title, lines], i) => `
+  const cards = WELCOME_CARDS.map(([iconName, color, id, count], i) => `
       <div class="welcome-card${i === welcome.step ? '' : ' off'}"${i === welcome.step ? '' : ' aria-hidden="true"'}>
         <span class="welcome-icon" style="--c: var(--${color})">${icon(iconName)}</span>
-        <h2 class="cond">${esc(title)}</h2>
-        <ul class="welcome-steps">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+        <h2 class="cond">${esc(t(`welcome.${id}.title`))}</h2>
+        <ul class="welcome-steps">${Array.from({ length: count }, (_, n) => `<li>${esc(t(`welcome.${id}.l${n + 1}`))}</li>`).join('')}</ul>
       </div>`).join('');
   $('#welcome').innerHTML = `
     <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
       <div class="welcome-cards">${cards}</div>
       <footer class="sheet-foot">
-        ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}Back</button>`
-          : welcome.google ? `<button type="button" class="pill-btn flat" data-wel="drive" title="Used Shelfish before? Bring back the copy in your Google Drive">${icon('google')}Restore from Google Drive</button>` : ''}
+        ${welcome.step ? `<button type="button" class="pill-btn flat" data-wel="back">${icon('caret-left')}${t('common.back')}</button>`
+          : welcome.google ? `<button type="button" class="pill-btn flat" data-wel="drive" title="${t('welcome.driveTip')}">${icon('google')}${t('welcome.drive')}</button>` : ''}
         <span class="welcome-dots">${dots}</span>
         <span class="spacer"></span>
         ${buttons}
@@ -121,34 +102,34 @@ async function welcomeClick(event) {
     // A new PC: sign in to Google, then the newest copy in Drive comes back.
     const button = event.target.closest('button');
     button.disabled = true;
-    button.innerHTML = `${icon('google')}Finish signing in in your browser...`;
+    button.innerHTML = `${icon('google')}${t('backups.finishSignIn')}`;
     const result = await shelf.googleRestore(true);
     if (!result.restored) {
-      toast(result.error || 'Could not restore from Google Drive.');
+      toast(result.error || t('welcome.driveFailed'));
       return drawWelcome();
     }
     state.data = await shelf.getData();
     $('#welcome').close();
     render();
-    return toast(`Welcome back: ${result.count} things restored from ${result.day}. Backups keep going to your Google Drive.`);
+    return toast(t('welcome.backFromDrive', { count: result.count, day: result.day }));
   }
   if (action === 'restore') {
     const button = event.target.closest('button');
     button.disabled = true;
     const result = await shelf.restoreFound();
     if (!result.restored) {
-      toast(result.error || 'Could not restore that backup.');
+      toast(result.error || t('welcome.restoreFailed'));
       welcome.found = null;
       return drawWelcome();
     }
     state.data = await shelf.getData();
     $('#welcome').close();
     render();
-    return toast(`Welcome back: ${result.count} things restored from ${result.day}. Backups keep going to your ${result.cloud}.`);
+    return toast(t('welcome.backFromCloud', { count: result.count, day: result.day, cloud: result.cloud }));
   }
   if (action === 'empty') {
     state.data = (await shelf.startEmpty()).data;
-    toast('Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing.');
+    toast(t('welcome.emptyReady'));
   }
   if (action === 'empty' || action === 'keep') {
     state.data.settings.welcome = false;

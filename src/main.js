@@ -15,8 +15,55 @@ const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
+const i18n = require('./renderer/i18n.js');
 
-const QUICK_ADD_KEYS = 'Control+Alt+S';
+// Words in the user's language (src/locales/<language>.json): the one chosen
+// in the ... menu (settings.language), or else the system's own language when
+// Shelfish has it, or else English. SHELF_LOCALES_DIR / SHELF_SYSTEM_LANG are for tests.
+const LOCALES = process.env.SHELF_LOCALES_DIR || path.join(__dirname, 'locales');
+const readWords = (lang) => { try { return JSON.parse(fs.readFileSync(path.join(LOCALES, lang + '.json'), 'utf8')); } catch { return null; } };
+const WORDS = { lang: 'en', english: readWords('en') || {} };
+WORDS.words = WORDS.english;
+// Tests only: a made-up language file (longer words) to see where text gets cut off.
+if (process.env.SHELF_WORDS_FILE) WORDS.words = JSON.parse(fs.readFileSync(process.env.SHELF_WORDS_FILE, 'utf8'));
+i18n.setWords(WORDS);
+
+// The languages Shelfish has: [{ id: 'en', name: 'English' }, ...], each named in itself.
+// i18n: language.name
+function languages() {
+  let files = [];
+  try { files = fs.readdirSync(LOCALES).filter((f) => /^[a-z]{2,3}(-[A-Z]{2})?\.json$/.test(f)); } catch { /* none: English only */ }
+  const list = files.map((f) => f.slice(0, -5)).map((id) => ({ id, name: ((readWords(id) || {}).language || {}).name || id }));
+  if (!list.some((l) => l.id === 'en')) list.push({ id: 'en', name: 'English' }); // text-ok: its own name
+  return list.sort((a, b) => (a.id === 'en' ? -1 : b.id === 'en' ? 1 : a.name.localeCompare(b.name)));
+}
+// The system's language, if Shelfish has it ('es-ES' -> 'es'), else English.
+function systemLanguage(have = languages().map((l) => l.id)) {
+  const tags = process.env.SHELF_SYSTEM_LANG ? [process.env.SHELF_SYSTEM_LANG]
+    : (app.getPreferredSystemLanguages ? app.getPreferredSystemLanguages() : []).concat(app.getLocale());
+  for (const tag of tags) {
+    const full = String(tag || '').replace('_', '-');
+    if (have.includes(full)) return full;
+    const base = full.split('-')[0].toLowerCase();
+    if (have.includes(base)) return base;
+  }
+  return 'en';
+}
+// Loads the words for a choice ('auto' or a language id). The window asks for
+// them again when it loads, so a change shows after a reload.
+function useLanguage(choice) {
+  const have = languages().map((l) => l.id);
+  const lang = have.includes(choice) ? choice : systemLanguage(have);
+  WORDS.lang = lang;
+  WORDS.words = lang === 'en' ? WORDS.english : (readWords(lang) || WORDS.english);
+  if (process.env.SHELF_WORDS_FILE) WORDS.words = JSON.parse(fs.readFileSync(process.env.SHELF_WORDS_FILE, 'utf8'));
+  i18n.setWords(WORDS);
+}
+const { t } = i18n;
+// The window asks for them once, before its scripts run (preload.js).
+ipcMain.on('i18n:words', (event) => { event.returnValue = WORDS; });
+
+const QUICK_ADD_KEYS = 'Control+Alt+S'; // text-ok: an accelerator
 const PREVIEWS_AT_ONCE = 3;
 const THEMES = ['system', 'light', 'dark'];
 const BACKGROUND = { light: '#f4f5f7', dark: '#0d0e11' };
@@ -80,12 +127,12 @@ if (!app.requestSingleInstanceLock()) {
 function moveOldShelf(dir) {
   const target = path.join(dir, 'shelf.json');
   if (fs.existsSync(target)) return;
-  const from = path.join(app.getPath('appData'), 'Shelf Bookmark');
+  const from = path.join(app.getPath('appData'), 'Shelf Bookmark'); // text-ok: a folder name
   if (path.resolve(from).toLowerCase() === path.resolve(dir).toLowerCase() || !fs.existsSync(path.join(from, 'shelf.json'))) return;
   try {
     fs.mkdirSync(dir, { recursive: true });
     if (fs.existsSync(path.join(from, 'files'))) fs.cpSync(path.join(from, 'files'), path.join(dir, 'files'), { recursive: true, force: false });
-    for (const name of ['shelf.json.bak', 'Local State']) {
+    for (const name of ['shelf.json.bak', 'Local State']) { // text-ok: file names
       if (fs.existsSync(path.join(from, name)) && !fs.existsSync(path.join(dir, name))) fs.copyFileSync(path.join(from, name), path.join(dir, name));
     }
     const text = fs.readFileSync(path.join(from, 'shelf.json'), 'utf8');
@@ -93,7 +140,7 @@ function moveOldShelf(dir) {
     try {
       const data = JSON.parse(text);
       // Backups go to "Shelfish backups" from today (the old copies stay where they are).
-      data.settings = { ...(data.settings || {}), movedFrom: 'Shelf Bookmark', movedAt: new Date().toISOString() };
+      data.settings = { ...(data.settings || {}), movedFrom: 'Shelf Bookmark', movedAt: new Date().toISOString() }; // text-ok: a value
       if (data.settings.backup) Object.assign(data.settings.backup, { last: '', lastAt: '', error: '' });
       out = JSON.stringify(data, null, 2);
     } catch {
@@ -103,19 +150,20 @@ function moveOldShelf(dir) {
     fs.renameSync(`${target}.moving`, target);
   } catch (err) {
     // Shelfish then starts as a new shelf; the old one is untouched.
-    process.stderr.write(`Couldn't copy the Shelf Bookmark shelf: ${err.message}\n`);
+    process.stderr.write(`Couldn't copy the Shelf Bookmark shelf: ${err.message}\n`); // text-ok: the log
   }
 }
 
 function start() {
   store = openStore(app.getPath('userData'), { appVersion: pkg.version });
+  useLanguage(store.getAll().settings.language || 'auto');
   nativeTheme.themeSource = store.getAll().settings.theme;
   protocol.handle('shelf-file', (request) => {
     const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
     // A missing file (e.g. after restoring an old backup) is a plain 404; the
     // page then falls back to the illustration.
     return net.fetch(pathToFileURL(store.filePath(name)).toString())
-      .catch(() => new Response('Not found', { status: 404 }));
+      .catch(() => new Response('Not found', { status: 404 })); // text-ok: an HTTP answer
   });
   Menu.setApplicationMenu(null);
   // The page never needs the camera, microphone, location, notifications...
@@ -159,7 +207,7 @@ function setQuickAddKey(on) {
 }
 
 const updateCheck = () => (edition.TEST
-  ? Promise.resolve({ error: 'This is Shelfish Test, a copy for trying things out: it does not update.' })
+  ? Promise.resolve({ error: t('main.testNoUpdate') })
   : checkForUpdate({ beta: store.getAll().settings.betaUpdates === true }));
 
 async function announceUpdate() {
@@ -255,12 +303,12 @@ async function offerAppMenu() {
     if (src) fs.copyFileSync(src, iconFile);
     fs.writeFileSync(entry, [
       '[Desktop Entry]',
-      'Type=Application',
-      'Name=Shelfish',
-      'Comment=Save the things worth your free time, then do them one at a time.',
+      'Type=Application', // text-ok-next: a .desktop file for Linux, not shown in the app
+      'Name=Shelfish', // text-ok
+      'Comment=Save the things worth your free time, then do them one at a time.', // text-ok
       `Exec="${image.replace(/(["`$\\])/g, '\\$1')}" %U`,
-      `Icon=${src ? iconFile : 'shelfish'}`,
-      'Terminal=false',
+      `Icon=${src ? iconFile : 'shelfish'}`, // text-ok
+      'Terminal=false', // text-ok
       'Categories=Office;',
       '',
     ].join('\n'));
@@ -274,18 +322,18 @@ async function offerAppMenu() {
     store.setSetting('appMenuAsked', true);
     const { response } = await dialog.showMessageBox(win, {
       type: 'question',
-      buttons: ['Add to app menu', 'Not now'],
+      buttons: [t('main.appMenuAdd'), t('main.notNow')],
       defaultId: 0,
       cancelId: 1,
-      message: 'Add Shelfish to your app menu?',
-      detail: 'Then you open it from the menu like any other app, without the terminal. The menu points at this file, so keep Shelfish.AppImage where it is.',
+      message: t('main.appMenuAsk'),
+      detail: t('main.appMenuDetail'),
     });
     if (response !== 0) return;
     add();
-    send('notice', 'Shelfish is in your app menu now.');
+    send('notice', t('main.appMenuDone'));
   } catch (err) {
-    log.error('app menu', err);
-    send('notice', 'Shelfish couldn\'t add itself to the app menu.');
+    log.error('app menu', err); // text-ok: the log
+    send('notice', t('main.appMenuFailed'));
   }
 }
 
@@ -297,7 +345,7 @@ function createWindow() {
     ...(QUIET ? { ...(process.platform === 'linux' ? {} : { x: -10000, y: -10000 }), skipTaskbar: true } : {}),
     minWidth: 760,
     minHeight: 560,
-    title: 'Shelfish',
+    title: 'Shelfish', // text-ok: the name
     show: false,
     icon: fs.existsSync(icon) ? icon : undefined,
     backgroundColor: nativeTheme.shouldUseDarkColors ? BACKGROUND.dark : BACKGROUND.light,
@@ -326,10 +374,10 @@ function createWindow() {
     log.error('window', `${event.message} (${path.basename(String(event.sourceId || ''))}:${event.lineNumber})`);
   });
   win.webContents.on('render-process-gone', (_e, details) => {
-    log.error('window', `The window stopped (${details.reason}, exit ${details.exitCode}); loading it again.`);
+    log.error('window', `The window stopped (${details.reason}, exit ${details.exitCode}); loading it again.`); // text-ok: the log
     if (details.reason !== 'clean-exit' && !win.isDestroyed()) win.reload();
   });
-  win.on('unresponsive', () => log.error('window', 'The window stopped responding.'));
+  win.on('unresponsive', () => log.error('window', 'The window stopped responding.')); // text-ok: the log
 
   win.on('close', () => {
     store.setSetting('window', { bounds: win.getNormalBounds(), maximized: win.isMaximized() });
@@ -365,8 +413,8 @@ function fromOurPage(event) {
 }
 const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
   if (!fromOurPage(event)) {
-    log.error('ipc', `Refused ${channel} from ${String(event.senderFrame && event.senderFrame.url).slice(0, 80)}`);
-    throw new Error('Not allowed');
+    log.error('ipc', `Refused ${channel} from ${String(event.senderFrame && event.senderFrame.url).slice(0, 80)}`); // text-ok: the log
+    throw new Error('Not allowed'); // text-ok: never reaches a person (only another page)
   }
   return fn(event, ...args);
 });
@@ -405,10 +453,10 @@ function registerHandlers() {
     const one = count === 1 && Array.isArray(ids) ? trash.find((item) => ids.includes(item.id)) : null;
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
-      title: 'Delete for good',
-      message: one ? `Delete "${one.label || one.title || one.url}" for good?` : `Delete ${count} ${count === 1 ? 'thing' : 'things'} for good?`,
-      detail: "This can't be undone.",
-      buttons: ['Delete for good', 'Cancel'],
+      title: t('main.deleteTitle'),
+      message: one ? t('main.deleteOne', { title: one.label || one.title || one.url }) : t('main.deleteN', { count }),
+      detail: t('main.cantUndo'),
+      buttons: [t('main.deleteButton'), t('main.cancel')],
       defaultId: 1,
       cancelId: 1,
     });
@@ -418,6 +466,8 @@ function registerHandlers() {
   handle('items:reorder', (_e, ids, field) => store.reorder(Array.isArray(ids) ? ids.map(String) : [], field));
   // Settings shows whether Ctrl+Alt+S is on and whether it really works.
   handle('shortcut:status', () => ({ keys: 'Ctrl+Alt+S', on: store.getAll().settings.quickAddKey !== false, working: quickAddOn }));
+  // The ... menu's Language row: what there is and what is chosen.
+  handle('language:list', () => ({ choice: store.getAll().settings.language || 'auto', current: WORDS.lang, system: systemLanguage(), languages: languages() }));
   handle('setting:set', (_e, key, value) => {
     // Only the small view preferences the page may change on its own.
     if (key === 'shelfViews' && value && typeof value === 'object') store.setSetting('shelfViews', value);
@@ -432,6 +482,12 @@ function registerHandlers() {
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'language' && (value === 'auto' || languages().some((l) => l.id === value))) {
+      store.setSetting('language', value);
+      useLanguage(value);
+      // The page has its words from when it loaded: load it again (after this answer).
+      setTimeout(() => win && !win.isDestroyed() && win.webContents.reload(), 50);
+    }
     if (key === 'quickAddKey' && typeof value === 'boolean') {
       store.setSetting('quickAddKey', value);
       setQuickAddKey(value);
@@ -449,8 +505,8 @@ function registerHandlers() {
   // Several pictures at once (Gallery: manga panels, page photos).
   handle('images:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Add pictures',
-      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
+      title: t('main.addPictures'),
+      filters: [{ name: t('main.pictures'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
       properties: ['openFile', 'multiSelections'],
     });
     return canceled ? [] : filePaths.map((p) => store.addFile(p));
@@ -469,7 +525,7 @@ function registerHandlers() {
   handle('backup:restore-found', () => {
     if (!store.getAll().settings.welcome) return { restored: false };
     const found = backup.findInClouds();
-    if (!found) return { restored: false, error: 'That backup is gone.' };
+    if (!found) return { restored: false, error: t('main.backupGone') };
     const parsed = JSON.parse(fs.readFileSync(found.file, 'utf8'));
     const s = parsed.settings || {};
     // Made safe for this PC: the phone bot waits until you press Use it here
@@ -501,9 +557,9 @@ function registerHandlers() {
   // Restore: pick a backup's shelf.json yourself (Settings).
   handle('backup:restore', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Restore your shelf from a backup',
+      title: t('main.restoreTitle'),
       defaultPath: backup.root() || app.getPath('documents'),
-      filters: [{ name: 'Shelf backup (shelf.json)', extensions: ['json'] }],
+      filters: [{ name: t('main.backupFile'), extensions: ['json'] }],
       properties: ['openFile'],
     });
     if (canceled || !filePaths.length) return { restored: false };
@@ -511,18 +567,18 @@ function registerHandlers() {
     let parsed;
     try {
       parsed = JSON.parse(fs.readFileSync(from, 'utf8'));
-      if (!Array.isArray(parsed.items)) throw new Error('no items');
+      if (!Array.isArray(parsed.items)) throw new Error('no items'); // text-ok: caught just below
     } catch {
-      return { restored: false, error: 'That file is not a Shelf backup.' };
+      return { restored: false, error: t('main.notBackup') };
     }
     const day = path.basename(path.dirname(from));
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
-      buttons: ['Restore', 'Cancel'],
+      buttons: [t('main.restore'), t('main.cancel')],
       defaultId: 1,
       cancelId: 1,
-      message: 'Replace your shelf with this backup?',
-      detail: `${parsed.items.length} things, from ${day}. Your shelf as it is now is kept first, as a copy in the data folder (shelf.json.before-restore-...).`,
+      message: t('main.replaceAsk'),
+      detail: t('main.replaceDetail', { count: parsed.items.length, day }),
     });
     if (response !== 0) return { restored: false };
     restoreShelf(from, parsed);
@@ -558,23 +614,23 @@ function registerHandlers() {
     } catch (err) {
       return { restored: false, error: err.message };
     }
-    if (!found) return { restored: false, error: 'No Shelfish backup in this Google Drive yet.' };
+    if (!found) return { restored: false, error: t('main.noDriveBackup') };
     const { parsed, day } = found;
     if (!fromWelcome) {
       const { response } = await dialog.showMessageBox(win, {
         type: 'warning',
-        buttons: ['Restore', 'Cancel'],
+        buttons: [t('main.restore'), t('main.cancel')],
         defaultId: 1,
         cancelId: 1,
-        message: 'Replace your shelf with the newest copy in Google Drive?',
-        detail: `${parsed.items.length} things, from ${day}. Your shelf as it is now is kept first, as a copy in the data folder (shelf.json.before-restore-...).`,
+        message: t('main.replaceDriveAsk'),
+        detail: t('main.replaceDetail', { count: parsed.items.length, day }),
       });
       if (response !== 0) return { restored: false };
     }
     try {
       await drive.fetchFiles();
     } catch (err) {
-      return { restored: false, error: `Could not download your pictures: ${err.message}` };
+      return { restored: false, error: t('main.picturesFailed', { error: err.message }) };
     }
     // Made safe for this PC: the phone bot waits until you press Use it here,
     // the window place and backup folder are this PC's, and the Google sign-in
@@ -595,7 +651,7 @@ function registerHandlers() {
   handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
   handle('backup:choose', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Choose where backups go (a USB drive, or a OneDrive or Google Drive folder)',
+      title: t('main.chooseFolder'),
       properties: ['openDirectory', 'createDirectory'],
     });
     return canceled || !filePaths.length ? backup.status() : backup.setFolder(filePaths[0]);
@@ -609,8 +665,8 @@ function registerHandlers() {
   });
   handle('bookmarks:file', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Choose a bookmarks file exported from your browser',
-      filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }],
+      title: t('main.chooseBookmarks'),
+      filters: [{ name: t('main.bookmarksFilter'), extensions: ['html', 'htm'] }],
       properties: ['openFile'],
     });
     if (canceled || !filePaths.length) return null;
@@ -618,7 +674,7 @@ function registerHandlers() {
   });
   handle('bookmarks:add', (_e, list) => {
     const added = store.addItems((Array.isArray(list) ? list : []).filter((b) => /^https?:\/\//i.test(String(b && b.url))).map((b) => ({
-      title: b.title, url: b.url, category: b.category, toSort: b.folder || 'Bookmarks', status: 'want', time: 'quick',
+      title: b.title, url: b.url, category: b.category, toSort: b.folder || t('main.bookmarksFilter'), status: 'want', time: 'quick',
       ...(b.addedAt ? { createdAt: b.addedAt } : {}),
     })));
     for (const item of added) queuePreview(item.id);
@@ -667,13 +723,13 @@ function registerHandlers() {
   // is looked up again here, never taken from the page.
   let installing = false;
   handle('update:install', async () => {
-    if (process.platform !== 'win32') return { error: 'On this system, download the new version from its page.' };
-    if (installing) return { error: 'The update is already downloading.' };
+    if (process.platform !== 'win32') return { error: t('main.updateOtherSystem') };
+    if (installing) return { error: t('main.updateBusy') };
     installing = true;
     try {
       const info = await updateCheck();
       if (info.error) return { error: info.error };
-      if (!info.newer) return { error: 'You already have the newest version.' };
+      if (!info.newer) return { error: t('main.newest') };
       let last = 0;
       const got = await downloadUpdate(info, (done, total) => {
         const now = Date.now();
@@ -706,7 +762,7 @@ function registerHandlers() {
   // The report is copied for you to paste into a message: you see all of it,
   // nothing is sent by Shelfish itself.
   handle('problem:report', async () => {
-    const report = `${log.about(pkg.version)}\n\nRecent log:\n${log.recent(60) || '(empty)'}`;
+    const report = `${log.about(pkg.version)}\n\nRecent log:\n${log.recent(60) || '(empty)'}`; // text-ok: the report is read by the developer
     await clipboard.writeText(report); // async in Electron 45
     return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
   });
@@ -715,7 +771,7 @@ function registerHandlers() {
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.
   handle('file:pick', async () => {
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Attach a file', properties: ['openFile'] });
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: t('main.attach'), properties: ['openFile'] });
     return canceled || !filePaths.length ? null : store.addFile(filePaths[0]);
   });
   handle('file:add', (_e, sourcePath) => {
@@ -729,8 +785,8 @@ function registerHandlers() {
   // A picture for an item's card, picked from disk.
   handle('image:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Choose a picture',
-      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
+      title: t('main.choosePicture'),
+      filters: [{ name: t('main.pictures'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp'] }],
       properties: ['openFile'],
     });
     return canceled || !filePaths.length ? null : store.addFile(filePaths[0]);
@@ -805,7 +861,7 @@ function registerHandlers() {
   handle('data:export', async () => {
     const day = new Date().toISOString().slice(0, 10);
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
-      title: 'Export your shelf',
+      title: t('main.export'),
       defaultPath: path.join(app.getPath('documents'), `shelf-${day}.json`),
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -824,7 +880,7 @@ function registerHandlers() {
 
   handle('data:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Import a shelf export',
+      title: t('main.import'),
       filters: [{ name: 'JSON', extensions: ['json'] }],
       properties: ['openFile'],
     });
@@ -833,7 +889,7 @@ function registerHandlers() {
     try {
       parsed = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
     } catch {
-      throw new Error('That file is not valid JSON.');
+      throw new Error(t('main.notJson'));
     }
     const added = store.importData(parsed);
     queueMissingPreviews();
@@ -889,12 +945,12 @@ function pump() {
 function openAttachment(name) {
   const file = store.filePath(name);
   if (!fs.existsSync(file)) {
-    send('notice', 'That file is missing (maybe it was in an old backup).');
+    send('notice', t('main.fileMissing'));
     return 'missing';
   }
   if (RUNS_PROGRAMS.test(file) || (process.platform === 'linux' && RUNS_ON_LINUX.test(file))) {
     shell.showItemInFolder(file);
-    send('notice', 'Files that run programs are shown in their folder, not opened.');
+    send('notice', t('main.runsPrograms'));
     return 'shown';
   }
   shell.openPath(file).then((error) => error && log.error('open', error));

@@ -16,7 +16,7 @@ function renderLog(root) {
   const weekAgo = Date.now() - 7 * DAY;
   const openedThisWeek = state.data.log.filter((e) => e.type === 'open' && new Date(e.at).getTime() > weekAgo).length;
   const month = dayKey(new Date()).slice(0, 7);
-  const monthName = new Date().toLocaleDateString('en-GB', { month: 'long' });
+  const monthName = new Date().toLocaleDateString(dateLocale(), { month: 'long' });
   const finished = state.data.items.filter((item) => item.status === 'done' && visible(item)).sort(byDoneDate);
   const finishedThisMonth = finished.filter((item) => item.doneAt && dayKey(item.doneAt).startsWith(month)).length;
   const run = currentRun(perDay);
@@ -25,29 +25,29 @@ function renderLog(root) {
 
   root.innerHTML = `
     <section class="log">
-      ${pageHead('Log')}
+      ${pageHead(t('log.title'))}
       <div class="log-top">
         <div class="goal-card">
           <div class="goal-head">
-            <span class="goal-label cond">This week</span>
-            <span class="goal-set" title="How many days a week you'd like to pick something">Goal
-              <button class="round-btn tiny" data-action="goal-step" data-dir="-1" ${goal <= 1 ? 'disabled' : ''} title="Fewer days">${icon('minus')}</button>
-              <b>${goal} ${goal === 1 ? 'day' : 'days'}</b>
-              <button class="round-btn tiny" data-action="goal-step" data-dir="1" ${goal >= 7 ? 'disabled' : ''} title="More days">${icon('plus')}</button>
+            <span class="goal-label cond">${t('log.thisWeek')}</span>
+            <span class="goal-set" title="${t('log.goalTip')}">${t('log.goal')}
+              <button class="round-btn tiny" data-action="goal-step" data-dir="-1" ${goal <= 1 ? 'disabled' : ''} title="${t('log.fewerDays')}">${icon('minus')}</button>
+              <b>${t('log.goalDays', { count: goal })}</b>
+              <button class="round-btn tiny" data-action="goal-step" data-dir="1" ${goal >= 7 ? 'disabled' : ''} title="${t('log.moreDays')}">${icon('plus')}</button>
             </span>
           </div>
           <div class="goal-big cond">${Math.min(week.size, 99)}<span>/</span>${goal}</div>
-          <h2>${left > 0 ? `${left} more ${left === 1 ? 'day' : 'days'} and the week counts.` : "This week's goal is done."}</h2>
+          <h2>${left > 0 ? t('log.daysLeft', { count: left }) : t('log.goalDone')}</h2>
           <div class="week-dots">${weekDots(week)}</div>
         </div>
         <div class="stat-stack">
-          ${statPill('fire', 'red', run ? `<b>${run}</b>-day run` : 'Start a run today')}
-          ${statPill('check-circle', 'teal', `<b>${finishedThisMonth}</b> finished in ${monthName}`)}
-          ${statPill('eye', 'plum', `<b>${openedThisWeek}</b> opened this week`)}
+          ${statPill('fire', 'red', run ? t('log.run', { count: run }) : t('log.startRun'))}
+          ${statPill('check-circle', 'teal', t('log.finishedIn', { count: finishedThisMonth, month: monthName }))}
+          ${statPill('eye', 'plum', t('log.openedThisWeek', { count: openedThisWeek }))}
         </div>
       </div>
       <section class="panel">
-        <h2 class="panel-title cond">Last six months</h2>
+        <h2 class="panel-title cond">${t('log.lastSixMonths')}</h2>
         ${heatmap(perDay)}
       </section>
       ${finishedRow(finished)}
@@ -68,7 +68,7 @@ function weekDots(week) {
   let out = '';
   for (let i = 0; i < 7; i++) {
     const key = dayKey(day);
-    const label = day.toLocaleDateString('en-GB', { weekday: 'long' });
+    const label = day.toLocaleDateString(dateLocale(), { weekday: 'long' });
     out += `<span class="dot-day ${week.has(key) ? 'on' : ''} ${key === today ? 'today' : ''}" title="${label}">${label[0]}</span>`;
     day.setDate(day.getDate() + 1);
   }
@@ -101,7 +101,7 @@ function heatmap(perDay) {
     const monday = new Date(start);
     monday.setDate(start.getDate() + week * 7);
     if (monday.getMonth() !== lastMonth) {
-      months.push([week + 1, monday.toLocaleDateString('en-US', { month: 'short' })]);
+      months.push([week + 1, monday.toLocaleDateString(dateLocale('en-US'), { month: 'short' })]);
       lastMonth = monday.getMonth();
     }
     for (let d = 0; d < 7; d++) {
@@ -114,10 +114,10 @@ function heatmap(perDay) {
       const day = perDay.get(dayKey(date));
       const total = day ? day.open + day.done + day.progress : 0;
       const level = total === 0 ? 0 : total === 1 ? 1 : total <= 3 ? 2 : total <= 5 ? 3 : 4;
-      const label = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      const label = date.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
       const detail = day
-        ? [day.open && `${day.open} opened`, day.progress && `read ${day.progress}x`, day.done && `${day.done} finished`].filter(Boolean).join(', ')
-        : 'nothing';
+        ? [day.open && t('log.dayOpened', { count: day.open }), day.progress && t('log.dayRead', { count: day.progress }), day.done && t('log.dayFinished', { count: day.done })].filter(Boolean).join(', ')
+        : t('log.dayNothing');
       cells += `<i class="l${level}${date.getTime() === today.getTime() ? ' today' : ''}" title="${label}: ${detail}"></i>`;
     }
   }
@@ -128,7 +128,7 @@ function heatmap(perDay) {
     .join('');
   return `
     <div class="heat">
-      <div class="heat-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+      <div class="heat-days"><span>${t('log.mon')}</span><span></span><span>${t('log.wed')}</span><span></span><span>${t('log.fri')}</span><span></span><span></span></div>
       <div class="heat-body">
         <div class="heat-months" style="grid-template-columns:repeat(${WEEKS}, var(--cell))">${labels}</div>
         <div class="heat-grid" style="grid-template-columns:repeat(${WEEKS}, var(--cell))">${cells}</div>
@@ -144,14 +144,14 @@ function finishedRow(finished) {
       <div class="done-body">
         <h3>${esc(item.title)}</h3>
         ${item.rating ? stars(item.rating) : ''}
-        <button type="button" class="takeaway" data-action="takeaway" data-id="${esc(item.id)}" title="Write your one line">${item.takeaway ? esc(item.takeaway) : 'Add a line to remember it by'}</button>
+        <button type="button" class="takeaway" data-action="takeaway" data-id="${esc(item.id)}" title="${t('log.writeLine')}">${item.takeaway ? esc(item.takeaway) : t('log.addLine')}</button>
       </div>
     </article>`).join('');
   return `
     <section class="row">
-      <div class="row-head"><h2 class="cond">Finished</h2></div>
+      <div class="row-head"><h2 class="cond">${t('log.finished')}</h2></div>
       ${cards ? `<div class="row-track done">${cards}</div>`
-        : `<div class="empty-strip">${ghost('cards')}Mark something as done and it lands here with your rating.</div>`}
+        : `<div class="empty-strip">${ghost('cards')}${t('log.emptyFinished')}</div>`}
     </section>`;
 }
 
@@ -171,7 +171,7 @@ function recentlyOpened() {
   if (!chips.length) return '';
   return `
     <section class="row">
-      <div class="row-head"><h2 class="cond">Recently opened</h2></div>
+      <div class="row-head"><h2 class="cond">${t('log.recentlyOpened')}</h2></div>
       <div class="chips">${chips.join('')}</div>
     </section>`;
 }

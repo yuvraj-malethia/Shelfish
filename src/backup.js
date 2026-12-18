@@ -10,7 +10,7 @@ const { isUntouched } = require('./seed');
 const { TEST, BACKUP_FOLDER } = require('./edition');
 const FOLDER = BACKUP_FOLDER; // 'Shelfish Test backups' in Shelfish Test
 // Where backups were made before the rename (still found for a restore).
-const FOLDERS = TEST ? [FOLDER] : [FOLDER, 'Shelf Bookmark backups'];
+const FOLDERS = TEST ? [FOLDER] : [FOLDER, 'Shelf Bookmark backups']; // text-ok: a folder name
 
 const CHECK_EVERY_MS = 60 * 60 * 1000; // look once an hour whether today's copy exists
 
@@ -31,17 +31,17 @@ function cloudFolders() {
   };
   for (const key of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) add('onedrive', 'OneDrive', process.env[key]);
   if (process.env.SHELF_GDRIVE_DIR !== undefined) {
-    add('gdrive', 'Google Drive', process.env.SHELF_GDRIVE_DIR);
+    add('gdrive', 'Google Drive', process.env.SHELF_GDRIVE_DIR); // text-ok: product and folder names
   } else {
-    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') add('gdrive', 'Google Drive', path.join(`${letter}:\\`, 'My Drive'));
+    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') add('gdrive', 'Google Drive', path.join(`${letter}:\\`, 'My Drive')); // text-ok: product and folder names
     const home = process.env.USERPROFILE || '';
-    if (home) add('gdrive', 'Google Drive', path.join(home, 'Google Drive', 'My Drive'));
-    if (home && !found.some((f) => f.id === 'gdrive')) add('gdrive', 'Google Drive', path.join(home, 'Google Drive'));
+    if (home) add('gdrive', 'Google Drive', path.join(home, 'Google Drive', 'My Drive')); // text-ok: product and folder names
+    if (home && !found.some((f) => f.id === 'gdrive')) add('gdrive', 'Google Drive', path.join(home, 'Google Drive')); // text-ok: product and folder names
     // Linux has no official OneDrive or Drive app; the common unofficial ones
     // (onedrive, rclone, Insync) sync into a folder in your home.
     if (process.platform === 'linux' && process.env.HOME) {
       add('onedrive', 'OneDrive', path.join(process.env.HOME, 'OneDrive'));
-      for (const name of ['Google Drive', 'GoogleDrive', 'gdrive']) add('gdrive', 'Google Drive', path.join(process.env.HOME, name));
+      for (const name of ['Google Drive', 'GoogleDrive', 'gdrive']) add('gdrive', 'Google Drive', path.join(process.env.HOME, name)); // text-ok: product and folder names
     }
   }
   return found.filter((f, i) => found.findIndex((g) => g.id === f.id) === i); // one of each

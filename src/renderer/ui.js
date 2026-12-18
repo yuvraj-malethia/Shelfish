@@ -8,20 +8,22 @@
 // covers (finished books).
 
 // 'Windows' or 'Linux', for the few words that name the system.
-const OS_NAME = window.shelf.platform === 'linux' ? 'Linux' : 'Windows';
+const OS_NAME = window.shelf.platform === 'linux' ? 'Linux' : 'Windows'; // text-ok: names of systems
 
+// Their names (shown when you point at one) are in en.json "icons".
+// i18n: icons.compass icons.headphones icons.book icons.tv icons.bulb icons.palette icons.pin icons.music icons.pen icons.code icons.heart icons.globe icons.flask icons.cube icons.guitar icons.piano icons.mic icons.film icons.brush icons.camera2 icons.game icons.chef icons.plant icons.run icons.barbell icons.puzzle icons.brain icons.atom icons.translate
 const CATEGORY_ICONS = ['compass', 'headphones', 'book', 'tv', 'bulb', 'palette', 'pin', 'music', 'pen', 'code', 'heart', 'globe', 'flask',
   'cube', 'guitar', 'piano', 'mic', 'film', 'brush', 'camera2', 'game', 'chef', 'plant', 'run', 'barbell', 'puzzle', 'brain', 'atom', 'translate'];
 // Ready-made category colours (the colour picker can also give any other).
 const COLORS = ['teal', 'plum', 'amber', 'red', 'blue', 'olive', 'rose', 'slate'];
 
 // owned = Not now: a book you have and aren't reading now (keeps your page if you started).
-const STATUS_LABELS = { want: 'Want to', doing: 'In progress', done: 'Done', ref: 'Reference', owned: 'Not now' };
+const STATUS_LABELS = { want: t('status.want'), doing: t('status.doing'), done: t('status.done'), ref: t('status.ref'), owned: t('status.owned') };
 const STATUS_ICONS = { want: 'circle', doing: 'hourglass', done: 'check-circle', ref: 'bookmark', owned: 'shelf' };
-const TIME_LABELS = { quick: 'A few minutes', medium: 'Half an hour', long: 'An evening' };
-const TIME_SHORT = { quick: '5 min', medium: '30 min', long: 'Evening' };
-const UNIT_SHORT = { page: 'p.', chapter: 'ch', volume: 'vol' };
-const UNIT_WORDS = { page: 'pages', chapter: 'chapters', volume: 'volumes' };
+const TIME_LABELS = { quick: t('time.quick'), medium: t('time.medium'), long: t('time.long') };
+const TIME_SHORT = { quick: t('timeShort.quick'), medium: t('timeShort.medium'), long: t('timeShort.long') };
+const UNIT_SHORT = { page: t('unitShort.page'), chapter: t('unitShort.chapter'), volume: t('unitShort.volume') };
+const UNIT_WORDS = { page: t('units.page'), chapter: t('units.chapter'), volume: t('units.volume') };
 
 function icon(name, cls = '') {
   return `<svg class="i ${cls}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -31,9 +33,9 @@ function icon(name, cls = '') {
 function firstSteps() {
   return `
     <div class="first-steps">
-      <span class="tag">${icon('link')}Copy a link, then press + or Ctrl+V</span>
-      <span class="tag">${icon('paperclip')}Drop or paste a file</span>
-      ${state.data && state.data.settings.quickAddKey === false ? '' : `<span class="tag">${icon('keyboard')}${esc(shelf.quickAddKeys)} from any app</span>`}
+      <span class="tag">${icon('link')}${t('first.copyLink')}</span>
+      <span class="tag">${icon('paperclip')}${t('first.dropFile')}</span>
+      ${state.data && state.data.settings.quickAddKey === false ? '' : `<span class="tag">${icon('keyboard')}${t('first.fromAnyApp', { keys: esc(shelf.quickAddKeys) })}</span>`}
     </div>`;
 }
 
@@ -91,31 +93,31 @@ function isDue(item) {
   return Boolean(item.later) && item.later <= dayKey(new Date()) && item.status !== 'done' && item.status !== 'ref';
 }
 
-// The quick choices: [label, 'YYYY-MM-DD']. The weekend is the coming
+// The quick choices: [label, 'YYYY-MM-DD', id]. The weekend is the coming
 // Saturday (Sunday if it's Saturday today); next week is next Monday.
 function laterChoices() {
   const from = (days) => dayKey(Date.now() + days * DAY);
   const weekday = new Date().getDay(); // 0 = Sunday
   const toSaturday = weekday === 6 ? 1 : 6 - weekday;
-  return [['Tomorrow', from(1)], ['In 3 days', from(3)], ['This weekend', from(toSaturday)], ['Next week', from(((8 - weekday) % 7) || 7)]];
+  return [[t('later.tomorrow'), from(1), 'tomorrow'], [t('later.days3'), from(3), 'days3'], [t('later.weekend'), from(toSaturday), 'weekend'], [t('later.nextWeek'), from(((8 - weekday) % 7) || 7), 'nextWeek']];
 }
 
 // "today", "tomorrow", "Sat 31 Oct"
 function laterLabel(day) {
-  if (day <= dayKey(new Date())) return 'today';
-  if (day === dayKey(Date.now() + DAY)) return 'tomorrow';
+  if (day <= dayKey(new Date())) return t('later.today');
+  if (day === dayKey(Date.now() + DAY)) return t('later.tomorrowLower');
   return shortDate(day);
 }
 
 function shortDate(day) {
-  return new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(`${day}T12:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function laterTag(item) {
   if (!item.later || ['done', 'ref', 'owned'].includes(item.status)) return '';
   return isDue(item)
-    ? `<span class="tag later due" title="You saved this for ${esc(laterLabel(item.later))}">${icon('hourglass')}For today</span>`
-    : `<span class="tag later" title="Put off with Later: comes back on Home then">${icon('hourglass')}Back ${esc(laterLabel(item.later))}</span>`;
+    ? `<span class="tag later due" title="${t('later.savedFor', { day: esc(laterLabel(item.later)) })}">${icon('hourglass')}${t('later.forToday')}</span>`
+    : `<span class="tag later" title="${t('later.putOffTip')}">${icon('hourglass')}${t('later.back', { day: esc(laterLabel(item.later)) })}</span>`;
 }
 
 function dayKey(date) {
@@ -131,27 +133,27 @@ function timeAgo(iso) {
   const days = Math.floor(daysSince(iso));
   if (days < 1) {
     const hours = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
-    return hours < 1 ? 'just now' : hours === 1 ? 'an hour ago' : `${hours} hours ago`;
+    return hours < 1 ? t('ago.justNow') : hours === 1 ? t('ago.anHour') : t('ago.hours', { count: hours });
   }
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 14) return 'last week';
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
-  if (days < 365) return `${Math.floor(days / 30)} months ago`;
-  return days < 730 ? 'a year ago' : `${Math.floor(days / 365)} years ago`;
+  if (days === 1) return t('ago.yesterday');
+  if (days < 7) return t('ago.days', { count: days });
+  if (days < 14) return t('ago.lastWeek');
+  if (days < 60) return t('ago.weeks', { count: Math.floor(days / 7) });
+  if (days < 365) return t('ago.months', { count: Math.floor(days / 30) });
+  return days < 730 ? t('ago.aYear') : t('ago.years', { count: Math.floor(days / 365) });
 }
 
 // "Saturday night", "Monday morning"
 function momentTitle(date = new Date()) {
   const h = date.getHours();
-  const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
-  return `${date.toLocaleDateString('en-GB', { weekday: 'long' })} ${part}`;
+  const day = date.toLocaleDateString(dateLocale(), { weekday: 'long' });
+  return h < 5 ? t('moment.night', { day }) : h < 12 ? t('moment.morning', { day }) : h < 17 ? t('moment.afternoon', { day }) : h < 21 ? t('moment.evening', { day }) : t('moment.night', { day });
 }
 
 // --- Items -----------------------------------------------------------------
 function categoryOf(item) {
   return state.data.categories.find((c) => c.id === item.category)
-    || { id: item.category, name: 'Other', color: 'slate', icon: 'globe', home: true };
+    || { id: item.category, name: t('common.other'), color: 'slate', icon: 'globe', home: true };
 }
 
 // A book's colour: the one you picked, else its category's.
@@ -266,16 +268,16 @@ function ribbon(item, cls = '') {
   if (!item.kind || item.status === 'done' || item.status === 'want' || item.status === 'owned') return '';
   const unit = UNIT_SHORT[item.unit] || '';
   const len = item.total ? percent(item) : 40;
-  const tip = `${UNIT_WORDS[item.unit] || 'Place'}: ${item.at}.${item.total ? '' : ' No total yet.'} Tap for +1`;
-  return `<button class="ribbon ${cls}" style="--len:${len}%" data-action="ribbon" data-id="${esc(item.id)}" title="${esc(tip)}" aria-label="${esc(`${item.title}, ${unit} ${item.at}. Add one`)}">
+  const tip = item.total ? t('ribbon.tip', { unit: UNIT_WORDS[item.unit] || t('ribbon.place'), at: item.at }) : t('ribbon.tipNoTotal', { unit: UNIT_WORDS[item.unit] || t('ribbon.place'), at: item.at });
+  return `<button class="ribbon ${cls}" style="--len:${len}%" data-action="ribbon" data-id="${esc(item.id)}" title="${esc(tip)}" aria-label="${esc(t('ribbon.label', { title: item.title, unit, at: item.at }))}">
     <small>${unit}</small><b>${item.at || 0}</b></button>`;
 }
 
 // "ch 59 of 232", "ch 216, still running", "p. 180 of 456"
 function placeText(item) {
   const unit = UNIT_SHORT[item.unit] || '';
-  if (!item.at) return item.total ? `${item.total} ${UNIT_WORDS[item.unit]}` : 'Not started';
-  return item.total ? `${unit} ${item.at} of ${item.total}` : `${unit} ${item.at}, still running`;
+  if (!item.at) return item.total ? t('place.total', { count: item.total, units: UNIT_WORDS[item.unit] }) : t('place.notStarted');
+  return item.total ? t('place.of', { unit, at: item.at, total: item.total }) : t('place.running', { unit, at: item.at });
 }
 
 // --- Cards -----------------------------------------------------------------
@@ -286,22 +288,22 @@ function tile(item, cls = '') {
   const cat = categoryOf(item);
   const id = esc(item.id);
   const preview = cls.includes('preview');
-  const site = item.siteName || hostOf(item.url) || (item.file ? (item.file.toLowerCase().endsWith('.pdf') ? 'PDF' : 'File') : '');
+  const site = item.siteName || hostOf(item.url) || (item.file ? (item.file.toLowerCase().endsWith('.pdf') ? t('common.pdf') : t('trash.file')) : '');
   const tags = [];
-  if (item.inbox) tags.push(`<span class="tag new">${icon('telegram')}New</span>`);
+  if (item.inbox) tags.push(`<span class="tag new">${icon('telegram')}${t('common.new')}</span>`);
   if (item.kind && item.at && item.status !== 'want') tags.push(`<span class="tag place">${esc(UNIT_SHORT[item.unit] || '')} ${item.at}</span>`);
   else if (item.status === 'doing' && item.progress) tags.push(`<span class="tag place">${esc(item.progress)}</span>`);
   if (item.status === 'done' && item.rating) tags.push(stars(item.rating));
   tags.push(laterTag(item));
   const bump = item.status === 'doing' && !item.kind && /\d/.test(item.progress)
-    ? `<button class="tag bump" data-action="bump" data-id="${id}" title="Add one to your progress">+1</button>` : '';
+    ? `<button class="tag bump" data-action="bump" data-id="${id}" title="${t('card.bumpTip')}">+1</button>` : '';
   return `
     <article class="card ${item.status} ${item.kind ? 'is-book' : ''} ${cls}" style="${colorVar(cat.color)}"
       data-action="${item.kind && !preview ? 'book' : 'edit'}" data-id="${id}" tabindex="0">
       <div class="card-pic">${cover(item, 'fill')}${preview ? '' : quickActions(item)}</div>
       <div class="card-body">
         <span class="cflag">${icon(cat.icon)}${esc(cat.name)}</span>
-        <h3>${esc(item.title || hostOf(item.url) || 'Untitled')}</h3>
+        <h3>${esc(item.title || hostOf(item.url) || t('common.untitled'))}</h3>
         <div class="card-meta">
           ${tags.join('')}${bump}
           ${preview ? '' : statusChip(item)}
@@ -315,18 +317,18 @@ function tile(item, cls = '') {
 function quickActions(item) {
   const id = esc(item.id);
   return `<div class="quick">
-    ${item.url || item.file ? `<button class="qa" data-action="open" data-id="${id}" title="Open">${icon('play')}</button>` : ''}
-    ${item.status === 'done' ? `<button class="qa" data-action="undone" data-id="${id}" title="Not done after all">${icon('undo')}</button>`
-    : item.status !== 'ref' ? `<button class="qa" data-action="done" data-id="${id}" title="Mark as done">${icon('check')}</button>` : ''}
-    <button class="qa" data-action="move-menu" data-id="${id}" title="Move to another category">${icon('move')}</button>
-    <button class="qa" data-action="edit" data-id="${id}" title="Edit">${icon('pencil')}</button>
+    ${item.url || item.file ? `<button class="qa" data-action="open" data-id="${id}" title="${t('card.open')}">${icon('play')}</button>` : ''}
+    ${item.status === 'done' ? `<button class="qa" data-action="undone" data-id="${id}" title="${t('card.notDone')}">${icon('undo')}</button>`
+    : item.status !== 'ref' ? `<button class="qa" data-action="done" data-id="${id}" title="${t('card.markDone')}">${icon('check')}</button>` : ''}
+    <button class="qa" data-action="move-menu" data-id="${id}" title="${t('card.move')}">${icon('move')}</button>
+    <button class="qa" data-action="edit" data-id="${id}" title="${t('card.edit')}">${icon('pencil')}</button>
   </div>`;
 }
 
 // The status, always visible; clicking opens Want to / In progress / Done / Reference.
 function statusChip(item) {
-  return `<button class="status-chip s-${item.status}" data-action="status-menu" data-id="${esc(item.id)}" title="Change status">
-    ${icon(STATUS_ICONS[item.status] || 'circle')}${STATUS_LABELS[item.status] || 'Want to'}${icon('caret-down', 'caret')}</button>`;
+  return `<button class="status-chip s-${item.status}" data-action="status-menu" data-id="${esc(item.id)}" title="${t('card.changeStatus')}">
+    ${icon(STATUS_ICONS[item.status] || 'circle')}${STATUS_LABELS[item.status] || STATUS_LABELS.want}${icon('caret-down', 'caret')}</button>`;
 }
 
 // Every screen starts with this: a big condensed title, then the menu and add buttons.
@@ -336,8 +338,8 @@ function pageHead(title, tools = '') {
       <h1 class="cond">${esc(title)}</h1>
       <div class="head-tools">
         ${tools}
-        <button class="round-btn" data-action="menu" title="More">${icon('more')}</button>
-        <button class="add-btn" data-action="add" title="Add (N)">${icon('plus')}</button>
+        <button class="round-btn" data-action="menu" title="${t('page.more')}">${icon('more')}</button>
+        <button class="add-btn" data-action="add" title="${t('page.add')}">${icon('plus')}</button>
       </div>
     </header>`;
 }
@@ -484,7 +486,7 @@ function toast(message, action) {
   if (action && action.stay) {
     const close = document.createElement('button');
     close.className = 'toast-x';
-    close.title = 'Close';
+    close.title = t('common.close');
     close.innerHTML = icon('x');
     close.onclick = () => el.remove();
     el.append(close);

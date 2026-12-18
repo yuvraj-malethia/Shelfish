@@ -54,8 +54,8 @@ function drawImport() {
   $('#import').innerHTML = `
     <div class="sheet import" data-step="${imp.step}">
       <header class="sheet-head">
-        <h2>${imp.step === 'sort' ? 'Sort your links' : 'Import bookmarks'}</h2>
-        <button type="button" class="round-btn flat" data-imp="close" title="Close (Esc)">${icon('x')}</button>
+        <h2>${imp.step === 'sort' ? t('import.sortTitle') : t('import.title')}</h2>
+        <button type="button" class="round-btn flat" data-imp="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       ${body}
     </div>`;
@@ -69,9 +69,9 @@ function importSource() {
       ${icon('globe')}<b>${esc(b.name)}</b><span class="count-chip">${b.count}</span>${icon('caret-right', 'go')}</button>`).join('');
   return `
     <div class="sheet-body imp-body">
-      ${rows || `<p class="set-state">${icon('globe')}No browser with bookmarks found on this PC.</p>`}
-      <button type="button" class="imp-source" data-imp="file">${icon('upload')}<b>A bookmarks file (.html)</b>${icon('caret-right', 'go')}</button>
-      <p class="set-state">${icon('info')}Only browsers on this PC with bookmarks are listed: Chrome, Edge, Brave, Vivaldi, Opera, Yandex, Firefox, Zen, LibreWolf, Waterfox. Any other browser can save its bookmarks as an .html file.</p>
+      ${rows || `<p class="set-state">${icon('globe')}${t('import.noBrowser')}</p>`}
+      <button type="button" class="imp-source" data-imp="file">${icon('upload')}<b>${t('import.htmlFile')}</b>${icon('caret-right', 'go')}</button>
+      <p class="set-state">${icon('info')}${t('import.browsersNote')}</p>
     </div>`;
 }
 
@@ -104,19 +104,19 @@ function importPick() {
     <div class="sheet-body imp-body">
       <div class="imp-pick-head">
         <span class="tag">${icon('globe')}${esc(imp.from)}</span>
-        ${imp.already ? `<span class="tag">${icon('check')}${imp.already} already on your shelf, left out</span>` : ''}
+        ${imp.already ? `<span class="tag">${icon('check')}${t('import.already', { count: imp.already })}</span>` : ''}
         <span class="spacer"></span>
-        ${imp.folders.length > 1 ? `<button type="button" class="pill-btn small flat" data-imp="all">${all ? 'None' : 'All'}</button>` : ''}
+        ${imp.folders.length > 1 ? `<button type="button" class="pill-btn small flat" data-imp="all">${all ? t('common.none') : t('common.all')}</button>` : ''}
       </div>
       ${imp.folders.length ? `<div class="imp-folders">${imp.folders.map((f, i) => `
         <label class="imp-folder"><input type="checkbox" data-imp="folder" data-i="${i}" ${f.on ? 'checked' : ''}>
           ${icon('folder')}<b>${esc(f.name)}</b><span class="count-chip">${f.list.length}</span></label>`).join('')}</div>`
-    : `<p class="set-state">${icon('check-circle')}Everything here is already on your shelf.</p>`}
+    : `<p class="set-state">${icon('check-circle')}${t('import.allThere')}</p>`}
     </div>
     <footer class="sheet-foot">
-      <button type="button" class="pill-btn flat" data-imp="back">${icon('caret-left')}Back</button>
+      <button type="button" class="pill-btn flat" data-imp="back">${icon('caret-left')}${t('common.back')}</button>
       <span class="spacer"></span>
-      <button type="button" class="pill-btn accent" data-imp="bring" ${total ? '' : 'disabled'}>Bring in ${total} ${total === 1 ? 'link' : 'links'}</button>
+      <button type="button" class="pill-btn accent" data-imp="bring" ${total ? '' : 'disabled'}>${t('import.bringIn', { count: total })}</button>
     </footer>`;
 }
 
@@ -140,7 +140,7 @@ async function bringIn() {
   const added = await shelf.addBookmarks(list);
   for (const item of added) upsertItem(item);
   refresh();
-  toast(`${added.length} ${added.length === 1 ? 'link is' : 'links are'} on your shelf. Now give each folder its place.`);
+  toast(t('import.onShelf', { count: added.length }));
   Object.assign(imp, { step: 'sort', queue: added.map((item) => item.id), skipped: new Set(), folder: null });
   drawImport();
 }
@@ -183,9 +183,9 @@ function importSort() {
     return `
       <div class="sheet-body imp-body imp-done">
         <span class="welcome-icon" style="--c: var(--accent)">${icon('check-circle')}</span>
-        <h3 class="cond">${later ? `Done for now. ${later} left to sort later` : 'All sorted'}</h3>
+        <h3 class="cond">${later ? t('import.doneForNow', { count: later }) : t('import.allSorted')}</h3>
       </div>
-      <footer class="sheet-foot"><span class="spacer"></span><button type="button" class="pill-btn accent" data-imp="close">Done</button></footer>`;
+      <footer class="sheet-foot"><span class="spacer"></span><button type="button" class="pill-btn accent" data-imp="close">${t('common.done')}</button></footer>`;
   }
   const cats = visibleCategories();
   const ticked = imp.ticked.size;
@@ -198,33 +198,33 @@ function importSort() {
         <input type="checkbox" tabindex="-1" aria-hidden="true" ${on ? 'checked' : ''}>
         <span class="lpic">${cover(x, 'fill')}</span>
         <span class="lmain"><b>${esc(x.title || hostOf(x.url))}</b><small>${esc(x.siteName || hostOf(x.url))}</small></span>
-        <button type="button" class="round-btn flat small" data-imp="open" data-id="${esc(x.id)}" title="Open it in your browser">${icon('external')}</button>
+        <button type="button" class="round-btn flat small" data-imp="open" data-id="${esc(x.id)}" title="${t('import.openInBrowser')}">${icon('external')}</button>
         <button type="button" class="imp-place ${imp.chosen.has(x.id) ? '' : 'guess'}" data-imp="place" data-id="${esc(x.id)}"
-          title="${imp.chosen.has(x.id) ? 'Where it goes: click to change' : 'Best guess: click to change'}">${icon(cat.hidden ? 'eye-slash' : cat.icon)}<span>${esc(cat.name)}</span>${icon('caret-down', 'caret')}</button>
+          title="${imp.chosen.has(x.id) ? t('import.whereItGoes') : t('import.bestGuess')}">${icon(cat.hidden ? 'eye-slash' : cat.icon)}<span>${esc(cat.name)}</span>${icon('caret-down', 'caret')}</button>
       </div>`;
   }).join('');
   return `
     <div class="sheet-body imp-body">
       <div class="imp-pick-head">
         <span class="tag">${icon('folder')}${esc(group[0].toSort)}</span>
-        <span class="tag">${icon('list')}${left.length} to sort</span>
+        <span class="tag">${icon('list')}${t('import.toSort', { count: left.length })}</span>
         <span class="spacer"></span>
-        <button type="button" class="pill-btn small flat" data-imp="tick-all">${icon('select-all')}${all ? 'Tick none' : 'Tick all'}</button>
+        <button type="button" class="pill-btn small flat" data-imp="tick-all">${icon('select-all')}${all ? t('import.tickNone') : t('import.tickAll')}</button>
       </div>
       <div class="imp-rows">${rows}</div>
       <div class="imp-pick-head">
-        <span class="imp-ask">${ticked ? `Put the ${ticked} ticked in` : 'Tick links, then pick where they go'}</span>
+        <span class="imp-ask">${ticked ? t('import.putTicked', { count: ticked }) : t('import.tickFirst')}</span>
       </div>
-      <div class="seg wrap imp-cats" role="group" aria-label="Category for the ticked links">
-        ${cats.map((c, i) => `<button type="button" data-imp="cat" data-cat="${esc(c.id)}" style="${colorVar(c.color)}" ${ticked ? '' : 'disabled'} title="${i < 9 ? `Key ${i + 1}` : ''}">${icon(c.hidden ? 'eye-slash' : c.icon)}${esc(c.name)}</button>`).join('')}
-        <button type="button" class="seg-new" data-imp="new-cat" ${ticked ? '' : 'disabled'} title="Make a new category for the ticked links">${icon('plus')}New</button>
+      <div class="seg wrap imp-cats" role="group" aria-label="${t('import.catLabel')}">
+        ${cats.map((c, i) => `<button type="button" data-imp="cat" data-cat="${esc(c.id)}" style="${colorVar(c.color)}" ${ticked ? '' : 'disabled'} title="${i < 9 ? t('import.key', { n: i + 1 }) : ''}">${icon(c.hidden ? 'eye-slash' : c.icon)}${esc(c.name)}</button>`).join('')}
+        <button type="button" class="seg-new" data-imp="new-cat" ${ticked ? '' : 'disabled'} title="${t('import.newCatTip')}">${icon('plus')}${t('common.new')}</button>
       </div>
     </div>
     <footer class="sheet-foot">
-      <button type="button" class="pill-btn flat danger" data-imp="remove" ${ticked ? '' : 'disabled'} title="Move the ticked links to the Trash">${icon('trash')}Delete ${ticked || ''}</button>
+      <button type="button" class="pill-btn flat danger" data-imp="remove" ${ticked ? '' : 'disabled'} title="${t('import.trashTip')}">${icon('trash')}${t('import.delete', { n: ticked || '' })}</button>
       <span class="spacer"></span>
-      <button type="button" class="pill-btn" data-imp="skip" title="Leave this folder for later (S)">Skip folder</button>
-      <button type="button" class="pill-btn accent" data-imp="save" title="Ctrl+Enter">${icon('check')}Save ${group.length} ${group.length === 1 ? 'link' : 'links'}</button>
+      <button type="button" class="pill-btn" data-imp="skip" title="${t('import.skipTip')}">${t('import.skip')}</button>
+      <button type="button" class="pill-btn accent" data-imp="save" title="Ctrl+Enter">${icon('check')}${t('import.save', { count: group.length })}</button>
     </footer>`;
 }
 
@@ -283,11 +283,11 @@ async function saveFolder() {
   const counts = {};
   for (const x of changed) counts[x.category] = (counts[x.category] || 0) + 1;
   const where = Object.entries(counts).sort((a, b) => b[1] - a[1])
-    .map(([id, n]) => `${n} to ${categoryOf({ category: id }).name}`).join(', ');
+    .map(([id, n]) => t('import.savedTo', { count: n, category: categoryOf({ category: id }).name })).join(', ');
   refresh();
   drawImport();
-  toast(`Saved: ${where}.`, {
-    label: 'Undo',
+  toast(t('import.saved', { where }), {
+    label: t('common.undo'),
     run: async () => {
       for (const x of await shelf.updateItems(before)) upsertItem(x);
       refresh();
@@ -305,7 +305,7 @@ function skipFolder() {
 async function removeTicked() {
   const ids = [...imp.ticked];
   if (!ids.length) return;
-  await trashItems(ids, `Moved ${ids.length} ${ids.length === 1 ? 'link' : 'links'} to the Trash.`);
+  await trashItems(ids, t('import.moved', { count: ids.length }));
   redrawSort();
 }
 
@@ -314,7 +314,7 @@ async function removeTicked() {
 function newCategoryForLink(button) {
   const box = document.createElement('input');
   box.className = 'new-cat-name';
-  box.placeholder = 'Category name';
+  box.placeholder = t('common.categoryName');
   box.spellcheck = false;
   button.replaceWith(box);
   box.focus();
@@ -331,7 +331,7 @@ function newCategoryForLink(button) {
     const id = `cat-${Date.now().toString(36)}`;
     state.data.categories = await shelf.saveCategories([...state.data.categories,
       { id, name, color: COLORS[state.data.categories.length % COLORS.length], icon: 'cube', home: true }]);
-    toast(`New category: ${name}. Its icon and colour can be changed in Edit categories.`);
+    toast(t('import.newCat', { name }));
     placeTicked(id);
   });
 }
@@ -342,7 +342,7 @@ $('#import').addEventListener('click', async (event) => {
   const what = el.dataset.imp;
   if (what === 'close') return $('#import').close();
   if (what === 'browser') return importFrom(await shelf.readBookmarks(el.dataset.id), el.querySelector('b').textContent);
-  if (what === 'file') return importFrom(await shelf.bookmarksFile(), 'Bookmarks file');
+  if (what === 'file') return importFrom(await shelf.bookmarksFile(), t('import.fileSource'));
   if (what === 'back') {
     imp.step = 'source';
     return drawImport();

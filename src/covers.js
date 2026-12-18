@@ -10,7 +10,7 @@ const TIMEOUT_MS = 8000;
 // just go without page counts; downloads wait longer.
 const OPEN_LIBRARY_SEARCH_MS = 10000;
 const DOWNLOAD_MS = 20000;
-const AGENT = `Shelf/${require('../package.json').version} (personal reading tracker)`;
+const AGENT = `Shelf/${require('../package.json').version} (personal reading tracker)`; // text-ok: sent to the cover sites
 
 // quick: skip Open Library (slow), so the cover picker can show results at once
 // and fill in page counts with a second, full search.
@@ -54,7 +54,7 @@ const NOT_THE_BOOK = /\b(summary|summari[sz]ed|analysis|conversation starters|tr
 async function searchApple(term) {
   const url = `https://itunes.apple.com/search?media=ebook&entity=ebook&limit=12&term=${encodeURIComponent(term)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`Apple answered ${res.status}`);
+  if (!res.ok) throw new Error(`Apple answered ${res.status}`); // text-ok: a service's name; the error is caught (no cover found)
   const { results = [] } = await res.json();
   return results
     .filter((r) => r.artworkUrl100 && !NOT_THE_BOOK.test(r.trackName))
@@ -67,7 +67,7 @@ async function searchApple(term) {
       thumb: r.artworkUrl100.replace(/\d+x\d+bb/, '200x300bb'),
       total: 0,
       unit: '',
-      source: 'Apple Books',
+      source: 'Apple Books', // text-ok: a service's name; the error is caught (no cover found)
     }));
 }
 
@@ -90,7 +90,7 @@ async function searchAniList(search) {
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ query: ANILIST_QUERY, variables: { search } }),
   });
-  if (!res.ok) throw new Error(`AniList answered ${res.status}`);
+  if (!res.ok) throw new Error(`AniList answered ${res.status}`); // text-ok: a service's name; the error is caught (no cover found)
   const { data } = await res.json();
   return (data?.Page?.media || []).map((m) => ({
     title: m.title.english || m.title.romaji,
@@ -109,7 +109,7 @@ async function searchAniList(search) {
 async function searchOpenLibrary(q) {
   const url = `https://openlibrary.org/search.json?limit=8&fields=title,author_name,first_publish_year,cover_i,number_of_pages_median&q=${encodeURIComponent(q)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(OPEN_LIBRARY_SEARCH_MS), headers: { 'user-agent': AGENT } });
-  if (!res.ok) throw new Error(`Open Library answered ${res.status}`);
+  if (!res.ok) throw new Error(`Open Library answered ${res.status}`); // text-ok: a service's name; the error is caught (no cover found)
   const { docs = [] } = await res.json();
   return docs.map((d) => ({
     title: d.title,
@@ -119,7 +119,7 @@ async function searchOpenLibrary(q) {
     thumb: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
     total: d.number_of_pages_median || 0,
     unit: 'page',
-    source: 'Open Library',
+    source: 'Open Library', // text-ok: a service's name; the error is caught (no cover found)
   }));
 }
 

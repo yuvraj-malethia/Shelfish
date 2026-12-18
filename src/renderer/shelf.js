@@ -16,12 +16,12 @@
 //     Trash) for all of them, each with Undo. Esc stops selecting.
 
 const STATUS_FILTERS = [
-  ['active', 'Not done'],
-  ['want', 'Want to'],
-  ['doing', 'In progress'],
-  ['ref', 'Reference'],
-  ['done', 'Done'],
-  ['all', 'All'],
+  ['active', t('shelf.notDone')],
+  ['want', t('status.want')],
+  ['doing', t('status.doing')],
+  ['ref', t('status.ref')],
+  ['done', t('status.done')],
+  ['all', t('common.all')],
 ];
 const DRAWER_LIMIT = 6;
 
@@ -29,9 +29,9 @@ function renderShelf(root) {
   if (state.filter.category !== 'all' && !visibleCategories().some((c) => c.id === state.filter.category)) showCategory('all');
   root.innerHTML = `
     <section class="shelf">
-      ${pageHead('Shelf', `
+      ${pageHead(t('shelf.title'), `
         <label class="search-box">${icon('search')}
-          <input id="search" type="search" placeholder="Search, or #tag" value="${esc(state.filter.query)}" spellcheck="false" autocomplete="off">
+          <input id="search" type="search" placeholder="${t('shelf.search')}" value="${esc(state.filter.query)}" spellcheck="false" autocomplete="off">
           <kbd>/</kbd>
         </label>`)}
       <div class="tabbar" id="shelf-tabs"></div>
@@ -40,9 +40,9 @@ function renderShelf(root) {
           <div class="seg" id="status-seg"></div>
           <span class="spacer"></span>
           <span class="muted" id="match-count"></span>
-          <button class="pill-btn small" data-action="pick-start" id="pick-start" title="Pick several things to move, change or delete (or Ctrl+click a card)">${icon('select')}Select</button>
-          <button class="pill-btn small" data-action="sort-links" id="sort-links" hidden title="Give each imported link its category">${icon('bookmark')}<span></span></button>
-          <button class="pill-btn small" data-action="categories" title="Rename, recolour, hide or reorder categories">${icon('tags')}Edit categories</button>
+          <button class="pill-btn small" data-action="pick-start" id="pick-start" title="${t('shelf.selectTip')}">${icon('select')}${t('shelf.select')}</button>
+          <button class="pill-btn small" data-action="sort-links" id="sort-links" hidden title="${t('shelf.sortTip')}">${icon('bookmark')}<span></span></button>
+          <button class="pill-btn small" data-action="categories" title="${t('shelf.catsTip')}">${icon('tags')}${t('shelf.editCats')}</button>
         </div>
         <div id="shelf-body"></div>
       </div>
@@ -68,16 +68,16 @@ function fillShelf() {
   }
   const count = (id) => counts[id];
 
-  const tabs = [['all', 'All', 'squares-four', count('all')],
+  const tabs = [['all', t('common.all'), 'squares-four', count('all')],
     ...cats.map((c) => [c.id, c.name, c.hidden ? 'eye-slash' : c.icon, count(c.id), colorVar(c.color)])];
   const scroll = $('#shelf-tabs .flags')?.scrollLeft || 0;
   $('#shelf-tabs').innerHTML = flags(tabs, category, 'cat-filter',
-    `<button class="flag new" data-action="new-category" title="Add a category, e.g. Bansuri or Rubik's cube">${icon('plus')}<span>New</span></button>`);
+    `<button class="flag new" data-action="new-category" title="${t('shelf.newTip')}">${icon('plus')}<span>${t('common.new')}</span></button>`);
   $('#shelf-tabs .flags').scrollLeft = scroll;
   setPlace(); // the glow follows the open category
   for (const tab of document.querySelectorAll('#shelf-tabs .flag[data-tab]:not([data-tab="all"])')) {
     tab.draggable = true;
-    tab.title = 'Drag to move this category';
+    tab.title = t('shelf.dragTab');
   }
   // Bring the chosen tab into view by scrolling the tab row only. scrollIntoView
   // also scrolled the page up to the tabs on every redraw (each preview that
@@ -101,8 +101,8 @@ function fillShelf() {
     `<button class="${status === value ? 'on' : ''}" data-action="status-filter" data-status="${value}">${label}</button>`).join('');
   const toSort = waitingToSort().length;
   $('#sort-links').hidden = !toSort;
-  $('#sort-links span').textContent = `Sort ${toSort} ${toSort === 1 ? 'link' : 'links'}`;
-  $('#match-count').textContent = query ? `${pool.length} ${pool.length === 1 ? 'match' : 'matches'}` : '';
+  $('#sort-links span').textContent = t('shelf.sortN', { count: toSort });
+  $('#match-count').textContent = query ? t('shelf.matches', { count: pool.length }) : '';
 
   const shown = category === 'all' ? cats : cats.filter((c) => c.id === category);
   const drawers = shown.map((c) => drawer(c, pool.filter((item) => item.category === c.id).sort(status === 'done' ? byDoneDate : byShelfOrder), category === 'all'))
@@ -175,14 +175,14 @@ function markPicked() {
   const n = picked.size;
   const all = pickPool.length && pickPool.every((id) => picked.has(id));
   section.insertAdjacentHTML('beforeend', `
-    <div class="pick-bar" id="pick-bar" role="toolbar" aria-label="Selected">
-      <b class="pick-count">${n} selected</b>
-      <button class="pill-btn small flat" data-action="pick-all" title="Ctrl+A">${icon('select-all')}${all ? 'Select none' : `Select all ${pickPool.length}`}</button>
+    <div class="pick-bar" id="pick-bar" role="toolbar" aria-label="${t('shelf.selected')}">
+      <b class="pick-count">${t('shelf.nSelected', { count: n })}</b>
+      <button class="pill-btn small flat" data-action="pick-all" title="Ctrl+A">${icon('select-all')}${all ? t('shelf.selectNone') : t('shelf.selectAll', { count: pickPool.length })}</button>
       <span class="pick-sep"></span>
-      <button class="pill-btn small" data-action="pick-move" ${n ? '' : 'disabled'}>${icon('move')}Move to${icon('caret-down', 'caret')}</button>
-      <button class="pill-btn small" data-action="pick-status" ${n ? '' : 'disabled'}>${icon('check-circle')}Status${icon('caret-down', 'caret')}</button>
-      <button class="pill-btn small danger" data-action="pick-delete" ${n ? '' : 'disabled'} title="Move to the Trash (Delete)">${icon('trash')}Delete</button>
-      <button class="round-btn flat small" data-action="pick-stop" title="Stop selecting (Esc)">${icon('x')}</button>
+      <button class="pill-btn small" data-action="pick-move" ${n ? '' : 'disabled'}>${icon('move')}${t('shelf.moveTo')}${icon('caret-down', 'caret')}</button>
+      <button class="pill-btn small" data-action="pick-status" ${n ? '' : 'disabled'}>${icon('check-circle')}${t('shelf.status')}${icon('caret-down', 'caret')}</button>
+      <button class="pill-btn small danger" data-action="pick-delete" ${n ? '' : 'disabled'} title="${t('shelf.deleteTip')}">${icon('trash')}${t('shelf.delete')}</button>
+      <button class="round-btn flat small" data-action="pick-stop" title="${t('shelf.stopTip')}">${icon('x')}</button>
     </div>`);
 }
 
@@ -199,31 +199,31 @@ async function changePicked(field, value, message) {
   await apply(ids.map((id) => ({ id, [field]: value })));
   state.picking = new Set();
   markPicked();
-  toast(message, { label: 'Undo', run: () => apply(before) });
+  toast(message, { label: t('common.undo'), run: () => apply(before) });
 }
 
 function pickedWord() {
   const n = state.picking.size;
-  return `${n} ${n === 1 ? 'thing' : 'things'}`;
+  return t('shelf.things', { count: n });
 }
 
 function openPickMove(anchor) {
   const choices = visibleCategories().map((c) => ({ value: c.id, label: c.name, icon: c.hidden ? 'eye-slash' : c.icon, style: colorVar(c.color) }));
-  openPopover(anchor, choices, ({ value, label }) => changePicked('category', value, `Moved ${pickedWord()} to ${label}.`));
+  openPopover(anchor, choices, ({ value, label }) => changePicked('category', value, t('shelf.movedTo', { what: pickedWord(), category: label })));
 }
 
 function openPickStatus(anchor) {
   const books = [...state.picking].every((id) => findItem(id)?.kind);
   const choices = Object.entries(STATUS_LABELS).filter(([value]) => value !== 'owned' || books)
     .map(([value, label]) => ({ value, label, icon: STATUS_ICONS[value] }));
-  openPopover(anchor, choices, ({ value, label }) => changePicked('status', value, `${label}: ${pickedWord()}.`));
+  openPopover(anchor, choices, ({ value, label }) => changePicked('status', value, t('shelf.statusSet', { status: label, what: pickedWord() })));
 }
 
 async function deletePicked() {
   const ids = [...state.picking];
   if (!ids.length) return;
   state.picking = new Set();
-  await trashItems(ids, `Moved ${ids.length} ${ids.length === 1 ? 'thing' : 'things'} to the Trash.`);
+  await trashItems(ids, t('shelf.trashed', { count: ids.length }));
 }
 
 // One category's drawer: label, count, view switch, + Add, then its cards.
@@ -238,21 +238,21 @@ function drawer(cat, items, limited, forceEmpty = false) {
   return `
     <section class="drawer" style="${colorVar(cat.color)}">
       <div class="drawer-head">
-        <button class="drawer-label" data-action="cat-filter" data-tab="${esc(cat.id)}" title="Open ${esc(cat.name)}">
+        <button class="drawer-label" data-action="cat-filter" data-tab="${esc(cat.id)}" title="${t('shelf.openCat', { name: esc(cat.name) })}">
           ${icon(cat.hidden ? 'eye-slash' : cat.icon)}<b class="cond">${esc(cat.name)}</b></button>
         <span class="muted">${items.length}</span>
         <span class="spacer"></span>
-        <div class="seg small view-seg" title="Show as cards or as a list">
-          <button class="${view === 'grid' ? 'on' : ''}" data-action="shelf-view" data-cat="${esc(cat.id)}" data-view="grid" title="Cards">${icon('grid')}</button>
-          <button class="${view === 'list' ? 'on' : ''}" data-action="shelf-view" data-cat="${esc(cat.id)}" data-view="list" title="List">${icon('rows')}</button>
+        <div class="seg small view-seg" title="${t('shelf.viewTip')}">
+          <button class="${view === 'grid' ? 'on' : ''}" data-action="shelf-view" data-cat="${esc(cat.id)}" data-view="grid" title="${t('shelf.cards')}">${icon('grid')}</button>
+          <button class="${view === 'list' ? 'on' : ''}" data-action="shelf-view" data-cat="${esc(cat.id)}" data-view="list" title="${t('shelf.list')}">${icon('rows')}</button>
         </div>
-        <button class="pill-btn small" data-action="add-in" data-cat="${esc(cat.id)}" title="Add something to ${esc(cat.name)}">${icon('plus')}Add</button>
+        <button class="pill-btn small" data-action="add-in" data-cat="${esc(cat.id)}" title="${t('shelf.addTo', { name: esc(cat.name) })}">${icon('plus')}${t('shelf.add')}</button>
       </div>
       ${visibleItems.length ? `
         <div class="${view === 'list' ? 'as-list' : 'as-grid'}" ${reorder ? `data-reorder="shelfOrder" data-cat="${esc(cat.id)}"` : ''}>
           ${visibleItems.map((item) => (view === 'list' ? listRow(item) : card(item))).join('')}
         </div>` : ''}
-      ${more > 0 ? `<button class="see-all" data-action="cat-filter" data-tab="${esc(cat.id)}">See all ${items.length} in ${esc(cat.name)}${icon('caret-right')}</button>` : ''}
+      ${more > 0 ? `<button class="see-all" data-action="cat-filter" data-tab="${esc(cat.id)}">${t('shelf.seeAll', { count: items.length, name: esc(cat.name) })}${icon('caret-right')}</button>` : ''}
     </section>`;
 }
 
@@ -266,13 +266,13 @@ function card(item) {
 function listRow(item) {
   const cat = categoryOf(item);
   const id = esc(item.id);
-  const site = item.siteName || hostOf(item.url) || (item.file ? 'File' : '');
+  const site = item.siteName || hostOf(item.url) || (item.file ? t('trash.file') : '');
   const place = item.kind && item.at ? `<span class="tag place">${esc(UNIT_SHORT[item.unit] || '')} ${item.at}</span>`
     : item.status === 'doing' && item.progress ? `<span class="tag place">${esc(item.progress)}</span>` : '';
   return highlight(`
     <article class="lrow ${item.status}" style="${colorVar(cat.color)}" data-action="${item.kind ? 'book' : 'edit'}" data-id="${id}" draggable="true" tabindex="0">
       <span class="lpic">${cover(item, 'fill')}</span>
-      <span class="lmain"><b>${esc(item.title || hostOf(item.url) || 'Untitled')}</b>${site ? `<small>${esc(site)}</small>` : ''}</span>
+      <span class="lmain"><b>${esc(item.title || hostOf(item.url) || t('common.untitled'))}</b>${site ? `<small>${esc(site)}</small>` : ''}</span>
       <span class="lmeta">${place}${laterTag(item)}${item.status === 'done' && item.rating ? stars(item.rating) : ''}${statusChip(item)}</span>
       ${quickActions(item)}
     </article>`);
@@ -372,18 +372,18 @@ function emptyShelf() {
     ? state.data.items.filter((item) => item.status === wanted && visible(item) && (category === 'all' || item.category === category)).length : 0);
   const refs = here('ref');
   const done = refs ? 0 : here('done');
-  const title = searching ? 'Nothing matches that' : status === 'done' ? 'Nothing finished here yet'
-    : refs ? 'Nothing to do here' : done ? 'All done here' : 'Nothing here yet';
-  const offer = (value, n, word) => `<button class="pill-btn primary" data-action="status-filter" data-status="${value}">${icon(STATUS_ICONS[value])}Show ${n} ${word}</button>`;
+  const title = searching ? t('shelf.noMatch') : status === 'done' ? t('shelf.noneDone')
+    : refs ? t('shelf.nothingToDo') : done ? t('shelf.allDone') : t('shelf.empty');
+  const offer = (value, label) => `<button class="pill-btn primary" data-action="status-filter" data-status="${value}">${icon(STATUS_ICONS[value])}${label}</button>`;
   return `
     <div class="empty-grid">
       ${!searching && !state.data.items.length ? ghost('cards') : `<span class="empty-icon">${icon(searching ? 'search' : 'bookmark')}</span>`}
       <h2 class="cond">${title}</h2>
       ${searching
-        ? `<button class="pill-btn" data-action="clear-search">${icon('x')}Clear search</button>`
-        : refs ? offer('ref', refs, refs === 1 ? 'reference' : 'references')
-        : done ? offer('done', done, 'done')
-        : `<button class="pill-btn primary" data-action="${category === 'all' ? 'add' : 'add-in'}" data-cat="${esc(category)}">${icon('plus')}Add something</button>`}
+        ? `<button class="pill-btn" data-action="clear-search">${icon('x')}${t('shelf.clearSearch')}</button>`
+        : refs ? offer('ref', t('shelf.showRefs', { count: refs }))
+        : done ? offer('done', t('shelf.showDone', { count: done }))
+        : `<button class="pill-btn primary" data-action="${category === 'all' ? 'add' : 'add-in'}" data-cat="${esc(category)}">${icon('plus')}${t('home.addSomething')}</button>`}
       ${!searching && !state.data.items.length ? firstSteps() : ''}
     </div>`;
 }
@@ -399,7 +399,7 @@ function openStatusMenu(anchor, id) {
     await updateItem(id, { status: value });
     await syncLog();
     refresh();
-    toast(`${STATUS_LABELS[value]}: ${item.title}`, { label: 'Undo', run: async () => { await updateItem(id, { status: before }); refresh(); } });
+    toast(t('shelf.statusToast', { status: STATUS_LABELS[value], title: item.title }), { label: t('common.undo'), run: async () => { await updateItem(id, { status: before }); refresh(); } });
   });
 }
 
@@ -411,7 +411,7 @@ function openMoveMenu(anchor, id) {
     const before = item.category;
     await updateItem(id, { category: value });
     refresh();
-    toast(`Moved to ${label}.`, { label: 'Undo', run: async () => { await updateItem(id, { category: before }); refresh(); } });
+    toast(t('shelf.movedOne', { category: label }), { label: t('common.undo'), run: async () => { await updateItem(id, { category: before }); refresh(); } });
   });
 }
 
