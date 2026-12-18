@@ -1,11 +1,12 @@
 // Languages: Shelfish follows the system's language when it has it, the ...
-// menu's Language row picks one (or "Same as Windows" again), the page reloads
+// menu's Language row picks one (or "Same as Windows/Linux" again), the page reloads
 // in it, a sentence not translated yet stays English, and the dock's labels
 // stay on one line with longer words. A made-up Spanish file is used
 // (SHELF_LOCALES_DIR), with the system said to be Spanish (SHELF_SYSTEM_LANG).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const SYSTEM = process.platform === 'linux' ? 'Linux' : 'Windows'; // the app names the system it runs on
 
 const locales = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-locales-'));
 process.on('exit', () => fs.rmSync(locales, { recursive: true, force: true }));
@@ -54,7 +55,7 @@ start('language', { size: [1180, 800] }).then(async (k) => {
     await click('#menu [data-menu="language"]');
     const labels = await js(`[...document.querySelectorAll('.popover [data-i]')].map((b) => b.textContent.trim())`);
     const on = await js(`(document.querySelector('.popover [data-i].on') || {}).textContent || ''`);
-    return [row.includes('Idioma: Español') && labels.join('|') === 'Igual que Windows (Español)|English|Español' && on.includes('Igual que'), `${row} / ${labels.join('|')} / on: ${on}`];
+    return [row.includes('Idioma: Español') && labels.join('|') === `Igual que ${SYSTEM} (Español)|English|Español` && on.includes('Igual que'), `${row} / ${labels.join('|')} / on: ${on}`];
   });
   await step(null, 'picking English reloads the page in English and keeps the choice', async () => {
     await pick('English');
@@ -68,8 +69,8 @@ start('language', { size: [1180, 800] }).then(async (k) => {
     const on = await js(`document.querySelector('.popover [data-i].on').textContent.trim()`);
     return [row.includes('Language: English') && on === 'English', `${row} / ${on}`];
   });
-  await step(null, '"Same as Windows" goes back to the system\'s language', async () => {
-    await pick('Same as Windows');
+  await step(null, `"Same as ${SYSTEM}" goes back to the system's language`, async () => {
+    await pick(`Same as ${SYSTEM}`);
     const ok = await reloaded('Inicio');
     return [ok && await savedSoon((d) => d.settings.language === 'auto'), await dockText()];
   });
