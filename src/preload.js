@@ -72,6 +72,8 @@ contextBridge.exposeInMainWorld('shelf', {
   reportProblem: call('problem:report'),
   reportGet: call('report:get'),
   sendReport: call('report:send'),
+  appMenuOffer: call('app-menu:offer'),
+  appMenuAdd: call('app-menu:add'),
   ideaUrl: call('idea:url'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, info) => fn(info)),
   onNotice: (fn) => ipcRenderer.on('notice', (_e, text) => fn(text)),

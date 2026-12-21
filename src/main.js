@@ -177,7 +177,7 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   registerHandlers();
   createWindow();
-  if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
+  if (process.platform === 'linux') keepAppMenu();
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
   // It can be turned off in Keyboard shortcuts, since it works inside other programs too.
   setQuickAddKey(store.getAll().settings.quickAddKey !== false);
@@ -292,14 +292,17 @@ function linuxIcon() {
   ].find((f) => f && fs.existsSync(f)) || '';
 }
 
-// Linux AppImage: it never installs itself, so the first time it asks to add
+// Linux AppImage: it never installs itself, so the first time it offers to add
 // Shelfish to the app menu (~/.local/share/applications/shelfish.desktop and
 // its icon). Then it opens from the menu like any app, no terminal. Once added,
 // each start keeps the entry pointing at this AppImage, in case it was moved.
-async function offerAppMenu() {
+// The question is a message inside the window (app.js asks app-menu:offer):
+// it used to be a box before the window, so the first thing anyone saw,
+// including the AppImage catalog's screenshot, was that grey box.
+function appMenu() {
   const image = process.env.APPIMAGE;
   const home = process.env.HOME;
-  if (process.platform !== 'linux' || !image || !home) return;
+  if (process.platform !== 'linux' || !image || !home) return null;
   const share = process.env.XDG_DATA_HOME || path.join(home, '.local', 'share');
   const entry = path.join(share, 'applications', 'shelfish.desktop');
   const iconFile = path.join(share, 'icons', 'hicolor', '512x512', 'apps', 'shelfish.png');
@@ -320,27 +323,18 @@ async function offerAppMenu() {
       '',
     ].join('\n'));
   };
+  const added = () => fs.existsSync(entry);
+  const current = () => fs.readFileSync(entry, 'utf8').includes(`"${image.replace(/(["`$\\])/g, '\\$1')}"`);
+  return { add, added, current };
+}
+
+// At start: an entry already added follows this AppImage if it was moved.
+function keepAppMenu() {
+  const menu = appMenu();
   try {
-    if (fs.existsSync(entry)) {
-      if (!fs.readFileSync(entry, 'utf8').includes(`"${image.replace(/(["`$\\])/g, '\\$1')}"`)) add();
-      return;
-    }
-    if (store.getAll().settings.appMenuAsked) return;
-    store.setSetting('appMenuAsked', true);
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'question',
-      buttons: [t('main.appMenuAdd'), t('main.notNow')],
-      defaultId: 0,
-      cancelId: 1,
-      message: t('main.appMenuAsk'),
-      detail: t('main.appMenuDetail'),
-    });
-    if (response !== 0) return;
-    add();
-    send('notice', t('main.appMenuDone'));
+    if (menu && menu.added() && !menu.current()) menu.add();
   } catch (err) {
     log.error('app menu', err); // text-ok: the log
-    send('notice', t('main.appMenuFailed'));
   }
 }
 
@@ -823,6 +817,26 @@ function registerHandlers() {
     }
   });
   handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
+
+  // Linux AppImage, first start: should the window offer the app menu? Asked
+  // once only (answered or not), and never when the entry is already there.
+  handle('app-menu:offer', () => {
+    const menu = appMenu();
+    if (!menu || menu.added() || store.getAll().settings.appMenuAsked) return false;
+    store.setSetting('appMenuAsked', true);
+    return true;
+  });
+  handle('app-menu:add', () => {
+    const menu = appMenu();
+    if (!menu) return false;
+    try {
+      menu.add();
+      return true;
+    } catch (err) {
+      log.error('app menu', err); // text-ok: the log
+      return false;
+    }
+  });
   handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.

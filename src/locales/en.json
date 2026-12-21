@@ -1005,10 +1005,8 @@
   "main": {
     "testNoUpdate": "This is Shelfish Test, a copy for trying things out: it does not update.",
     "appMenuAdd": "Add to app menu",
-    "notNow": "Not now",
-    "appMenuAsk": "Add Shelfish to your app menu?",
-    "appMenuDetail": "Then you open it from the menu like any other app, without the terminal. The menu points at this file, so keep Shelfish.AppImage where it is.",
-    "appMenuDone": "Shelfish is in your app menu now.",
+    "appMenuAsk": "Add Shelfish to your app menu? Then you open it from the menu like any other app, without the terminal.",
+    "appMenuDone": "Shelfish is in your app menu now. Keep Shelfish.AppImage where it is: the menu opens that file.",
     "appMenuFailed": "Shelfish couldn't add itself to the app menu.",
     "deleteTitle": "Delete for good",
     "deleteOne": "Delete \"{title}\" for good?",
