@@ -658,8 +658,11 @@ version may come later.
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
   and GitHub for updates (every few hours, nothing about you is sent; Update
   now downloads the installer from GitHub).
-- Report a problem copies a few lines (version, Windows version, recent
-  errors) for you to paste; Shelfish never sends them itself.
+- Report a problem sends nothing until you press Send. Then your words,
+  the version and your system become a public GitHub issue (through a small
+  report service, `server/report`); the error log only if you tick it, after
+  you've seen it. An email you leave stays private. Nothing from your shelf
+  is sent. "Report on GitHub instead" lets you paste it there yourself.
 
 ## For developers
 
@@ -711,13 +714,15 @@ src/renderer/
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
   settings.js         the Backups window: backup folder, Google Drive
-  about.js            About, What's new, updates, Report a problem
+  about.js            About, What's new, updates
+  report.js           Report a problem (sent to server/report)
   welcome.js          the welcome cards (How Shelfish works)
   hints.js            one-time hint bubbles
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
   styles.css          the whole look (light and dark)
   art/, fonts/        illustrations (shrunk), Archivo and Outfit
+server/report/         the report service (a Cloudflare Worker) and how to set it up
 build/                icon and full-size illustrations
 scripts/              build-assets.js, make-icon.js, shots.js (screenshot walk)
 docs/screenshots/     the pictures in this README

@@ -610,7 +610,7 @@ document.addEventListener('click', async (event) => {
       case 'language':
         return openLanguages();
       case 'report':
-        return toast(await startReport());
+        return reportProblem();
     }
   } catch (err) {
     toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); // text-ok: Electron's wording, removed

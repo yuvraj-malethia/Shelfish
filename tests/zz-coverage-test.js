@@ -29,7 +29,7 @@ all(/data-action="([a-z0-9-]+)"/g, (v) => `action:${v}`);
 all(/flags\([^,]+,[^,]+,\s*'([a-z-]+)'\)/g, (v) => `action:${v}`); // Reading and book page tabs
 all(/act\('([a-z-]+)'\)/g, (v) => `action:bp-${v}`); // the Book page's cover/size/colour card...
 all(/act\('([a-z-]+)'\)/g, (v) => `ed:${v}`); // ...and the same fields in Edit
-const PREFIX = { ed: 'ed', about: 'about', trash: 'trash', wel: 'wel', imp: 'imp', set: 'set', keys: 'keys', 'cat-ed': 'cats', view: 'viewer', bulk: 'bulk', menu: 'menu' };
+const PREFIX = { ed: 'ed', about: 'about', trash: 'trash', wel: 'wel', imp: 'imp', set: 'set', keys: 'keys', 'cat-ed': 'cats', view: 'viewer', bulk: 'bulk', menu: 'menu', report: 'report' };
 for (const [attr, prefix] of Object.entries(PREFIX)) {
   all(new RegExp(`data-${attr}="([a-z0-9-]+)"`, 'g'), (v) => `${prefix}:${v}`);
 }

@@ -129,6 +129,11 @@ async function aboutClick(event) {
     return shelf.openLink(url);
   }
   if (action === 'report') {
+    // With the report service: its own window. Without it: GitHub's form.
+    if ((await shelf.reportGet()).available) {
+      $('#about').close();
+      return reportProblem();
+    }
     about.state = `${icon('clipboard')}${await startReport()}`;
     showAboutState();
   }
@@ -144,7 +149,7 @@ function offerReport() {
   errorOffered = true;
   toast(t('about.wentWrong'), {
     label: t('about.reportIt'),
-    run: async () => toast(await startReport()),
+    run: () => reportProblem(),
   });
 }
 // Not every console error is a bug: a lost network is normal, and the
@@ -159,8 +164,10 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 shelf.onAppError(offerReport);
 
-// Report a problem (the ... menu and About): copies the details (version,
-// system, recent errors) and opens the problem form. Returns what to tell you.
+// Report a problem on GitHub: copies the details (version, system, recent
+// errors) and opens GitHub's problem form. Returns what to tell you. Used when
+// the in-app report (report.js) isn't set up, can't be reached, or you pick
+// "Report on GitHub instead".
 async function startReport() {
   const { url } = await shelf.reportProblem();
   if (url) shelf.openLink(url);

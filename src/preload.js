@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('shelf', {
   onUpdateProgress: (fn) => ipcRenderer.on('update:progress', (_e, p) => fn(p)),
   openLog: call('log:open'),
   reportProblem: call('problem:report'),
+  reportGet: call('report:get'),
+  sendReport: call('report:send'),
   ideaUrl: call('idea:url'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, info) => fn(info)),
   onNotice: (fn) => ipcRenderer.on('notice', (_e, text) => fn(text)),

@@ -10,6 +10,7 @@
     "about": "About Shelfish",
     "import": "Import bookmarks",
     "trash": "Trash",
+    "report": "Report a problem",
     "keys": "Keyboard shortcuts",
     "dropHint": "Drop it to add it to your shelf",
     "more": "More",
@@ -495,6 +496,38 @@
     "3.1.2": [
       "Pasting a link into Title by mistake no longer hides the page's real title: it fills in by itself."
     ]
+  },
+  "report": {
+    "title": "Report a problem",
+    "intro": "Tell us what went wrong. Every report is read.",
+    "what": "What went wrong?",
+    "whatHint": "A short title, e.g. The Library is empty after an update",
+    "happened": "What happened?",
+    "happenedHint": "What you did, what you expected, and what happened instead.",
+    "email": "Your email (optional)",
+    "emailHint": "Only if you want an answer. Never made public.",
+    "badEmail": "That email doesn't look right. Leave it empty if you don't want an answer.",
+    "addLog": "Add the error log (shown below, nothing else)",
+    "public": "Your report becomes a public issue on Shelfish's GitHub page, so anyone can follow it. Your email is not shown there. Nothing from your shelf is sent.",
+    "github": "Report on GitHub instead",
+    "githubShort": "Use GitHub",
+    "send": "Send",
+    "sending": "Sending...",
+    "count": "{n} / {max}",
+    "sent": "Sent: report #{number}",
+    "thanks": "Thank you. You can follow it and see the answer on its page.",
+    "thanksEmail": "Thank you. You can follow it and see the answer on its page. If there's a question, we'll write to {email}.",
+    "follow": "Follow it",
+    "failed": "Couldn't send it",
+    "edit": "Edit",
+    "retry": "Try again",
+    "why": {
+      "offline": "You seem to be offline. What you wrote is kept: try again in a moment, or report it on GitHub instead.",
+      "busy": "The report service is busy right now. What you wrote is kept: try again in a moment, or report it on GitHub instead.",
+      "limit": "Only a few reports a day can be sent from one connection, and that's reached for today. What you wrote is kept: try again tomorrow, or report it on GitHub instead.",
+      "off": "Reports from inside Shelfish are switched off right now. What you wrote is kept: please report it on GitHub instead.",
+      "bad": "The report couldn't be sent as it is. Check the title and the text, or report it on GitHub instead."
+    }
   },
   "about": {
     "seePage": "see the release page",

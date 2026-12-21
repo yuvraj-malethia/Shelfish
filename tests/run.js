@@ -63,7 +63,9 @@ for (const test of tests) {
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
       // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
-      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage },
+      // SHELF_REPORT_URL off: no report service, so Report a problem uses GitHub's
+      // form (report-test.js sets its own fake service).
+      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage, SHELF_REPORT_URL: 'off' },
       encoding: 'utf8',
       timeout: 300000,
     });

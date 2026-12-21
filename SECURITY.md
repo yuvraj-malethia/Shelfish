@@ -5,6 +5,8 @@ file to run code or read files it
 shouldn't), please don't open a public issue. Use GitHub's private report
 instead: the **Security** tab of this repository, then **Report a
 vulnerability**. You'll get an answer within a week.
+Report a problem inside the app makes a public issue, so please don't use it
+for security problems either.
 
 What Shelfish does to stay safe:
 
@@ -17,6 +19,10 @@ What Shelfish does to stay safe:
   Node.js, ignores NODE_OPTIONS and debugging switches, and only loads its own
   checked app package.
 - Links always open in your browser, never inside the app.
+- Report a problem sends nothing until you press Send, and never anything from
+  your shelf. The key that posts the GitHub issue lives only in the report
+  service (`server/report`), never in the app, and the service refuses
+  anything that isn't a short report and limits how many one connection sends.
 - Attached files that could run a program (.exe, .bat, .lnk, ...) are only
   shown in their folder, never opened.
 - Sign in with Google (Drive backups) asks only for `drive.file`: Shelfish

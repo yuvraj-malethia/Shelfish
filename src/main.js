@@ -15,6 +15,13 @@ const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
+
+// Report a problem from inside the app: reports go to Shelfish's own small
+// service (server/report/worker.mjs on Cloudflare), which posts them as GitHub
+// issues. Empty = not set up yet: Report a problem then copies the details and
+// opens GitHub's form, as before. SHELF_REPORT_URL replaces it in tests
+// ("off" = none).
+const REPORT_URL = '';
 const i18n = require('./renderer/i18n.js');
 
 // Words in the user's language (src/locales/<language>.json): the one chosen
@@ -765,6 +772,55 @@ function registerHandlers() {
     const report = `${log.about(pkg.version)}\n\nRecent log:\n${log.recent(60) || '(empty)'}`; // text-ok: the report is read by the developer
     await clipboard.writeText(report); // async in Electron 45
     return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
+  });
+  // The in-app report window. The log it shows is the exact text that is sent
+  // when the tick box is on (the user's home folder is replaced by ~).
+  let reportLog = '';
+  let reportSending = false;
+  const reportUrl = () => {
+    const env = process.env.SHELF_REPORT_URL;
+    const url = env === undefined ? REPORT_URL : env;
+    return url && url !== 'off' ? url : '';
+  };
+  handle('report:get', () => {
+    const home = require('os').homedir();
+    reportLog = `${log.about(pkg.version)}\n\n${log.recent(40) || '(empty)'}`.split(home).join('~'); // text-ok: the report is read by the developer
+    return { available: Boolean(reportUrl()), log: reportLog };
+  });
+  handle('report:send', async (_e, input) => {
+    const url = reportUrl();
+    if (!url) return { ok: false, why: 'off' };
+    if (reportSending) return { ok: false, why: 'busy' };
+    const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const report = {
+      app: 'shelfish',
+      version: pkg.version,
+      system: log.about(pkg.version).split('\n')[1] || '',
+      title: text(input && input.title, 120),
+      body: text(input && input.body, 4000),
+      email: text(input && input.email, 200),
+      log: input && input.withLog ? reportLog.slice(-8000) : '',
+    };
+    if (!report.title || !report.body) return { ok: false, why: 'bad' };
+    reportSending = true;
+    try {
+      const res = await net.fetch(`${url.replace(/\/+$/, '')}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Shelfish' }, // text-ok: a header
+        body: JSON.stringify(report),
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Number.isInteger(data.number) && /^https:\/\/github\.com\//.test(String(data.url))) return { ok: true, number: data.number, url: data.url };
+      const why = { 429: 'limit', 503: 'off', 400: 'bad', 413: 'bad' }[res.status] || 'busy';
+      log.error('report', `Report not sent: ${res.status} ${data.error || ''}`); // text-ok: the log
+      return { ok: false, why };
+    } catch (err) {
+      log.error('report', `Report not sent: ${err.message}`); // text-ok: the log
+      return { ok: false, why: 'offline' };
+    } finally {
+      reportSending = false;
+    }
   });
   handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
   handle('clipboard:url', () => clipboardUrl());
