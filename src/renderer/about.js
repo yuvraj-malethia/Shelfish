@@ -123,6 +123,11 @@ async function aboutClick(event) {
   if (action === 'install') return installUpdate();
   if (action === 'download') return shelf.openLink(event.target.closest('[data-url]').dataset.url);
   if (action === 'idea') {
+    // With the message service: its own window. Without it: GitHub's form.
+    if ((await shelf.reportGet()).available) {
+      $('#about').close();
+      return suggestIdea();
+    }
     const url = await shelf.ideaUrl();
     about.state = `${icon('bulb')}${t('about.ideaOpens')}`;
     showAboutState();

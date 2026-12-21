@@ -128,6 +128,7 @@ function renderHome(root) {
           <div class="time-grid">${TIME_TILES.map(timeTile).join('')}</div>
         </aside>
       </div>
+      ${feedbackCard()}
       ${inboxRow()}
       ${toSortRow()}
       ${rows(item)}

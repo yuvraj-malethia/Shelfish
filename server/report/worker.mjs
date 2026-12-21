@@ -1,26 +1,30 @@
-// Shelfish report service: a small Cloudflare Worker (free plan).
+// Shelfish message service: a small Cloudflare Worker (free plan).
 //
-// "Report a problem" inside Shelfish sends what the person wrote here. This
-// checks it, keeps spam out (a few reports a day per connection, size limits,
-// an off switch) and posts it as a GitHub issue through the GitHub App
-// "Shelfish Reports". The App's key is a Cloudflare secret: it is never in the
-// Shelfish app, where anyone could pull it out.
+// Report a problem, Suggest an idea and Tell us what you think inside
+// Shelfish send what the person wrote here. This checks it, keeps spam out
+// (a few messages a day per connection, size limits, an off switch) and posts
+// it as an issue in a PRIVATE repository (the inbox) through the GitHub App
+// "Shelfish Reports". The App's key is a Cloudflare secret: it is never in
+// the Shelfish app, where anyone could pull it out.
 //
-// The optional email is never put in the issue: it goes into a private list
-// (the REPORTS KV store, key "email:<issue number>") that only the owner of
-// the Cloudflare account can read.
+// The inbox is private, so an email left for an answer is written into the
+// issue. Only the repository's owner can read it.
 //
-// Settings (wrangler.toml and Cloudflare secrets, see README.md here):
+// Settings (Cloudflare variables and secrets, see README.md here):
 //   GITHUB_APP_ID   the App's number (not secret)
 //   GITHUB_APP_KEY  the App's private key, the whole .pem file (secret)
-//   REPO            owner/name of the repository the issues go to
-//   REPORTS         a KV namespace: daily counts and the private email list
-//   REPORTS_OFF     "1" turns reports off at once (Shelfish then offers GitHub)
+//   REPO            owner/name of the private inbox repository
+//   REPORTS         a KV namespace: the daily counts (a one-way hash, 2 days)
+//   REPORTS_OFF     "1" turns messages off at once (Shelfish then offers GitHub)
 
 export const LIMIT_PER_DAY = 5;
 export const MAX = { title: 120, body: 4000, email: 200, log: 8000, system: 120, request: 24000 };
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+// What kind of message it is. Each one is also the label on the issue, so the
+// inbox can be sorted. A message without a kind (an older Shelfish) is a problem.
+export const KINDS = ['problem', 'idea', 'feedback'];
+const HEADINGS = { problem: 'What happened', idea: 'The idea', feedback: 'What they think' };
 
 export default {
   fetch: (request, env) => handle(request, env),
@@ -60,18 +64,17 @@ export async function handle(request, env, { fetch: send = globalThis.fetch, now
     console.log('report failed:', String(err && err.message || err));
     return reply(502, { error: 'busy' });
   }
-  if (report.email) {
-    await env.REPORTS.put(`email:${issue.number}`, JSON.stringify({ email: report.email, at: new Date(now).toISOString() }));
-  }
   return reply(200, { number: issue.number, url: issue.html_url });
 }
 
-// The report as Shelfish sends it: { app, version, system, title, body, email?, log? }.
+// The report as Shelfish sends it: { app, kind?, version, system, title, body, email?, log? }.
 // Anything else, or too long, is refused.
 export function check(raw) {
   let d;
   try { d = JSON.parse(raw); } catch { return null; }
   if (!d || typeof d !== 'object' || d.app !== 'shelfish') return null;
+  const kind = d.kind === undefined ? 'problem' : d.kind;
+  if (!KINDS.includes(kind)) return null;
   const text = (v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '');
   const title = text(d.title).replace(/\s+/g, ' ');
   const body = text(d.body);
@@ -84,25 +87,26 @@ export function check(raw) {
   if (system.length > MAX.system) return null;
   if (email && (email.length > MAX.email || !EMAIL.test(email))) return null;
   if (log.length > MAX.log) return null;
-  return { title, body, version: d.version, system, email, log };
+  return { kind, title, body, version: d.version, system, email, log };
 }
 
 // What the issue says. People's words are quoted, and an @name in them can't
-// notify anyone on GitHub. The email is never part of it.
+// notify anyone on GitHub. The inbox repository is private, so an email left
+// for an answer is written in the issue (as code, so it can't notify anyone).
 export function issueText(r) {
   const quiet = (s) => s.replace(/@(?=[A-Za-z0-9-])/g, '@\u200b');
   const quote = (s) => quiet(s).split('\n').map((l) => `> ${l}`).join('\n');
   const parts = [
     `**Shelfish ${r.version}**${r.system ? ` on ${quiet(r.system)}` : ''}`,
     '',
-    '### What happened',
+    `### ${HEADINGS[r.kind] || HEADINGS.problem}`,
     '',
     quote(r.body),
   ];
   if (r.log) {
     parts.push('', '<details><summary>Error log</summary>', '', '```text', quiet(r.log).replace(/```/g, "'''"), '```', '', '</details>');
   }
-  parts.push('', `_Sent from inside Shelfish. ${r.email ? 'The sender left an email for an answer (kept private).' : 'No email left: answer here.'}_`);
+  parts.push('', r.email ? `**Answer to:** \`${r.email.replace(/`/g, '')}\`` : '_No email left, so no answer is expected._', '', '_Sent from inside Shelfish._');
   return { title: quiet(r.title), body: parts.join('\n') };
 }
 
@@ -134,7 +138,7 @@ async function createIssue(env, send, token, report) {
     headers: { ...headers(`token ${token}`), 'Content-Type': 'application/json' },
     body: JSON.stringify(labels ? { title, body, labels } : { title, body }),
   });
-  let res = await post(['from-app']);
+  let res = await post([report.kind, 'from-app']);
   if (res.status === 422) res = await post(null); // the label could not be used: post without it
   if (!res.ok) throw new Error(`issue ${res.status}`);
   const issue = await res.json();

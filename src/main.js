@@ -16,12 +16,12 @@ const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const pkg = require('../package.json');
 
-// Report a problem from inside the app: reports go to Shelfish's own small
-// service (server/report/worker.mjs on Cloudflare), which posts them as GitHub
-// issues. Empty = not set up yet: Report a problem then copies the details and
-// opens GitHub's form, as before. SHELF_REPORT_URL replaces it in tests
-// ("off" = none).
-const REPORT_URL = '';
+// Report a problem, Suggest an idea and Tell us what you think, from inside the
+// app: messages go to Shelfish's own small service (server/report/worker.mjs on
+// Cloudflare), which files them in a private inbox. Empty = no service: problems
+// and ideas then open GitHub's forms, and feedback isn't offered.
+// SHELF_REPORT_URL replaces it in tests ("off" = none).
+const REPORT_URL = 'https://shelfish-reports.shelfish-contact.workers.dev';
 const i18n = require('./renderer/i18n.js');
 
 // Words in the user's language (src/locales/<language>.json): the one chosen
@@ -483,6 +483,15 @@ function registerHandlers() {
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'feedback' && value && typeof value === 'object') {
+      // The Home card's answers (report.js): days, a count and a switch, nothing else.
+      const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+      store.setSetting('feedback', {
+        since: day(value.since), closedAt: day(value.closedAt), answered: day(value.answered),
+        closes: Number.isInteger(value.closes) && value.closes >= 0 && value.closes < 1000 ? value.closes : 0,
+        never: value.never === true,
+      });
+    }
     if (key === 'language' && (value === 'auto' || languages().some((l) => l.id === value))) {
       store.setSetting('language', value);
       useLanguage(value);
@@ -788,12 +797,13 @@ function registerHandlers() {
     const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
     const report = {
       app: 'shelfish',
+      kind: ['problem', 'idea', 'feedback'].includes(input && input.kind) ? input.kind : 'problem',
       version: pkg.version,
       system: log.about(pkg.version).split('\n')[1] || '',
       title: text(input && input.title, 120),
       body: text(input && input.body, 4000),
       email: text(input && input.email, 200),
-      log: input && input.withLog ? reportLog.slice(-8000) : '',
+      log: input && input.withLog && input.kind === 'problem' ? reportLog.slice(-8000) : '',
     };
     if (!report.title || !report.body) return { ok: false, why: 'bad' };
     reportSending = true;

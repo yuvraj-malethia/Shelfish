@@ -1378,6 +1378,22 @@ body { background: transparent; }
 .report-done.warn .big { color: var(--accent-text); }
 .report-done h3 { margin: 0; font-size: 30px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; }
 .report-done p { margin: 0; max-width: 420px; color: var(--ink-2); line-height: 1.5; }
+
+/* Tell us what you think: five faces, in its window and on the Home card */
+.faces { display: flex; flex-wrap: wrap; gap: 8px; }
+.faces button { width: 46px; height: 46px; border-radius: 12px; border: var(--bw) solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.faces.big button { width: 54px; height: 54px; }
+.faces button .i { width: 26px; height: 26px; }
+.faces.big button .i { width: 30px; height: 30px; }
+.faces button:hover { border-color: var(--line-strong); color: var(--ink); }
+.faces button.on { border-color: var(--accent); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.faces button[disabled] { opacity: 0.5; cursor: default; }
+.sheet.report .field > .faces { margin-top: 2px; }
+.fb-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 22px 0 0; padding: 14px 16px 14px 18px; border: var(--bw2) solid var(--frame); border-radius: var(--r); background: var(--surface); }
+.fb-card .fb-ic { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent-text); }
+.fb-card .fb-ic .i { width: 26px; height: 26px; }
+.fb-card h3 { flex: 1 1 220px; margin: 0; font-size: 24px; font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 1.05; }
+.fb-card.thanks .fb-ic { background: color-mix(in srgb, var(--teal) 16%, var(--surface)); color: var(--teal); }
 @media (prefers-color-scheme: light) {
   .sheet-foot { background: color-mix(in srgb, var(--place, var(--accent)) 5%, var(--surface)); }
 }

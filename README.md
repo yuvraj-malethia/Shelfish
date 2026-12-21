@@ -528,8 +528,14 @@ All in **Backups** (the ... menu).
 - **Hints**: a few small bubbles point at things the first time you meet
   them. Each one shows once, ever.
 - **The ... menu** in three groups: your shelf, your data, and help, with
-  **Report a problem** in orange. If something goes wrong in the app,
-  Shelfish offers to report it (once per start).
+  **Report a problem** in orange and **Tell us what you think** under it. If
+  something goes wrong in the app, Shelfish offers to report it (once per
+  start).
+- **Messages to the developer**: Report a problem, Suggest an idea (in About)
+  and Tell us what you think are small windows inside the app; no GitHub
+  account is needed. After a week of use, Home asks once "How is Shelfish
+  working for you?" with five faces: one tap is enough. Closing it brings it
+  back a week later; from the second time it also offers "Don't ask again".
 
   ![The ... menu](docs/screenshots/dark-menu.jpg)
 - **No emoji, no clutter**: one orange accent, condensed caps titles,
@@ -658,11 +664,13 @@ version may come later.
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
   and GitHub for updates (every few hours, nothing about you is sent; Update
   now downloads the installer from GitHub).
-- Report a problem sends nothing until you press Send. Then your words,
-  the version and your system become a public GitHub issue (through a small
-  report service, `server/report`); the error log only if you tick it, after
-  you've seen it. An email you leave stays private. Nothing from your shelf
-  is sent. "Report on GitHub instead" lets you paste it there yourself.
+- Report a problem, Suggest an idea and Tell us what you think send nothing
+  until you press Send (or tap a face on the Home card). Then your words, the
+  version and your system go through a small message service
+  (`server/report`) into a private inbox only the developer can read; the
+  error log only if you tick it, after you've seen it. An email you leave is
+  only used to answer you. Nothing from your shelf is sent. "Report on GitHub
+  instead" lets you post a problem or an idea publicly yourself.
 
 ## For developers
 
@@ -715,14 +723,15 @@ src/renderer/
   trash.js            the Trash: delete with Undo, restore, delete for good
   settings.js         the Backups window: backup folder, Google Drive
   about.js            About, What's new, updates
-  report.js           Report a problem (sent to server/report)
+  report.js           Report a problem, Suggest an idea, Tell us what you think
+                      (sent to server/report), and the feedback card on Home
   welcome.js          the welcome cards (How Shelfish works)
   hints.js            one-time hint bubbles
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
   styles.css          the whole look (light and dark)
   art/, fonts/        illustrations (shrunk), Archivo and Outfit
-server/report/         the report service (a Cloudflare Worker) and how to set it up
+server/report/         the message service (a Cloudflare Worker) and how to set it up
 build/                icon and full-size illustrations
 scripts/              build-assets.js, make-icon.js, shots.js (screenshot walk)
 docs/screenshots/     the pictures in this README
@@ -870,8 +879,8 @@ ones I know about. If you find another, please
 
 ## Contributing
 
-Bug reports and ideas are welcome: use Report a problem in the app, or the
-issue forms on GitHub. Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md):
+Bug reports and ideas are welcome: use Report a problem or Suggest an idea in
+the app (private), or the issue forms on GitHub (public). Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md):
 open an issue first, and on your first pull request a bot asks you to sign the
 [Contributor License Agreement](CLA.md) with one comment.
 

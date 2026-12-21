@@ -508,26 +508,54 @@
     "emailHint": "Only if you want an answer. Never made public.",
     "badEmail": "That email doesn't look right. Leave it empty if you don't want an answer.",
     "addLog": "Add the error log (shown below, nothing else)",
-    "public": "Your report becomes a public issue on Shelfish's GitHub page, so anyone can follow it. Your email is not shown there. Nothing from your shelf is sent.",
     "github": "Report on GitHub instead",
     "githubShort": "Use GitHub",
     "send": "Send",
     "sending": "Sending...",
     "count": "{n} / {max}",
-    "sent": "Sent: report #{number}",
-    "thanks": "Thank you. You can follow it and see the answer on its page.",
-    "thanksEmail": "Thank you. You can follow it and see the answer on its page. If there's a question, we'll write to {email}.",
-    "follow": "Follow it",
+    "sent": "Sent. Thank you!",
+    "thanks": "Every message is read, and it helps make Shelfish better.",
+    "thanksEmail": "Every message is read. If there's a question, the answer goes to {email}.",
     "failed": "Couldn't send it",
     "edit": "Edit",
     "retry": "Try again",
     "why": {
-      "offline": "You seem to be offline. What you wrote is kept: try again in a moment, or report it on GitHub instead.",
-      "busy": "The report service is busy right now. What you wrote is kept: try again in a moment, or report it on GitHub instead.",
-      "limit": "Only a few reports a day can be sent from one connection, and that's reached for today. What you wrote is kept: try again tomorrow, or report it on GitHub instead.",
-      "off": "Reports from inside Shelfish are switched off right now. What you wrote is kept: please report it on GitHub instead.",
-      "bad": "The report couldn't be sent as it is. Check the title and the text, or report it on GitHub instead."
-    }
+      "offline": "You seem to be offline. What you wrote is kept: try again in a moment.",
+      "busy": "The message service is busy right now. What you wrote is kept: try again in a moment.",
+      "limit": "Only a few messages a day can be sent from one connection, and that's reached for today. What you wrote is kept: try again tomorrow.",
+      "off": "Messages from inside Shelfish are switched off right now. What you wrote is kept.",
+      "bad": "This couldn't be sent as it is. Check what you wrote and try again."
+    },
+    "private": "Only the Shelfish developer reads this. Your email is only used to answer you. Nothing from your shelf is sent."
+  },
+  "idea": {
+    "title": "Suggest an idea",
+    "intro": "What would make Shelfish better for you? Every idea is read.",
+    "what": "Your idea",
+    "whatHint": "A short title, e.g. Sort the Library by colour",
+    "more": "Tell us more (optional)",
+    "moreHint": "How you would use it, or what bothers you today."
+  },
+  "feedback": {
+    "title": "Tell us what you think",
+    "intro": "A few words help a lot, but a face is enough.",
+    "how": "How is Shelfish working for you?",
+    "better": "What would make it better? (optional)",
+    "betterHint": "Anything: what you like, what you miss, what gets in the way.",
+    "faces": {
+      "1": "Not for me",
+      "2": "Not great",
+      "3": "It's OK",
+      "4": "I like it",
+      "5": "I love it"
+    },
+    "thanksCard": "Thank you! Want to tell us more?",
+    "more": "Tell us more",
+    "notNow": "Not now",
+    "never": "Don't ask again",
+    "cardFailed": "Couldn't send it right now. Please try again in a moment.",
+    "cardLimit": "Couldn't send it today: try again tomorrow.",
+    "neverToast": "It won't ask again. Tell us what you think stays in the ... menu."
   },
   "about": {
     "seePage": "see the release page",
@@ -614,7 +642,8 @@
     "examples": "Remove the examples",
     "hideHidden": "Hide hidden categories",
     "showHidden": "Show hidden categories",
-    "language": "Language: {name}"
+    "language": "Language: {name}",
+    "feedback": "Tell us what you think"
   },
   "theme": {
     "system": "Auto",

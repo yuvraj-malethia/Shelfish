@@ -119,6 +119,14 @@ const ICONS = {
   info: ['info', 'bold'],
   bug: ['bug', 'bold'],
   sparkle: ['sparkle', 'bold'],
+  // Messages from inside the app: the private note, the feedback card and its five faces
+  lock: ['lock-simple', 'bold'],
+  chat: ['chat-circle', 'bold'],
+  'face-1': ['smiley-sad', 'bold'],
+  'face-2': ['smiley-nervous', 'bold'],
+  'face-3': ['smiley-meh', 'bold'],
+  'face-4': ['smiley', 'bold'],
+  'face-5': ['smiley-wink', 'bold'],
 };
 
 function buildIcons() {

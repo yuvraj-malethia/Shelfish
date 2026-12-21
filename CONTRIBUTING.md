@@ -4,9 +4,11 @@ Thank you for wanting to help.
 
 ## Found a bug, or have an idea?
 
-- Something broken: [Report a problem](https://github.com/yuvraj-malethia/Shelfish/issues/new?template=problem.yml)
-  (in the app: the ... menu, Report a problem, which copies the details for you).
-- An idea: [Suggest an idea](https://github.com/yuvraj-malethia/Shelfish/issues/new?template=idea.yml).
+- Something broken: in the app, the ... menu, **Report a problem** (sent
+  privately, no GitHub account needed), or publicly on GitHub:
+  [Report a problem](https://github.com/yuvraj-malethia/Shelfish/issues/new?template=problem.yml).
+- An idea: in the app, About, **Suggest an idea**, or publicly on GitHub:
+  [Suggest an idea](https://github.com/yuvraj-malethia/Shelfish/issues/new?template=idea.yml).
 
 ## Want to change the code?
 

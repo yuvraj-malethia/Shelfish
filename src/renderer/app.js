@@ -271,6 +271,10 @@ document.addEventListener('click', (event) => {
     case 'change-cover': return changeCover(id);
     case 'inbox-keep': return keepInbox();
     case 'sort-links': return openSorter();
+    case 'fb-face': return feedbackFace(Number(el.dataset.rate));
+    case 'fb-close': return feedbackClose();
+    case 'fb-never': return feedbackNever();
+    case 'fb-more': return feedbackMore();
     case 'library-look': return setLibrary('libraryLook', el.dataset.look);
     case 'library-view': return openLibraryView(el);
     case 'reading-tab':
@@ -460,6 +464,7 @@ const MENU = [
   ['welcome', 'bulb', t('menu.welcome')],
   ['keys', 'keyboard', t('menu.keys')],
   ['report', 'bug', t('menu.report')],
+  ['feedback', 'chat', t('menu.feedback')],
   ['about', 'info', t('menu.about')],
 ];
 
@@ -467,6 +472,7 @@ const THEMES = [['system', 'monitor', t('theme.system')], ['light', 'sun', t('th
 
 function menuRow([key, iconName, label]) {
   if (key === '-') return '<hr class="menu-sep">';
+  if (key === 'feedback' && !state.messagesOn) return ''; // needs the message service
   let extra = '';
   if (key === 'about' && state.update) extra = `<span class="count-chip update-chip">${t('menu.updateReady')}</span>`;
   if (key === 'trash' && state.data.trash && state.data.trash.length) extra = `<span class="count-chip">${state.data.trash.length}</span>`;
@@ -611,6 +617,8 @@ document.addEventListener('click', async (event) => {
         return openLanguages();
       case 'report':
         return reportProblem();
+      case 'feedback':
+        return tellUsWhatYouThink();
     }
   } catch (err) {
     toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); // text-ok: Electron's wording, removed
@@ -683,6 +691,7 @@ async function init() {
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();
+  messagesSetup();
   // A shelf saved by a newer Shelfish is opened read-only (store.js): say so
   // until it's closed, so nobody thinks their changes are being kept.
   if ((await shelf.aboutGet()).readOnly) {

@@ -74,15 +74,16 @@ const check = (name, ok, detail = '') => {
   check('the issue has the title and the person\'s words, quoted', issue.title === 'The + button does nothing' && issue.body.includes('> I press + on Berserk.') && issue.body.includes('> Nothing happens.'));
   check('it says the version and the system', issue.body.includes('**Shelfish 3.3.1** on Windows 10.0.26300 (x64)'));
   check('the error log is folded away in the issue', issue.body.includes('<details><summary>Error log</summary>') && issue.body.includes('ERROR [window] boom'));
-  check('it carries the from-app label', JSON.stringify(issue.labels) === '["from-app"]');
-  check('the email is NOT in the issue', !JSON.stringify(issue).includes('me@example.com'));
-  check('...it is kept in the private list under the issue number', JSON.parse(kv.get('email:12') || '{}').email === 'me@example.com');
+  check('a report with no kind (an older Shelfish) is a problem: labels problem + from-app', JSON.stringify(issue.labels) === '["problem","from-app"]' && issue.body.includes('### What happened'));
+  check('the email is in the private issue, as code (so it can be answered)', issue.body.includes('**Answer to:** `me@example.com`'));
+  check('...and is NOT kept anywhere else (no email list in Cloudflare)', ![...kv.keys()].some((k) => k.startsWith('email:')) && ![...kv.values()].some((v) => String(v).includes('me@example.com')));
+  check('no wording about public pages or answering on GitHub', !/answer here|follow it|public/i.test(issue.body));
   check('an @name in the words can\'t notify anyone on GitHub', !/@someone/.test(issue.body) && issue.body.includes('@\u200bsomeone'));
   check('the connection\'s address is not stored, only a hash', ![...kv.keys(), ...kv.values()].some((v) => String(v).includes('1.2.3.4')));
 
   // 2. Without an email or log.
   res = await send(report({ title: 'Second' }));
-  check('a report with no email and no log works too', res.status === 200 && !issues[1].body.includes('<details>') && issues[1].body.includes('No email left'));
+  check('a report with no email and no log works too', res.status === 200 && !issues[1].body.includes('<details>') && issues[1].body.includes('No email left, so no answer is expected'));
 
   // 3. Refused reports.
   const refused = async (label, data, opts) => { const r = await send(data, opts); check(label, r.status >= 400 && r.status < 500, r.status); };
@@ -98,7 +99,17 @@ const check = (name, ok, detail = '') => {
   await refused('a huge request is refused before it is read', null, { raw: 'x'.repeat(30000) });
   await refused('GET is not answered', null, { method: 'GET' });
   await refused('another path is not answered', report(), { where: '/other' });
+  await refused('a made-up kind is refused (nobody can invent labels)', report({ kind: 'bug' }));
+  await refused('a kind that is not a word is refused', report({ kind: ['idea'] }));
   check('none of those made an issue', issues.length === 2);
+
+  // 3b. Each kind gets its own label and heading (other connections, so the limit isn't touched).
+  for (const [kind, heading, ip] of [['problem', 'What happened', '7.7.7.1'], ['idea', 'The idea', '7.7.7.2'], ['feedback', 'What they think', '7.7.7.3']]) {
+    res = await send(report({ kind, title: `Kind ${kind}` }), { ip });
+    const it = issues.at(-1) || {};
+    check(`kind "${kind}": labels ${kind} + from-app, heading "${heading}"`, res.status === 200 && it.title === `Kind ${kind}` && JSON.stringify(it.labels) === JSON.stringify([kind, 'from-app']) && it.body.includes(`### ${heading}`), JSON.stringify(it.labels));
+  }
+  issues.splice(2);
 
   // 4. Five a day per connection.
   for (let i = 0; i < 3; i++) await send(report({ title: `More ${i}` }), { ip: '1.2.3.4' });
