@@ -99,7 +99,10 @@ const AUDIT = `(() => {
       const o = getComputedStyle(box);
       if (/(auto|scroll|hidden|clip)/.test(o.overflowY + o.overflowX)) {
         const q = box.getBoundingClientRect();
-        if (y < q.top || y > q.bottom || x < q.left || x > q.right) { clipped = true; break; }
+        // Within a pixel of a scroll box's edge counts as scrolled out of view:
+        // the browser rounds the point, and on Linux's wider fonts a tick box
+        // in About landed half a pixel above the edge and "hit" the footer.
+        if (y < q.top + 1 || y > q.bottom - 1 || x < q.left + 1 || x > q.right - 1) { clipped = true; break; }
       }
       box = box.parentElement;
     }

@@ -452,6 +452,11 @@
     "movedOne": "Moved to {category}."
   },
   "whatsNew": {
+    "3.3.0": [
+      "Shelfish is ready to speak other languages. When a translation arrives it follows your system's language, and you can pick another one in the ... menu.",
+      "The names under the dock buttons always stay on one line, and Backups has its own safe icon instead of the settings gear.",
+      "Linux: the AppImage is packed in a way more AppImage tools can open, so Shelfish can be listed in the AppImage catalog."
+    ],
     "3.2.0": [
       "A new look: softer, warmer colours in light mode, orange for what you pick, and a soft glow in the colour of where you are: the category on the Shelf, and on a book's page a colour from its cover. Dark mode glows too.",
       "From the next version on, Update now on Windows: the new version downloads, is checked against its fingerprint and installs by itself, then Shelfish opens again. No trip to GitHub.",

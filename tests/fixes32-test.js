@@ -97,8 +97,12 @@ app.on('browser-window-created', (_e, win) => {
       await wait(1500);
 
       // What's new.
+      // 3.2.0's own lines still mention these fixes; each newer version keeps to
+      // 1-4 short lines (the rule since 3.3.0: only big changes, no scrolling).
+      const old = await js(`WHATS_NEW['3.2.0'] || []`);
+      check("3.2.0's What's new mentions the Gallery search and the Trash", old.some((n) => n.includes('Gallery')) && old.some((n) => n.includes('Trash')));
       const notes = await js(`WHATS_NEW[${JSON.stringify(pkg.version)}] || []`);
-      check(`What's new has this version's lines (${pkg.version})`, notes.length >= 5 && notes.some((n) => n.includes('Gallery')) && notes.some((n) => n.includes('Trash')));
+      check(`What's new has 1-4 lines for this version (${pkg.version})`, notes.length >= 1 && notes.length <= 4);
 
       // Gallery search.
       await js(`state.readingKind = 'all'; state.readingTab = 'gallery'; go('reading')`); await wait(500);
