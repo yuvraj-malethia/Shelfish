@@ -73,7 +73,12 @@ for (const test of tests) {
     if (lines.some((l) => l.startsWith('FAIL') || /\b[1-9]\d* failed/.test(l))) failed += 1;
   } catch (err) {
     failed += 1;
-    console.log('FAIL the test crashed:', String(err.stdout || err.message).slice(-800));
+    // It exited with an error: show every check it printed (the FAIL lines
+    // say what broke), then the end of its output.
+    const out = String(err.stdout || '');
+    const lines = out.split('\n').filter((l) => /^(PASS|FAIL)|passed,/.test(l));
+    if (lines.length) console.log(lines.join('\n'));
+    console.log('FAIL the test exited with an error:', (out.slice(-800) || String(err.message)).trim());
   }
   fs.rmSync(dir, { recursive: true, force: true });
   // A test that forgot app.setPath('userData', SHELF_TEST_DIR) runs as plain
