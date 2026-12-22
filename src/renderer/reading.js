@@ -734,8 +734,12 @@ document.addEventListener('dragover', (event) => {
   // A stack in the bookcase grows upwards: the next book goes on top.
   const after = 'stack' in over.dataset ? event.clientY < box.top + box.height / 2
     : listView ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
+  const from = dragged.parentElement;
   over.parentElement.insertBefore(dragged, after ? over.nextSibling : over);
-  if (over.classList.contains('bk')) markCaseDrop(over, after);
+  if (over.classList.contains('bk')) {
+    standWhileDragging(over.parentElement); // the books slide aside to make room
+    if (from !== over.parentElement) standWhileDragging(from); // and close up where it left
+  }
 });
 
 document.addEventListener('dragend', async () => {

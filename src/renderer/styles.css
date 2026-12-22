@@ -598,7 +598,8 @@ kbd {
   opacity: 0; pointer-events: none; transition: opacity 0.15s;
 }
 .case-peek.on { opacity: 1; }
-.case-mark { position: absolute; z-index: 6; border-radius: 2px; background: var(--accent); pointer-events: none; }
+/* while a book is dragged, the books under the mouse stand up and slide aside */
+.case-dragging .bk { transition: left 0.15s, bottom 0.15s, transform 0.15s; }
 
 /* Gallery: masonry of pictures (Reading) and chapter groups (Book page) */
 .masonry { columns: 3 220px; column-gap: 12px; }

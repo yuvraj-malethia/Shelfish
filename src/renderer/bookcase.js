@@ -213,20 +213,20 @@ document.addEventListener('mouseover', placeCasePeek);
 document.addEventListener('focusin', placeCasePeek);
 document.addEventListener('dragstart', () => document.querySelector('.case-peek')?.classList.remove('on'));
 
-// While a book is dragged: a bar shows where it will go (the books themselves
-// only move once it's let go, when the shelf settles again).
-function markCaseDrop(over, after) {
-  const box = over.closest('.bookcase');
-  if (!box) return;
-  let mark = box.querySelector('.case-mark');
-  if (!mark) { mark = Object.assign(document.createElement('div'), { className: 'case-mark' }); box.append(mark); }
-  const b = over.getBoundingClientRect();
-  const c = box.getBoundingClientRect();
-  const x = b.left - c.left - box.clientLeft;
-  const y = b.top - c.top - box.clientTop;
-  Object.assign(mark.style, 'stack' in over.dataset
-    ? { left: `${x}px`, width: `${b.width}px`, height: '4px', top: `${after ? y - 6 : y + b.height + 2}px` }
-    : { top: `${y}px`, height: `${b.height}px`, width: '4px', left: `${after ? x + b.width + 1 : x - 5}px` });
+// While a book is dragged, the shelf under the mouse stands its books up
+// straight, side by side in the order on the page, and they slide aside to make
+// room for it (the dragged book, faded, is the gap). When it's let go the
+// bookcase is drawn again and the shelf settles with the physics.
+function standWhileDragging(shelfEl) {
+  if (!shelfEl || !shelfEl.classList.contains('case-shelf')) return;
+  shelfEl.closest('.bookcase').classList.add('case-dragging');
+  let x = 0;
+  for (const el of shelfEl.querySelectorAll(':scope > .bk')) {
+    el.classList.remove('flip');
+    delete el.dataset.stack;
+    Object.assign(el.style, { left: `${x.toFixed(1)}px`, bottom: '0px', transform: 'rotate(0deg)' });
+    x += el.offsetWidth + 0.3;
+  }
 }
 
 // The window got wider or narrower: other shelves.

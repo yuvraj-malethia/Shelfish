@@ -279,10 +279,12 @@ function habitsFrom(rand) {
 }
 
 // Does the shelf look like its name? Let books fall: something leans or lies.
-// Stacked: nothing tilted. Both: at rest, and nothing through anything else.
+// Stacked: nothing tilted (lying means within about 4 degrees of flat: 0.95
+// let a book rest 10 degrees off on a stack, about 1 shelf in 60). Both: at
+// rest, and nothing through anything else.
 function looksRight(look, s) {
   const tilt = s.placed.map((p) => Math.abs(Math.sin(p.body.rot)));
-  const right = look === 'fall' ? tilt.some((x) => x > 0.1) : tilt.every((x) => x < 0.05 || x > 0.95);
+  const right = look === 'fall' ? tilt.some((x) => x > 0.1) : tilt.every((x) => x < 0.05 || x > 0.998);
   return right && s.rest < 0.05 && s.overlap < 0.01;
 }
 

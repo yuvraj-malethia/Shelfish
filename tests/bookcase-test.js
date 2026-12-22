@@ -69,7 +69,7 @@ start('bookcase').then(async (t) => {
       await click('[data-action="library-view"]');
       await pick('Let books fall');
       const fall = await savedSoon((d) => d.settings.librarySpines === 'fall');
-      return [stand && upright && flat && noTilt && lying > 0 && fall, JSON.stringify({ stand, upright, flat, noTilt, lying, fall })];
+      return [stand && upright && flat && noTilt && lying > 0 && fall, JSON.stringify({ stand, upright, flat, noTilt, lying, fall, odd: st.filter((a) => !(a < 3 || (a > 87 && a < 93))) })];
     });
 
     await step(null, 'pointing at a book shows its cover beside it, on the shelf', async () => {
@@ -81,23 +81,34 @@ start('bookcase').then(async (t) => {
       return ok && placed;
     });
 
-    await step(null, 'dragging a book (Your order) moves it and the shelf settles again', async () => {
-      const order = () => js(`[...document.querySelectorAll('.bookcase .bk')].map((e) => e.dataset.id)`);
-      const before = await order();
-      await js(`(() => {
+    await step(null, 'while you drag, the books on that shelf stand up and slide aside to make room', async () => {
+      const got = await js(`(() => {
         const books = [...document.querySelectorAll('.bookcase .bk')];
-        const el = books[0]; const target = books[5]; const r = target.getBoundingClientRect();
+        const el = books[0]; const target = books[5]; const shelfEl = target.parentElement;
+        const before = target.style.left;
         el.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() }));
+        const r = target.getBoundingClientRect();
         target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: r.right - 1, clientY: r.top + r.height / 2, dataTransfer: new DataTransfer() }));
-        window.__mark = !!document.querySelector('.case-mark');
-        el.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
-        return 1;
+        const onShelf = [...shelfEl.querySelectorAll(':scope > .bk')];
+        const upright = onShelf.every((b) => b.style.transform === 'rotate(0deg)' && b.style.bottom === '0px');
+        const lefts = onShelf.map((b) => parseFloat(b.style.left));
+        const sideBySide = lefts.every((x, i) => i === 0 || x > lefts[i - 1]);
+        const gapAfterTarget = onShelf.indexOf(el) === onShelf.indexOf(target) + 1 && parseFloat(el.style.left) > parseFloat(target.style.left);
+        const moved = target.style.left !== before;
+        const noLine = !document.querySelector('.case-mark');
+        window.__drag = { el: el.dataset.id };
+        return { upright, sideBySide, gapAfterTarget, moved, noLine };
       })()`);
-      const mark = await js(`window.__mark`);
-      const moved = await savedSoon((d) => { const ids = d.items.filter((i) => i.kind).sort((a, b) => a.libraryOrder - b.libraryOrder).map((i) => i.id); return ids.indexOf(before[0]) === 5; });
+      return [Object.values(got).every(Boolean), JSON.stringify(got)];
+    });
+
+    await step(null, 'let go: the book stays in its new place and the shelf settles again', async () => {
+      const first = await js(`window.__drag.el`);
+      await js(`document.querySelector('.bookcase .bk[data-id="' + window.__drag.el + '"]').dispatchEvent(new DragEvent('dragend', { bubbles: true })); 1`);
+      const moved = await savedSoon((d) => { const ids = d.items.filter((i) => i.kind).sort((a, b) => a.libraryOrder - b.libraryOrder).map((i) => i.id); return ids.indexOf(first) === 5; });
       await until(ready, 20000);
-      const after = await order();
-      return [mark && moved && after.indexOf(before[0]) === 5, JSON.stringify({ mark, moved, at: after.indexOf(before[0]) })];
+      const after = await js(`({ at: [...document.querySelectorAll('.bookcase .bk')].map((e) => e.dataset.id).indexOf(${JSON.stringify(first)}), dragging: !!document.querySelector('.case-dragging'), tilted: [...document.querySelectorAll('.bookcase .bk')].some((e) => e.style.transform !== 'rotate(0deg)') })`);
+      return [moved && after.at === 5 && !after.dragging && after.tilted, JSON.stringify({ moved, ...after })];
     });
 
     await step(null, 'sorted (not Your order), books can\'t be dragged', async () => {
