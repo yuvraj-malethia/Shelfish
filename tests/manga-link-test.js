@@ -86,7 +86,29 @@ start('manga-link', {
       return [(at === '' || at === '0') && (await js('editor.item.kind')) === 'manga', `${at}`];
     });
 
+    await step(null, 'a code in a link (MangaDex style) is not a chapter', async () => {
+      await newFromLink('https://nopic.test/manga/chapter/32a51b2c-77/');
+      await wait(900);
+      const at = await field('at');
+      await newFromLink('https://nopic.test/manga/chapter/12345678-9d1e/');
+      await wait(900);
+      const long = await field('at');
+      return [(at === '' || at === '0') && (long === '' || long === '0'), `${at} / ${long}`];
+    });
+
+    await step(null, 'a corrected link replaces the chapter the first link gave', async () => {
+      await newFromLink('https://nopic.test/comic/wrong-chapter-12/');
+      await until(`$('#editor-form [name=at]')?.value === '12'`);
+      await t.retype('#editor-form [name=url]', 'https://nopic.test/comic/right-chapter-57/');
+      const moved = await until(`$('#editor-form [name=at]')?.value === '57'`);
+      await t.retype('#editor-form [name=url]', 'https://nopic.test/comic/right/');
+      const cleared = await until(`!$('#editor-form [name=at]')?.value || $('#editor-form [name=at]').value === '0'`);
+      return [moved && cleared, await field('at')];
+    });
+
     await step(null, 'a manga link with no chapter shows the tip', async () => {
+      await newFromLink('https://nopic.test/manga/12345/');
+      await wait(900);
       return [/no chapter number/.test(await note()), await note()];
     });
 

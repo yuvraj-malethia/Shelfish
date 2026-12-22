@@ -357,7 +357,11 @@ function openStore(dir, { appVersion = '' } = {}) {
         // yourself (Want to, Not now with pages read) is never overruled.
         const statusChosen = input.status !== undefined && input.status !== oldStatus;
         if (item.at > oldAt && ['want', 'owned'].includes(item.status) && !statusChosen) item.status = 'doing';
-        if (!isNew && item.at !== oldAt) addLog('progress', item.id, { value: item.at, delta: item.at - oldAt, unit: item.unit });
+        // A book already finished whose place fills in later (its page count
+        // arrived from the cover search after Paste your list) wasn't read
+        // today: only a change while you read it, or finishing it, is logged.
+        const stillDone = wasDone && item.status === 'done';
+        if (!isNew && item.at !== oldAt && !stillDone) addLog('progress', item.id, { value: item.at, delta: item.at - oldAt, unit: item.unit });
       }
 
       // The reading link follows your place: going from ch 216 to 217 turns

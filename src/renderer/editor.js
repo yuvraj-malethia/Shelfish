@@ -99,6 +99,7 @@ function openEditor(existing, prefill = {}) {
   } : {};
   const chosen = prefill.category && state.data.categories.some((c) => c.id === prefill.category) ? { category: prefill.category } : {};
   editor.item = existing ? structuredClone(existing) : blankDraft({ url: prefill.url || '', ...book, ...chosen });
+  editor.start = existing ? structuredClone(existing) : null; // to tell your changes from ones that arrive while open
   if (!editor.item.category) editor.item.category = state.data.categories[0].id;
   editor.touched = new Set(existing ? ['title', 'category', 'time'] : []);
   editor.finishNewCategory = null; // a name box left over from the last time this window was open
@@ -663,7 +664,8 @@ async function loadPreview(raw) {
 // The chapter a reading link points at: the number after "chapter" / "chap" /
 // "ch" in its path ("haikyuu-chapter-293", "/ch/12.5", "?chapter=4"). 0 when the
 // link doesn't say: a bare number could be a series id or a year, so it's
-// never guessed.
+// never guessed, and a code like "/chapter/32a51b2c" or "/chapter/12345678-9d1e"
+// (MangaDex) isn't a chapter: at most 5 digits, not glued to letters.
 function chapterInLink(url) {
   let u;
   try {
@@ -673,7 +675,7 @@ function chapterInLink(url) {
   }
   let tail = u.pathname + u.search + u.hash;
   try { tail = decodeURIComponent(tail); } catch { /* keep it as it is */ }
-  const found = [...tail.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d+(?:\.\d+)?)/g)];
+  const found = [...tail.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d{1,5}(?:\.\d+)?)(?![a-z\d])/g)];
   return found.length ? Number(found[found.length - 1][1]) : 0;
 }
 
@@ -694,6 +696,13 @@ function readLinkChapter(url) {
     setDraftField('kind', 'manga');
   }
   const chapter = chapterInLink(url);
+  // The place came from the link you had pasted before (not typed): a corrected
+  // link takes it back, and gives its own chapter if it has one.
+  if (editor.linkChapter && Number(it.at) === editor.linkChapter && !editor.touched.has('at')) {
+    it.at = 0;
+    const box = $('#editor-form [name=at]');
+    if (box) box.value = '';
+  }
   editor.linkChapter = 0;
   if (editor.isNew && it.kind && it.unit === 'chapter' && chapter && !editor.touched.has('at') && !(Number(it.at) > 0)
     && !(Number(it.total) && chapter > Number(it.total))) {
@@ -791,6 +800,15 @@ async function saveEditor() {
     return $('[name=title]').focus();
   }
   it.inbox = false; // you've looked at it now
+  // A cover search started before Edit opened (Paste your list) may have saved
+  // a cover, author or length meanwhile: a field you didn't change in Edit
+  // keeps what arrived, instead of the empty value Edit opened with.
+  const now = !editor.isNew && findItem(it.id);
+  if (now && editor.start) {
+    for (const key of ['image', 'author', 'total', 'unit', 'at', 'ongoing']) {
+      if (it[key] === editor.start[key] && now[key] !== editor.start[key]) it[key] = now[key];
+    }
+  }
   const saved = await shelf.saveItem(it);
   upsertItem(saved);
   if (saved.status === 'done') await syncLog();
