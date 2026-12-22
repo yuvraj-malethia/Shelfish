@@ -226,16 +226,20 @@ start('full-reading').then(async (t) => {
       const after = await js(`[...document.querySelectorAll('[data-action="book"][data-id]')].map((el) => el.dataset.id)`);
       return [ok && titles.join() === after.join(), 'the order on screen must stay as it was'];
     });
-    await step('action:library-view', 'View: piles on and off', async () => {
+    await step('action:library-view', 'View: how the books stand on the shelves', async () => {
       await click('[data-action="library-view"]');
       await pick('All standing');
-      const off = await savedSoon((d) => d.settings.libraryPiles === false);
+      const off = await savedSoon((d) => d.settings.librarySpines === 'stand' && d.settings.libraryPiles === false);
       await click('[data-action="library-view"]');
-      await pick('A few books lying flat');
-      return off && (await savedSoon((d) => d.settings.libraryPiles === true));
+      await pick('Stacked');
+      const flat = await savedSoon((d) => d.settings.librarySpines === 'flat');
+      await click('[data-action="library-view"]');
+      await pick('Let books fall');
+      return off && flat && (await savedSoon((d) => d.settings.librarySpines === 'fall' && d.settings.libraryPiles === true));
     });
     await step('action:book', 'a spine opens its book', async () => {
-      await click('.spine[data-id]', { index: 0 });
+      await until(`document.querySelector('.bookcase') && 'ready' in document.querySelector('.bookcase').dataset`, 20000);
+      await click('.bookcase .bk[data-id]', { index: 0 });
       const ok = await js(`state.view === 'book'`);
       return ok;
     });

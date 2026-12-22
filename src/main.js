@@ -292,13 +292,11 @@ function linuxIcon() {
   ].find((f) => f && fs.existsSync(f)) || '';
 }
 
-// Linux AppImage: it never installs itself, so the first time it offers to add
-// Shelfish to the app menu (~/.local/share/applications/shelfish.desktop and
-// its icon). Then it opens from the menu like any app, no terminal. Once added,
-// each start keeps the entry pointing at this AppImage, in case it was moved.
-// The question is a message inside the window (app.js asks app-menu:offer):
-// it used to be a box before the window, so the first thing anyone saw,
-// including the AppImage catalog's screenshot, was that grey box.
+// Linux AppImage: 3.1.1-3.3.0 offered to add Shelfish to the app menu
+// (~/.local/share/applications/shelfish.desktop and its icon). 3.4.0 no longer
+// asks: the AppImage catalog recommends leaving that to tools made for it
+// (Gear Lever, AppImageLauncher). An entry someone already added keeps
+// pointing at this AppImage at each start, in case it was moved.
 function appMenu() {
   const image = process.env.APPIMAGE;
   const home = process.env.HOME;
@@ -477,6 +475,8 @@ function registerHandlers() {
     if (key === 'librarySort' && LIBRARY_SORTS.includes(value)) store.setSetting('librarySort', value);
     if (key === 'libraryShow' && ['all', 'read', 'reading', 'unread'].includes(value)) store.setSetting('libraryShow', value);
     if (key === 'libraryPiles' && typeof value === 'boolean') store.setSetting('libraryPiles', value);
+    if (key === 'librarySpines' && ['fall', 'stand', 'flat'].includes(value)) store.setSetting('librarySpines', value);
+    if (key === 'bookcaseSeed' && typeof value === 'string' && /^[a-z0-9]{1,16}$/.test(value)) store.setSetting('bookcaseSeed', value);
     if (key === 'hintSeen' && typeof value === 'string' && /^[a-z-]{1,24}$/.test(value)) {
       const seen = store.getAll().settings.hints || [];
       if (!seen.includes(value) && seen.length < 50) store.setSetting('hints', [...seen, value]);
@@ -828,25 +828,6 @@ function registerHandlers() {
   });
   handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
 
-  // Linux AppImage, first start: should the window offer the app menu? Asked
-  // once only (answered or not), and never when the entry is already there.
-  handle('app-menu:offer', () => {
-    const menu = appMenu();
-    if (!menu || menu.added() || store.getAll().settings.appMenuAsked) return false;
-    store.setSetting('appMenuAsked', true);
-    return true;
-  });
-  handle('app-menu:add', () => {
-    const menu = appMenu();
-    if (!menu) return false;
-    try {
-      menu.add();
-      return true;
-    } catch (err) {
-      log.error('app menu', err); // text-ok: the log
-      return false;
-    }
-  });
   handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.

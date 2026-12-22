@@ -79,7 +79,10 @@ function renderReading(root) {
       </div>
       <div class="tabsheet">${body}</div>
     </section>`;
-  if (state.readingTab === 'library' && libraryLook() === 'spines') fillSpineColors(done);
+  if (state.readingTab === 'library' && libraryLook() === 'spines') {
+    fillBookcase(root);
+    fillSpineColors(done);
+  }
 }
 
 // Book sizes. Presets are common printed sizes in cm (height x width); a
@@ -284,7 +287,7 @@ function libraryView(items) {
     const sorted = sortLibrary(done, sort);
     shelves = look === 'shelf'
       ? `<div class="ledge one" ${mine ? 'data-reorder="libraryOrder"' : ''}>${sorted.map((item) => libraryBook(item, mine)).join('')}</div>`
-      : spinesView(sorted, mine, state.data.settings.libraryPiles !== false);
+      : bookcaseHTML(sorted, mine);
   }
   return `
     <div class="stat-row">${pills.join('')}<span class="spacer"></span>${tools}</div>
@@ -323,27 +326,10 @@ function libraryLabel(item) {
   return `<span class="muted">${t('library.upNext')}</span>`;
 }
 
-// --- Spines --------------------------------------------------------------------------
-// Height and thickness from the book's size (thickness a little wider than
-// life, so the title fits), painted in the colour down its cover's left edge
-// (worked out once, see fillSpineColors), or the colour you picked. Hover one:
-// it lifts and its cover shows beside it. With piles on (View menu), every
-// ninth place two books lie flat in a small pile.
-function spinesView(sorted, mine, piles) {
-  const out = [];
-  for (let i = 0; i < sorted.length; i++) {
-    if (piles && i % 9 === 6 && i + 1 < sorted.length) {
-      out.push(`<div class="pile">${sorted.slice(i, i + 2).map(flatBook).join('')}</div>`);
-      i += 1;
-    } else {
-      out.push(spineBook(sorted[i], mine));
-    }
-  }
-  return `<div class="spines" ${mine ? 'data-reorder="libraryOrder"' : ''}>${out.join('')}</div>`;
-}
-
-const spineWidth = (d) => Math.round(Math.min(64, Math.max(24, d * 13)));
-
+// --- Spines ----------------------------------------------------------------------
+// The bookcase itself is bookcase.js (the same as the phone's). A spine is
+// painted in the colour you picked, else the one down its cover's left edge
+// (worked out once, see fillSpineColors), else its category's.
 // The spine's colour (yours, else the cover's, else the category's) and the
 // ink with the most contrast on it: off-white or near-black, measured the
 // way readability is measured (WCAG contrast), not guessed.
@@ -363,37 +349,6 @@ function inkFor(hex) {
   const bg = lum(hex);
   return contrast(bg, lum('#f4f1ea')) >= contrast(bg, lum('#16161a')) ? '#f4f1ea' : '#16161a';
 }
-
-function spineBook(item, draggable) {
-  const { h, w, d } = bookBox(item);
-  return `
-    <button class="spine" style="${spineStyle(item)}; --h:${h * CM}px; --sw:${spineWidth(d)}px" data-action="book" data-id="${esc(item.id)}" ${draggable ? 'draggable="true"' : ''}
-      title="${bookTip(item, draggable)}">
-      <span class="spine-body"><span class="spine-title cond">${esc(item.title)}</span></span>
-      ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}
-    </button>`;
-}
-
-// A book lying on its side: as long as it is tall, as high as it is thick.
-function flatBook(item) {
-  const { h, d } = bookBox(item);
-  return `
-    <button class="lying" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
-      title="${bookTip(item, false)}"><span class="spine-title cond">${esc(item.title)}</span>
-      ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(bookBox(item).w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}</button>`;
-}
-
-// A spine's cover shows beside it; near the right end of a row there's no
-// room, so it shows on the left.
-function placePeek(event) {
-  const book = event.target.closest?.('.spine, .lying');
-  const peek = book && book.querySelector('.peek');
-  if (!peek) return;
-  const room = book.closest('.spines').getBoundingClientRect().right - book.getBoundingClientRect().right;
-  book.classList.toggle('peek-left', room < peek.offsetWidth + 12);
-}
-document.addEventListener('mouseover', placePeek);
-document.addEventListener('focusin', placePeek);
 
 // Spine colours come from the covers, worked out once in main.js (it reads the
 // picture) and saved on the book; a book shows its category colour until then.
@@ -433,12 +388,14 @@ function openLibraryView(anchor) {
     if (librarySort() !== 'mine') choices.push({ key: 'useOrder', value: true, label: t('library.menu.useOrder'), icon: 'drag' });
   }
   if (look === 'spines') {
-    const piles = state.data.settings.libraryPiles !== false;
-    choices.push({ heading: t('library.menu.piles') },
-      { key: 'libraryPiles', value: true, label: t('library.menu.flat'), on: piles },
-      { key: 'libraryPiles', value: false, label: t('library.menu.standing'), on: !piles });
+    choices.push({ heading: t('library.menu.spines') },
+      ...SPINE_LOOKS.map(([value, label]) => ({ key: 'librarySpines', value, label, on: value === spineLook() })));
   }
-  openPopover(anchor, choices, ({ key, value }) => (key === 'useOrder' ? useSortAsMine() : setLibrary(key, value)));
+  openPopover(anchor, choices, ({ key, value }) => {
+    if (key === 'useOrder') return useSortAsMine();
+    if (key === 'librarySpines') return setSpineLook(value);
+    return setLibrary(key, value);
+  });
 }
 
 // The books in the order you see (e.g. by Size) become Your order, so you
@@ -748,7 +705,7 @@ let draggedFrom = null; // the Library year it was on
 
 document.addEventListener('dragstart', (event) => {
   const card = event.target.closest?.('[data-reorder] > [data-id][draggable="true"]');
-  if (!card || event.target.closest('button:not(.book-cover):not(.faceout):not(.spine), input')) return;
+  if (!card || event.target.closest('button:not(.book-cover):not(.faceout):not(.bk), input')) return;
   draggedFrom = card.parentElement.dataset.year;
   dragged = card;
   event.dataTransfer.effectAllowed = 'move';
@@ -774,8 +731,11 @@ document.addEventListener('dragover', (event) => {
   if (!over || over === dragged || !sameShelves(dragged.parentElement, over.parentElement)) return;
   const box = over.getBoundingClientRect();
   const listView = dragged.parentElement.classList.contains('as-list');
-  const after = listView ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
+  // A stack in the bookcase grows upwards: the next book goes on top.
+  const after = 'stack' in over.dataset ? event.clientY < box.top + box.height / 2
+    : listView ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
   over.parentElement.insertBefore(dragged, after ? over.nextSibling : over);
+  if (over.classList.contains('bk')) markCaseDrop(over, after);
 });
 
 document.addEventListener('dragend', async () => {
@@ -800,7 +760,7 @@ document.addEventListener('dragend', async () => {
 // the same as choosing it under "Finished in" in Edit.
 async function dropInLibrary(card, year) {
   await saveLibraryOrder([...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id));
-  if (year === draggedFrom) return;
+  if (year === draggedFrom) return card.classList.contains('bk') ? render() : undefined; // the bookcase settles again
   const item = findItem(card.dataset.id);
   const before = item.doneYear || 0;
   const saved = await updateItem(item.id, { doneYear: year === EARLIER ? -1 : Number(year) });

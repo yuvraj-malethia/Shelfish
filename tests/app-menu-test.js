@@ -1,6 +1,7 @@
-// Linux AppImage: on first start Shelfish offers to add itself to the app menu,
-// as a message inside the window (not a box before it). Runs only on Linux (on
-// Windows it just says so). The "AppImage" is a fake path and the menu folder a
+// Linux AppImage: 3.4.0 no longer offers to add Shelfish to the app menu (the
+// AppImage catalog recommends leaving that to Gear Lever / AppImageLauncher).
+// An entry someone added with 3.1.1-3.3.0 still follows the AppImage if it moved.
+// Runs only on Linux. The "AppImage" is a fake path and the menu folder a
 // throwaway one (XDG_DATA_HOME), so no real menu is touched.
 const { app, dialog } = require('electron');
 const fs = require('fs');
@@ -18,6 +19,10 @@ const share = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-share-'));
 process.env.XDG_DATA_HOME = share;
 process.env.APPIMAGE = '/opt/My Apps/Shelfish.AppImage';
 app.setPath('userData', dir);
+const entry = path.join(share, 'applications', 'shelfish.desktop');
+// An entry from an older Shelfish, pointing at where the AppImage used to be.
+fs.mkdirSync(path.dirname(entry), { recursive: true });
+fs.writeFileSync(entry, '[Desktop Entry]\nType=Application\nName=Shelfish\nExec="/home/me/Old place/Shelfish.AppImage" %U\nTerminal=false\n');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0; let fail = 0;
 const check = (label, ok, extra = '') => { ok ? pass++ : fail++; console.log(ok ? 'PASS' : 'FAIL', label, extra); };
@@ -30,23 +35,13 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     try {
       const js = (code) => win.webContents.executeJavaScript(code);
-      const until = async (code, ms = 8000) => { for (let i = 0; i < ms / 100; i++) { if (await js(code)) return true; await wait(100); } return false; };
-      const entry = path.join(share, 'applications', 'shelfish.desktop');
-      const icon = path.join(share, 'icons', 'hicolor', '512x512', 'apps', 'shelfish.png');
-      const offer = `[...document.querySelectorAll('.toast')].find((el) => /app menu\\?/.test(el.textContent))`;
-      const shown = await until(`!!${offer}`);
-      check('the window shows a message offering the app menu', shown);
+      await wait(4000); // the old offer came 1.5 s after start
+      const toasts = await js(`[...document.querySelectorAll('.toast')].map((el) => el.textContent).join(' | ')`);
+      check('no message offers the app menu any more', !/app menu/i.test(toasts), toasts);
       check('no box pops up before or over the window', boxes.length === 0, boxes.join(' | '));
-      check('the message says how it helps', await js(`(${offer} || {}).textContent || ''`).then((x) => /without the terminal/.test(x)));
-      check('it remembers it asked', JSON.parse(fs.readFileSync(path.join(dir, 'shelf.json'), 'utf8')).settings.appMenuAsked === true);
-      check('asking again in the same run says no (asked once)', (await js(`shelf.appMenuOffer()`)) === false);
-      await js(`(${offer}).querySelector('button:not(.toast-x)').click()`);
-      check('Add to app menu says it is done', await until(`[...document.querySelectorAll('.toast')].some((el) => /in your app menu now/.test(el.textContent))`));
-      check('the menu entry is written', fs.existsSync(entry));
-      const text = fs.existsSync(entry) ? fs.readFileSync(entry, 'utf8') : '';
-      check('it opens this AppImage (a path with a space, quoted)', text.includes('Exec="/opt/My Apps/Shelfish.AppImage" %U'));
-      check('it has the Shelfish icon', fs.existsSync(icon) && text.includes(`Icon=${icon}`));
-      check('no terminal', text.includes('Terminal=false'));
+      check('the window has no way left to ask', await js(`typeof shelf.appMenuOffer === 'undefined' && typeof shelf.appMenuAdd === 'undefined'`));
+      const text = fs.readFileSync(entry, 'utf8');
+      check('an entry added by an older Shelfish follows the AppImage that moved', text.includes('Exec="/opt/My Apps/Shelfish.AppImage" %U'), text);
       check('the taskbar name matches the entry', process.env.CHROME_DESKTOP === 'shelfish.desktop');
     } catch (err) {
       fail++;

@@ -481,8 +481,7 @@
   "whatsNew": {
     "3.4.0": [
       "Click a day in the Log's calendar to see that day: what you read, saved, opened and finished hangs on a line at the time you did it. Go to a date opens any day.",
-      "Report a problem, Suggest an idea and Tell us what you think now send straight from inside Shelfish, privately. No GitHub account needed.",
-      "Linux: the question about adding Shelfish to your app menu is now a message inside the window."
+      "Report a problem, Suggest an idea and Tell us what you think now send straight from inside Shelfish, privately. No GitHub account needed."
     ],
     "3.3.0": [
       "Shelfish is ready to speak other languages. When a translation arrives it follows your system's language, and you can pick another one in the ... menu.",
@@ -985,10 +984,11 @@
     "menu": {
       "show": "Show",
       "order": "Order",
-      "piles": "Piles",
+      "spines": "On the shelves",
       "useOrder": "Make this my order",
-      "flat": "A few books lying flat",
-      "standing": "All standing"
+      "fall": "Let books fall",
+      "standing": "All standing",
+      "stacked": "Stacked"
     },
     "yourOrder": "This is your order now: drag books to adjust it.",
     "movedEarlier": "{title}: finished earlier.",
@@ -1067,10 +1067,6 @@
   },
   "main": {
     "testNoUpdate": "This is Shelfish Test, a copy for trying things out: it does not update.",
-    "appMenuAdd": "Add to app menu",
-    "appMenuAsk": "Add Shelfish to your app menu? Then you open it from the menu like any other app, without the terminal.",
-    "appMenuDone": "Shelfish is in your app menu now. Keep Shelfish.AppImage where it is: the menu opens that file.",
-    "appMenuFailed": "Shelfish couldn't add itself to the app menu.",
     "deleteTitle": "Delete for good",
     "deleteOne": "Delete \"{title}\" for good?",
     "deleteN": {

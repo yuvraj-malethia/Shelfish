@@ -707,9 +707,6 @@ async function init() {
   if ((await shelf.aboutGet()).readOnly) {
     toast(t('app.readOnly'), { label: t('about.check'), run: openAbout, stay: true });
   }
-  // Linux AppImage, first start: offer the app menu inside the window, once
-  // the window is up and nothing (the welcome) is open on top of it.
-  if (shelf.platform === 'linux') setTimeout(offerAppMenu, 1500);
   // The daily backup failed or hasn't run for a week: say so, once per start.
   setTimeout(async () => {
     const message = backupWarning(await shelf.backupStatus());
@@ -719,16 +716,6 @@ async function init() {
   setTimeout(async () => {
     if ((await shelf.googleStatus()).expired) toast(t('app.googleOut'), { label: t('backups.signInAgain'), run: openSettings });
   }, 30000);
-}
-
-async function offerAppMenu() {
-  if (document.querySelector('dialog[open]')) return setTimeout(offerAppMenu, 1000);
-  if (!(await shelf.appMenuOffer())) return;
-  toast(t('main.appMenuAsk'), {
-    label: t('main.appMenuAdd'),
-    stay: true, // kept until Add or its x (the x is "Not now")
-    run: async () => toast(await shelf.appMenuAdd() ? t('main.appMenuDone') : t('main.appMenuFailed')),
-  });
 }
 
 init();
