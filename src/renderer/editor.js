@@ -539,14 +539,19 @@ async function useCover(result, { auto = false } = {}) {
   const typing = auto && (editor.touched.has('total') || editor.touched.has('at') || ['total', 'at'].includes(document.activeElement?.name));
   it.image = result.thumb || result.image;
   if (!it.author && result.author) it.author = result.author;
+  if (typeof result.ongoing === 'boolean') it.ongoing = result.ongoing;
   // A total below your place is a series still running (or the wrong match): it must never move you back.
   if (!typing && !Number(it.total) && result.total && !(Number(it.at) > result.total)) {
     if (result.unit) it.unit = result.unit;
     it.total = result.total;
   }
   if (Number(it.total) && Number(it.at) > Number(it.total)) it.at = it.total;
+  const hadFocus = $('#editor').contains(document.activeElement);
   drawReadingField(); // also redraws Cover, size and colour
   updateEditorPreview();
+  // The cover you clicked was redrawn away: the cursor goes back to the cover
+  // search box, so Ctrl+Enter still saves.
+  if (hadFocus && !$('#editor').contains(document.activeElement)) $('#ed-cover-q')?.focus();
   const picked = it.image;
   const kept = await keepCover(result.image);
   if (editor.item === it && it.image === picked) {

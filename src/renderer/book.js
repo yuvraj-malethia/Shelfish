@@ -178,6 +178,7 @@ async function bookUseCover(result) {
   const item = findItem(state.bookId);
   const changes = { image: await keepCover(result.image) };
   if (!item.author && result.author) changes.author = result.author;
+  if (typeof result.ongoing === 'boolean') changes.ongoing = result.ongoing;
   // A count below your place is wrong for you (another series, an old count): never let it move you back.
   if (!item.total && result.total && result.total >= (item.at || 0)) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
   await updateItem(item.id, changes);

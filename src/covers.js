@@ -76,7 +76,7 @@ const ANILIST_QUERY = `query ($search: String) {
     media(search: $search, type: MANGA, sort: SEARCH_MATCH) {
       title { english romaji }
       coverImage { extraLarge large }
-      chapters volumes
+      chapters volumes format status
       startDate { year }
       staff(perPage: 1) { nodes { name { full } } }
     }
@@ -92,7 +92,12 @@ async function searchAniList(search) {
   });
   if (!res.ok) throw new Error(`AniList answered ${res.status}`); // text-ok: a service's name; the error is caught (no cover found)
   const { data } = await res.json();
-  return (data?.Page?.media || []).map((m) => ({
+  // The series itself first: a search for "Haikyuu!!" answers two one-shot
+  // stories (1 chapter each) before the 404-chapter series. One-shots and
+  // novels go last; otherwise AniList's own order stays.
+  const rank = (m) => (m.format === 'ONE_SHOT' ? 1 : m.format === 'NOVEL' ? 2 : 0);
+  const media = (data?.Page?.media || []).map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map(({ m }) => m);
+  return media.map((m) => ({
     title: m.title.english || m.title.romaji,
     year: m.startDate?.year || null,
     author: m.staff?.nodes?.[0]?.name?.full || '',
@@ -101,6 +106,8 @@ async function searchAniList(search) {
     // Series still running have no chapter count yet.
     total: m.chapters || m.volumes || 0,
     unit: m.chapters ? 'chapter' : m.volumes ? 'volume' : '',
+    // Still coming out (or on a break): only then does Shelfish say "still running".
+    ongoing: m.status === 'RELEASING' || m.status === 'HIATUS',
     source: 'AniList',
   }));
 }

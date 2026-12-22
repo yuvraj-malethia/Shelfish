@@ -273,11 +273,14 @@ function ribbon(item, cls = '') {
     <small>${unit}</small><b>${item.at || 0}</b></button>`;
 }
 
-// "ch 59 of 232", "ch 216, still running", "p. 180 of 456"
+// "ch 59 of 232", "ch 216, still running", "p. 180 of 456", "ch 293".
+// "Still running" only when the cover search said the series is still coming
+// out; with no length and no word on it, just the place.
 function placeText(item) {
   const unit = UNIT_SHORT[item.unit] || '';
   if (!item.at) return item.total ? t('place.total', { count: item.total, units: UNIT_WORDS[item.unit] }) : t('place.notStarted');
-  return item.total ? t('place.of', { unit, at: item.at, total: item.total }) : t('place.running', { unit, at: item.at });
+  if (item.total) return t('place.of', { unit, at: item.at, total: item.total });
+  return item.ongoing ? t('place.running', { unit, at: item.at }) : t('place.at', { unit, at: item.at });
 }
 
 // --- Cards -----------------------------------------------------------------

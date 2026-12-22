@@ -360,7 +360,8 @@
     "total": "{count} {units}",
     "notStarted": "Not started",
     "of": "{unit} {at} of {total}",
-    "running": "{unit} {at}, still running"
+    "running": "{unit} {at}, still running",
+    "at": "{unit} {at}"
   },
   "card": {
     "bumpTip": "Add one to your progress",

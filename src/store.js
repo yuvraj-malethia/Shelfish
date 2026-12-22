@@ -15,7 +15,7 @@ const { t } = require('./renderer/i18n.js');
 // is managed here.
 const EDITABLE = ['title', 'url', 'note', 'category', 'status', 'time', 'tags', 'progress', 'rating',
   'takeaway', 'image', 'icon', 'siteName', 'description', 'file', 'fileName', 'kind', 'unit', 'at', 'total', 'inbox',
-  'author', 'doneYear', 'later', 'size', 'color', 'toSort'];
+  'author', 'doneYear', 'later', 'size', 'color', 'toSort', 'ongoing'];
 const NOTE_KINDS = ['quote', 'favorite', 'note', 'panel'];
 // ref = Reference: a bookmark you keep, nothing to do; owned = On my shelf:
 // a book you have and haven't read (it only shows in the Library)
@@ -682,6 +682,7 @@ function clean(fields) {
   if ('time' in out && !['quick', 'medium', 'long'].includes(out.time)) out.time = 'quick';
   if ('rating' in out) out.rating = Math.max(0, Math.min(5, Number(out.rating) || 0));
   if ('inbox' in out) out.inbox = Boolean(out.inbox);
+  if ('ongoing' in out) out.ongoing = out.ongoing === true; // the cover search knows the series is still coming out
   if ('kind' in out && !KINDS.includes(out.kind)) out.kind = '';
   if ('unit' in out && !UNITS[out.unit]) out.unit = '';
   // Manga has half chapters (120.5), so one decimal place is kept.

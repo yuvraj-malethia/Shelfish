@@ -51,6 +51,17 @@ function answer(url, init = {}) {
   }
   if (u.hostname === 'graphql.anilist.co') {
     const search = (() => { try { return JSON.parse(init.body).variables.search; } catch { return 'manga'; } })();
+    // Like the real "Haikyuu!!": one-shot stories answer before the finished series.
+    // "... running" is a series still coming out (no chapter count yet).
+    const one = (title, extra) => ({ title: { english: title, romaji: '' }, coverImage: { extraLarge: `https://img.test/${encodeURIComponent(title)}.png`, large: `https://img.test/${encodeURIComponent(title)}-l.png` }, startDate: { year: 2012 }, staff: { nodes: [{ name: { full: 'Fake Mangaka' } }] }, ...extra });
+    if (/series/i.test(search)) {
+      return json({ data: { Page: { media: [
+        one(`${search} one-shot`, { chapters: 1, volumes: null, format: 'ONE_SHOT', status: 'FINISHED' }),
+        one(`${search} novel`, { chapters: null, volumes: 13, format: 'NOVEL', status: 'FINISHED' }),
+        one(search, { chapters: 404, volumes: 45, format: 'MANGA', status: 'FINISHED' }),
+      ] } } });
+    }
+    if (/running/i.test(search)) return json({ data: { Page: { media: [one(search, { chapters: null, volumes: null, format: 'MANGA', status: 'RELEASING' })] } } });
     return json({ data: { Page: { media: [1, 2].map((n) => ({
       title: { english: `${search} ${n}`, romaji: '' }, coverImage: { extraLarge: `https://img.test/anilist-${n}.png`, large: `https://img.test/anilist-${n}-l.png` },
       chapters: 100 + n, volumes: null, startDate: { year: 2010 }, staff: { nodes: [{ name: { full: 'Fake Mangaka' } }] },
