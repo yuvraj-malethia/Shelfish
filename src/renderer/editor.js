@@ -106,6 +106,8 @@ function openEditor(existing, prefill = {}) {
   editor.pageTitle = '';
   editor.pageTitleFor = '';
   editor.covers = [];
+  editor.linkChapter = 0;
+  editor.autoCoverFor = '';
   // You picked the category by adding inside it: a link's guess must not change it.
   if (!existing && (chosen.category || shelfCategory() || prefill.kind)) editor.touched.add('category');
   const dlg = $('#editor');
@@ -192,6 +194,7 @@ function bindEditor(dlg) {
     event.target.classList.remove('invalid');
     if (name === 'later') markSeg('later', value);
     if (name === 'total') followTotal();
+    if (name === 'at' || name === 'total' || name === 'url') drawLinkNote();
     if (name === 'title' && editor.isNew && isBareLink(value)) {
       // Add opens with a copied link already in Link and the cursor in Title, so
       // Ctrl+V pastes the link here a second time. A link isn't a title: move it
@@ -261,6 +264,7 @@ function bindEditor(dlg) {
       drawLookField();
     }
     if (action === 'find-cover') findCover();
+    if (action === 'link-chapter') useLinkChapter();
     const pick = event.target.closest('[data-pick]');
     if (pick) useCover(editor.covers[Number(pick.dataset.pick)]);
   });
@@ -445,8 +449,10 @@ function drawReadingField() {
         ${it.status === 'done' ? `<label class="field"><span>${t('editor.finishedIn')}</span>
           <select name="doneYear">${finishedYearOptions(it.doneYear || 0)}</select></label>` : ''}
       </div>
+      <p class="ed-link-note" id="ed-link-note" hidden></p>
 ` : ''}`;
   drawLookField();
+  drawLinkNote();
 }
 
 // The right column under the preview, for a book or manga: Cover (search),
@@ -526,11 +532,15 @@ async function findCover() {
 
 // Takes a search result: its cover (shown right away, then saved locally) and
 // its length if you haven't given one.
-async function useCover(result) {
+// auto: picked by autoCover, not by you; then the length is only filled in when
+// you aren't typing it (a number arriving under your cursor would join yours).
+async function useCover(result, { auto = false } = {}) {
   const it = editor.item;
+  const typing = auto && (editor.touched.has('total') || editor.touched.has('at') || ['total', 'at'].includes(document.activeElement?.name));
   it.image = result.thumb || result.image;
   if (!it.author && result.author) it.author = result.author;
-  if (!Number(it.total) && result.total) {
+  // A total below your place is a series still running (or the wrong match): it must never move you back.
+  if (!typing && !Number(it.total) && result.total && !(Number(it.at) > result.total)) {
     if (result.unit) it.unit = result.unit;
     it.total = result.total;
   }
@@ -615,6 +625,7 @@ async function loadPreview(raw) {
   if (twin) setEditorStatus(t('editor.already', { title: twin.title }), 'warn');
   else setEditorStatus(t('editor.looking'));
   guessFromUrl(url);
+  readLinkChapter(url);
 
   const preview = await shelf.fetchPreview(url);
   if (seq !== editor.seq || !$('#editor').open) return;
@@ -630,12 +641,125 @@ async function loadPreview(raw) {
     editor.item.title = preview.title || preview.siteName;
     title.value = editor.item.title;
   }
+  if (editor.isNew && editor.item.kind && !editor.touched.has('title')) {
+    editor.item.title = seriesName(editor.item.title);
+    title.value = editor.item.title;
+  }
   if (preview.description) $('[name=note]').placeholder = preview.description;
   const guessed = useTitleGuess();
   if (!twin) {
     setEditorStatus(preview.title ? (guessed ? t('editor.foundPut', { category: guessed.name }) : t('editor.found')) : t('editor.noTitle'), preview.title ? 'ok' : '');
   }
   updateEditorPreview();
+  autoCover();
+}
+
+// --- Manga and book links ----------------------------------------------------------
+// The chapter a reading link points at: the number after "chapter" / "chap" /
+// "ch" in its path ("haikyuu-chapter-293", "/ch/12.5", "?chapter=4"). 0 when the
+// link doesn't say: a bare number could be a series id or a year, so it's
+// never guessed.
+function chapterInLink(url) {
+  let u;
+  try {
+    u = new URL(normaliseUrl(url));
+  } catch {
+    return 0;
+  }
+  let tail = u.pathname + u.search + u.hash;
+  try { tail = decodeURIComponent(tail); } catch { /* keep it as it is */ }
+  const found = [...tail.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d+(?:\.\d+)?)/g)];
+  return found.length ? Number(found[found.length - 1][1]) : 0;
+}
+
+// A link that is clearly a manga chapter or a manga site.
+function looksLikeManga(url) {
+  return chapterInLink(url) > 0 || /manga|manhwa|manhua|comic|webtoon|scans/i.test(normaliseUrl(url));
+}
+
+// A new item from a manga link becomes a manga (unless you chose otherwise or
+// added it inside another category), and its place is the link's chapter.
+// Never changes a place you typed or one that is already saved.
+function readLinkChapter(url) {
+  const it = editor.item;
+  const chosenElsewhere = editor.touched.has('category') && it.category !== 'read';
+  if (editor.isNew && !it.kind && !editor.touched.has('kind') && !chosenElsewhere && looksLikeManga(url)) {
+    if (!editor.touched.has('category') && state.data.categories.some((c) => c.id === 'read')) setDraftField('category', 'read');
+    if (!editor.touched.has('time')) setDraftField('time', 'long');
+    setDraftField('kind', 'manga');
+  }
+  const chapter = chapterInLink(url);
+  editor.linkChapter = 0;
+  if (editor.isNew && it.kind && it.unit === 'chapter' && chapter && !editor.touched.has('at') && !(Number(it.at) > 0)
+    && !(Number(it.total) && chapter > Number(it.total))) {
+    it.at = chapter;
+    editor.linkChapter = chapter;
+    const at = $('#editor-form [name=at]');
+    if (at) at.value = chapter;
+  }
+  drawLinkNote();
+}
+
+// "Haikyuu!! Chapter 293 - Read Online" -> "Haikyuu!!": a page title without the
+// chapter and the site's words, for the title and the cover search.
+function seriesName(title) {
+  const text = String(title || '').trim();
+  const name = text
+    .split(/\s+[-–—|]\s+|\s+:\s+/)[0]
+    .replace(/^\s*read\s+/i, '')
+    .replace(/[\s,(]*\b(?:chapter|chap|ch\.?|vol(?:ume)?\.?)\s*\d.*$/i, '')
+    .replace(/\s*\b(?:manga|manhwa|manhua|comic|webtoon)?\s*\b(?:online|english|raw|scans?)\b.*$/i, '')
+    .replace(/\s+(?:manga|manhwa|manhua)$/i, '')
+    .trim();
+  return name || text;
+}
+
+// The line under I'm at / Out of: the chapter found in the link, a button to use
+// it (a manga saved before this existed: link at ch 293, place still 0), or a
+// tip when the link has no chapter, so it can't keep your place.
+function drawLinkNote() {
+  const box = $('#ed-link-note');
+  if (!box) return;
+  const it = editor.item;
+  const chapter = it.unit === 'chapter' ? chapterInLink(it.url) : 0;
+  let html = '';
+  if (chapter && editor.linkChapter === chapter && Number(it.at) === chapter) {
+    html = `<span class="ok">${icon('check')}${t('editor.linkChapterFound', { n: chapter })}</span>`;
+  } else if (chapter && !(Number(it.at) > 0) && !(Number(it.total) && chapter > Number(it.total))) {
+    html = `<button type="button" class="pill-btn small" data-ed="link-chapter">${icon('manga')}${t('editor.linkChapterUse', { n: chapter })}</button>`;
+  } else if (it.kind === 'manga' && /^https?:\/\//i.test(normaliseUrl(it.url)) && !chapter && !linkFollows({ url: normaliseUrl(it.url), at: Number(it.at) })) {
+    html = `<span>${icon('info')}${t('editor.linkNoChapter')}</span>`;
+  }
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+
+function useLinkChapter() {
+  const chapter = chapterInLink(editor.item.url);
+  if (!chapter) return;
+  editor.item.at = chapter;
+  editor.touched.add('at');
+  editor.linkChapter = chapter;
+  const at = $('#editor-form [name=at]');
+  if (at) at.value = chapter;
+  drawLinkNote();
+  updateEditorPreview();
+  // The button is gone now: the cursor goes to I'm at, so Ctrl+Enter still saves.
+  if (at) at.focus();
+}
+
+// A new book or manga from a link whose page has no picture: search its cover
+// by itself and use the best match (the other matches stay below to choose from). Never replaces a
+// picture you chose or one the page had.
+async function autoCover() {
+  const it = editor.item;
+  if (!editor.isNew || !it.kind || it.image || !it.title.trim() || editor.autoCoverFor === it.title) return;
+  editor.autoCoverFor = it.title;
+  const box = $('#ed-cover-q');
+  if (box) box.value = seriesName(it.title);
+  await findCover();
+  if (editor.item !== it || it.image || !editor.covers.length) return;
+  await useCover(editor.covers[0], { auto: true });
 }
 
 function guessFromUrl(url) {

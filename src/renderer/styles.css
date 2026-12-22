@@ -1003,6 +1003,12 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 .ed-status { min-height: 18px; font-size: 13px; color: var(--ink-3); }
 .ed-status.ok { color: var(--teal); }
 .ed-status.warn { color: var(--accent-text); }
+/* Under I'm at / Out of: the chapter found in the link, or a tip (editor.js drawLinkNote). */
+.ed-link-note { display: flex; margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
+.ed-link-note[hidden] { display: none; }
+.ed-link-note > span { display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; }
+.ed-link-note > span .i { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.ed-link-note .ok { color: var(--teal); }
 .sheet:not([data-status="doing"]) .only-doing,
 .sheet:not([data-status="done"]) .only-done { display: none; }
 .sheet[data-status="done"] .only-todo, .sheet[data-status="ref"] .only-todo { display: none; }

@@ -21,7 +21,7 @@ start('calendar', {
       ...[1, 2, 3, 4, 5].map((n) => ({ ...base, id: `cal-burst-${n}`, title: `Burst link ${n}`, url: `https://example.test/burst-${n}`, category: 'explore', status: 'want' })),
     );
     data.items.find((i) => i.id === 'cal-book').notes = [{ id: 'cal-note', at: local(3, 22, 5).toISOString(), kind: 'quote', text: 'A line worth keeping.', where: 'p. 60', photo: '' }];
-    const at = (d, h, m) => local(Math.round((Date.now() - d) / 86400000), h, m).toISOString();
+    const at = (d, h, m) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x.toISOString(); }; // the same calendar day, whatever the time now
     data.log.push(
       { at: at(DAY_A, 0, 40), type: 'progress', itemId: 'cal-book', value: 50, delta: 3, unit: 'page' },
       { at: at(DAY_A, 8, 10), type: 'progress', itemId: 'cal-book', value: 60, delta: 10, unit: 'page' },

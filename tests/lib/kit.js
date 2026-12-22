@@ -23,7 +23,7 @@ const http = require('http');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 // --- The fake internet -------------------------------------------------------------
-// Pages on *.test answer with a title, a picture and a site name; Apple Books,
+// Pages on *.test answer with a title, a picture (none on nopic.*) and a site name; Apple Books,
 // AniList and Open Library answer cover searches; pictures are a small PNG.
 // Anything else is "offline".
 const asked = [];
@@ -34,7 +34,7 @@ function page(url) {
   return `<!doctype html><html><head><title>${title}</title>
     <meta property="og:title" content="${title}"><meta property="og:site_name" content="${u.hostname}">
     <meta property="og:description" content="A page from the fake internet.">
-    <meta property="og:image" content="https://img.test/${slug}.png"></head><body>${title}</body></html>`;
+    ${u.hostname.startsWith('nopic.') ? '' : `<meta property="og:image" content="https://img.test/${slug}.png">`}</head><body>${title}</body></html>`;
 }
 function answer(url, init = {}) {
   const u = new URL(url);
