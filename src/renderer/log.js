@@ -1,5 +1,6 @@
 // The Log screen: your week against the goal, a calendar of the days you
-// opened or finished something from the shelf, and everything you finished.
+// opened or finished something from the shelf (click a day to see it, day.js),
+// and everything you finished.
 const WEEKS = 26;
 
 function renderLog(root) {
@@ -50,9 +51,11 @@ function renderLog(root) {
         <h2 class="panel-title cond">${t('log.lastSixMonths')}</h2>
         ${heatmap(perDay)}
       </section>
+      ${dayView()}
       ${finishedRow(finished)}
       ${recentlyOpened()}
     </section>`;
+  placeDayLine(root);
 }
 
 function statPill(iconName, color, html) {
@@ -118,7 +121,8 @@ function heatmap(perDay) {
       const detail = day
         ? [day.open && t('log.dayOpened', { count: day.open }), day.progress && t('log.dayRead', { count: day.progress }), day.done && t('log.dayFinished', { count: day.done })].filter(Boolean).join(', ')
         : t('log.dayNothing');
-      cells += `<i class="l${level}${date.getTime() === today.getTime() ? ' today' : ''}" title="${label}: ${detail}"></i>`;
+      const picked = dayKey(date) === dayKey(shownDay()) ? ' picked' : '';
+      cells += `<i class="l${level}${date.getTime() === today.getTime() ? ' today' : ''}${picked}" data-day="${dayKey(date)}" title="${label}: ${detail}"></i>`;
     }
   }
   // A month that only has a week or two at the left edge would overlap the next label.
@@ -131,7 +135,7 @@ function heatmap(perDay) {
       <div class="heat-days"><span>${t('log.mon')}</span><span></span><span>${t('log.wed')}</span><span></span><span>${t('log.fri')}</span><span></span><span></span></div>
       <div class="heat-body">
         <div class="heat-months" style="grid-template-columns:repeat(${WEEKS}, var(--cell))">${labels}</div>
-        <div class="heat-grid" style="grid-template-columns:repeat(${WEEKS}, var(--cell))">${cells}</div>
+        <div class="heat-grid" tabindex="0" aria-label="${t('log.pickDayKeys')}" style="grid-template-columns:repeat(${WEEKS}, var(--cell))">${cells}</div>
       </div>
     </div>`;
 }

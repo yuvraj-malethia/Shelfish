@@ -18,6 +18,9 @@ const state = {
   bookTab: 'moments', // its tab: moments, characters, gallery
   showHidden: false, // hidden categories shown (menu switch; off again on restart)
   picking: null, // Shelf's Select: the ids picked (a Set), null when not selecting
+  logDay: null, // the Log's day ('YYYY-MM-DD'), null = today (day.js)
+  logMonth: null, // the month open in the Log's Go to a date, null = closed
+  logPile: null, // a burst of saved links opened out on the Log's day line
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
@@ -264,6 +267,13 @@ document.addEventListener('click', (event) => {
       state.data.settings.weeklyGoal = Math.min(7, Math.max(1, weeklyGoal() + Number(el.dataset.dir)));
       shelf.setSetting('weeklyGoal', state.data.settings.weeklyGoal);
       return render();
+    case 'log-day': return setLogDay(el.dataset.day);
+    case 'log-week': return moveLogWeek(Number(el.dataset.dir));
+    case 'log-today': return setLogDay(dayKey(new Date()));
+    case 'log-pick': return toggleLogPicker();
+    case 'log-month': return moveLogMonth(Number(el.dataset.dir));
+    case 'log-year': return moveLogMonth(0, Number(el.dataset.year));
+    case 'log-pile': return openLogPile(el.dataset.pile);
     case 'set-at': return editProgressInline(el);
     case 'rate': return rateItem(id, Number(el.dataset.rating));
     case 'add-link': return addReadingLink(id);

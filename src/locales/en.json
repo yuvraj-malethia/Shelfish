@@ -58,7 +58,32 @@
     "addLine": "Add a line to remember it by",
     "finished": "Finished",
     "emptyFinished": "Mark something as done and it lands here with your rating.",
-    "recentlyOpened": "Recently opened"
+    "recentlyOpened": "Recently opened",
+    "today": "Today",
+    "goToDate": "Go to a date",
+    "weekBefore": "Week before",
+    "weekAfter": "Week after",
+    "monthBefore": "Month before",
+    "monthAfter": "Month after",
+    "emptyDay": "Nothing on this day.",
+    "emptyToday": "Nothing yet today.",
+    "daySaved": "{count} saved",
+    "linePages": {
+      "one": "+{count} page",
+      "other": "+{count} pages"
+    },
+    "lineChapters": {
+      "one": "+{count} chapter",
+      "other": "+{count} chapters"
+    },
+    "lineSaved": "Saved",
+    "lineOpened": "Opened",
+    "lineFinished": "Finished",
+    "lineMoment": "Moment",
+    "pageShort": "p.",
+    "chapterShort": "ch",
+    "openPile": "Show each of them",
+    "pickDayKeys": "The last six months. Click a day, or use the arrow keys, to see it below."
   },
   "trash": {
     "moved": {
@@ -453,6 +478,11 @@
     "movedOne": "Moved to {category}."
   },
   "whatsNew": {
+    "3.4.0": [
+      "Click a day in the Log's calendar to see that day: what you read, saved, opened and finished hangs on a line at the time you did it. Go to a date opens any day.",
+      "Report a problem, Suggest an idea and Tell us what you think now send straight from inside Shelfish, privately. No GitHub account needed.",
+      "Linux: the question about adding Shelfish to your app menu is now a message inside the window."
+    ],
     "3.3.0": [
       "Shelfish is ready to speak other languages. When a translation arrives it follows your system's language, and you can pick another one in the ... menu.",
       "The names under the dock buttons always stay on one line, and Backups has its own safe icon instead of the settings gear.",
