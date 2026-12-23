@@ -1576,3 +1576,10 @@ body { background: transparent; }
 @media (prefers-color-scheme: light) {
   .sheet-foot { background: color-mix(in srgb, var(--place, var(--accent)) 5%, var(--surface)); }
 }
+
+/* A tab opened by a swipe or an arrow key slides in a little (swipe.js). */
+.tabsheet.slide-r { animation: sheet-in-r 140ms ease-out; }
+.tabsheet.slide-l { animation: sheet-in-l 140ms ease-out; }
+@keyframes sheet-in-r { from { transform: translateX(24px); opacity: .6; } }
+@keyframes sheet-in-l { from { transform: translateX(-24px); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .tabsheet.slide-r, .tabsheet.slide-l { animation: none; } }
