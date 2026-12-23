@@ -318,6 +318,7 @@ document.addEventListener('click', (event) => {
     case 'inbox-keep': return keepInbox();
     case 'sort-links': return openSorter();
     case 'fb-face': return feedbackFace(Number(el.dataset.rate));
+    case 'fw-write': case 'fw-done': case 'fw-off': return firstWeekAction(el.dataset.action, el);
     case 'fb-close': return feedbackClose();
     case 'fb-never': return feedbackNever();
     case 'fb-more': return feedbackMore();
@@ -526,9 +527,12 @@ const MENU = [
   ['-', '', ''],
   ['sync', 'devices', t('menu.sync')],
   ['settings', 'gear', t('menu.settings')],
-  ['-', '', ''],
-  ['report', 'bug', t('menu.report')],
   ['about', 'info', t('menu.about')],
+  ['-', '', ''],
+  // Writing to the developer, in plain sight (not hidden in Settings).
+  ['report', 'bug', t('menu.report')],
+  ['idea', 'sparkle', t('about.idea')],
+  ['feedback', 'chat', t('menu.feedback')],
 ];
 
 const THEMES = [['system', 'monitor', t('theme.system')], ['light', 'sun', t('theme.light')], ['dark', 'moon', t('theme.dark')]];

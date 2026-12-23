@@ -86,12 +86,12 @@ start('full-menu', {
       await menu();
       const keys = await js(`[...document.querySelectorAll('#menu [data-menu]')].map((b) => b.dataset.menu).join(',')`);
       await key('Escape');
-      return [keys === 'categories,trash,sync,settings,report,about', keys];
+      return [/^categories,trash,sync,settings,about,report,idea(,feedback)?$/.test(keys), keys];
     });
     await step('set:part', 'Settings: each part on the left shows its own things, and the window keeps one size', async () => {
       await t.settingsPart('look');
       const size = await js(`JSON.stringify([$('#settings .sheet').offsetWidth, $('#settings .sheet').offsetHeight])`);
-      const want = { look: '[data-action="theme"]', sync: '#set-sync', backups: '#set-backup', data: '[data-menu="export"]', counts: '[data-menu="counts"]', help: '[data-menu="report"]' };
+      const want = { look: '[data-action="theme"]', sync: '#set-sync', backups: '#set-backup', data: '[data-menu="export"]', counts: '[data-menu="counts"]', help: '[data-menu="keys"]' };
       const bad = [];
       for (const [part, sel] of Object.entries(want)) {
         await click(`#settings [data-part="${part}"]`);

@@ -33,6 +33,8 @@ app.on('browser-window-created', (_e, win) => {
       check('the last card asks: Start empty or Keep the examples', await js(`!!document.querySelector('[data-wel="empty"]') && !!document.querySelector('[data-wel="keep"]')`));
       await js(`document.querySelector('[data-wel="empty"]').click()`);
       await wait(800);
+      await js(`document.querySelector('[data-wel="safe-later"]')?.click(); 1`); // the Drive card, where Google sign-in is built in
+      await wait(400);
       check('Start empty: the examples are gone', saved().items.length === 0 && (await js(`state.data.items.length`)) === 0);
       check('the categories stay', saved().categories.length >= 5);
       check('the welcome won’t show again', saved().settings.welcome === false && !(await js(`$('#welcome').open`)));

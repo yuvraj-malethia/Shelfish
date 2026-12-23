@@ -111,6 +111,7 @@ function renderHome(root) {
         <button class="goal-pill" data-nav="log" title="${t('home.goalTip', { goal })}">
           ${goalSquares(week, goal)}<span>${t('home.goal', { done: Math.min(week, goal), goal })}</span>
         </button>`)}
+      ${firstWeekSlot('top', Boolean(item))}
       <div class="hero">
         <div class="hero-stage">${item ? poster(item) : emptyPoster()}</div>
         <aside class="hero-side">
@@ -118,6 +119,7 @@ function renderHome(root) {
           <div class="time-grid">${TIME_TILES.map(timeTile).join('')}</div>
         </aside>
       </div>
+      ${firstWeekSlot('under', Boolean(item))}
       ${feedbackCard()}
       ${inboxRow()}
       ${toSortRow()}

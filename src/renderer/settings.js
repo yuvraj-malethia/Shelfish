@@ -85,12 +85,8 @@ function settingsPartHtml(view) {
       <p class="set-state">${t('settings.countsAbout')}</p>
       <div class="set-rows">${settingsRow('counts', 'tally', t('settings.countsOpen'))}</div></section>`;
   }
-  // help
-  return block('bulb', t('settings.learn'), settingsRow('welcome', 'bulb', t('menu.welcome')) + settingsRow('keys', 'keyboard', t('menu.keys')))
-    + block('chat', t('settings.tellMe'), settingsRow('report', 'bug', t('menu.report'), 'on-warn')
-      + settingsRow('idea', 'sparkle', t('about.idea'))
-      + (state.messagesOn ? settingsRow('feedback', 'chat', t('menu.feedback')) : '')
-      + settingsRow('about', 'info', t('menu.about')));
+  // help: Report, Suggest and Tell us are in the ... menu, About too.
+  return block('bulb', t('settings.learn'), settingsRow('welcome', 'bulb', t('menu.welcome')) + settingsRow('keys', 'keyboard', t('menu.keys')));
 }
 
 // The password lock (gdrive.js, sync/lock.js): which form is open, and the
@@ -235,7 +231,7 @@ function drawGoogle(status) {
   box.innerHTML = `
     <h3>${icon('google')}${t('backups.googleDrive')}</h3>
     ${body}
-    ${status.error && !status.expired && status.lock !== 'needed' ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
+    ${status.error && !status.expired && status.lock !== 'needed' ? `<div class="ed-status warn trouble"><p>${esc(status.error)}</p>${status.error === t('google.cancelled') ? '' : reportItButton(status.connected ? TROUBLE.driveBackup : TROUBLE.google, status.error)}</div>` : ''}`;
 }
 
 // Sync: the switch, when it last synced, and what went wrong if anything.
@@ -257,7 +253,7 @@ function drawSync(status) {
     <div class="set-state sync-state ${on ? 'ok' : ''}">${icon(on ? 'check-circle' : 'devices')}<span>${state}</span>
       <button type="button" class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${t('sync.switch')}" data-set="sync-switch" ${signedIn ? '' : 'disabled'}></button></div>
     ${on ? `<div class="set-row"><button type="button" class="pill-btn" data-set="sync-now" ${status.busy ? 'disabled' : ''}>${icon('refresh')}${t('sync.now')}</button></div>` : ''}
-    ${status.error && signedIn ? `<p class="ed-status warn">${known ? t(`sync.error.${status.error}`) : t('sync.failed', { error: esc(status.error) })}</p>` : ''}
+    ${status.error && signedIn ? `<div class="ed-status warn trouble"><p>${known ? t(`sync.error.${status.error}`) : t('sync.failed', { error: esc(status.error) })}</p>${known ? '' : reportItButton(TROUBLE.sync, status.error)}</div>` : ''}
     <p class="set-note">${t('sync.what')}</p>`;
 }
 
@@ -299,7 +295,7 @@ function drawBackup(status) {
       <p class="set-state">${t('backups.pickFolder')}</p>
       <div class="set-row"><button type="button" class="pill-btn accent" data-set="bk-choose">${icon('folder')}${t('backups.chooseFolder')}</button>
         <button type="button" class="pill-btn flat" data-set="bk-restore">${icon('undo')}${t('backups.restoreFrom')}</button></div>`}
-    ${status.error ? `<p class="ed-status warn">${t('backups.failed', { error: esc(status.error) })}</p>` : ''}`;
+    ${status.error ? `<div class="ed-status warn trouble"><p>${t('backups.failed', { error: esc(status.error) })}</p>${reportItButton(TROUBLE.backup, status.error)}</div>` : ''}`;
 }
 
 async function settingsClick(event) {
@@ -400,7 +396,7 @@ async function settingsClick(event) {
     }
     if (action === 'gg-restore') {
       const result = await shelf.googleRestore(false);
-      if (result.error) toast(result.error);
+      if (result.error) failedToast(result.error, TROUBLE.driveRestore, result.error);
       if (result.restored) {
         state.data = await shelf.getData();
         render();
@@ -409,7 +405,7 @@ async function settingsClick(event) {
     }
     if (action === 'bk-restore') {
       const result = await shelf.backupRestore();
-      if (result.error) toast(result.error);
+      if (result.error) failedToast(result.error, TROUBLE.restore, result.error);
       if (result.restored) {
         state.data = await shelf.getData();
         render();

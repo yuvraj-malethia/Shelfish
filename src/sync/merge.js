@@ -43,7 +43,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // Settings that are the same on every device. store.js stamps "<key>At" when
 // one changes; the newer wins.
 const SHARED_SETTINGS = ['weeklyGoal', 'shelfViews', 'libraryLook', 'librarySort', 'libraryShow', 'libraryPiles',
-  'librarySpines', 'bookcaseSeed', 'feedback', 'counting'];
+  'librarySpines', 'bookcaseSeed', 'feedback', 'counting', 'firstWeek'];
 const PLACE = ['at', 'progress', 'total', 'unit'];
 
 const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? 0 : t; };

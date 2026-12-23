@@ -48,11 +48,11 @@ app.on('browser-window-created', (_e, win) => {
 
       await openMenu();
       const keys = await js(`[...document.querySelectorAll('#menu [data-menu]')].map((b) => b.dataset.menu)`);
-      check('the menu is short: only what is used often', keys.join(' ') === 'categories trash sync settings report about', keys.join(' '));
+      check('the menu is short: only what is used often', /^categories trash sync settings about report idea( feedback)?$/.test(keys.join(' ')), keys.join(' '));
       check('the menu is split into three groups', await js(`document.querySelectorAll('#menu .menu-sep').length === 2`));
       // Everything else from the old menu is a row in Settings now.
       const inSettings = await js(`(async () => { const all = []; for (const part of ['look', 'sync', 'backups', 'data', 'counts', 'help']) { await openSettings(part); all.push(...[...document.querySelectorAll('#settings [data-menu], #settings [data-action="theme"], #settings [data-set="language"]')].map((b) => b.dataset.menu || b.dataset.action || b.dataset.set)); } $('#settings').close(); return [...new Set(all)].join(' '); })()`);
-      const moved = ['theme', 'language', 'bookmarks', 'import', 'export', 'folder', 'refresh', 'counts', 'welcome', 'keys', 'report', 'idea', 'about'];
+      const moved = ['theme', 'language', 'bookmarks', 'import', 'export', 'folder', 'refresh', 'counts', 'welcome', 'keys'];
       check('every entry the old menu had is still reachable, in Settings', moved.every((k) => inSettings.split(' ').includes(k)), inSettings);
       await openMenu();
       check('the shortcut list is no longer inside the menu', await js(`!document.querySelector('#menu dl, #menu .menu-keys')`));

@@ -565,6 +565,13 @@ function registerHandlers() {
         never: value.never === true,
       });
     }
+    if (key === 'firstWeek' && value && typeof value === 'object') {
+      // The first week's cards on Home (report.js): a day and three switches, nothing else.
+      store.setSetting('firstWeek', {
+        off: value.off === true, helloDone: value.helloDone === true, wrote: value.wrote === true,
+        hello: typeof value.hello === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.hello) ? value.hello : '',
+      });
+    }
     if (key === 'language' && (value === 'auto' || languages().some((l) => l.id === value))) {
       store.setSetting('language', value);
       useLanguage(value);

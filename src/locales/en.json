@@ -265,7 +265,7 @@
       "title": "Save from anywhere",
       "l1": "Copy a link anywhere, then press N here: its title and picture fill in.",
       "l2": "Drop in a PDF, or paste a screenshot.",
-      "l3": "Bring your browser bookmarks: ... menu, Import bookmarks. One pick sorts a whole folder."
+      "l3": "Bring your browser bookmarks: Settings, Your data, Import bookmarks. One pick sorts a whole folder."
     },
     "ribbon": {
       "title": "Your place, on a ribbon",
@@ -290,11 +290,17 @@
       "l2": "View, Spines stands them on a shelf; drag them into your own order.",
       "l3": "Click a cover for its page: quotes, favourite chapters, who is who, panels."
     },
+    "tellme": {
+      "title": "Something wrong? Tell me",
+      "l1": "... menu, then Report a problem. It goes straight to the person who makes Shelfish.",
+      "l2": "An idea, or just what you think? Those are in the menu too.",
+      "l3": "You see what goes with it before you send. Never anything from your shelf."
+    },
     "yours": {
       "title": "Your shelf stays yours",
-      "l1": "Everything is kept on this PC. No account, no tracking.",
-      "l2": "A copy is saved every day into a folder you choose; Backups in the ... menu can restore it.",
-      "l3": "Or sign in with Google in Backups: a daily copy goes to your own Drive."
+      "l1": "Everything is kept on this PC. You don't need an account.",
+      "l2": "A copy is saved every day into a folder you choose; Settings, Backups can restore it.",
+      "l3": "Or sign in with Google in Settings, Backups: a daily copy goes to your own Drive."
     },
     "back": "Welcome back",
     "foundOne": "Your shelf is in your {cloud}: {count} thing, backed up {when}. Restore it here?",
@@ -313,7 +319,19 @@
     "backFromDrive": "Welcome back: {count} things restored from {day}. Backups keep going to your Google Drive.",
     "restoreFailed": "Could not restore that backup.",
     "backFromCloud": "Welcome back: {count} things restored from {day}. Backups keep going to your {cloud}.",
-    "emptyReady": "Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing."
+    "emptyReady": "Your shelf is empty and ready. Copy a link, then press + or Ctrl+V to save your first thing.",
+    "safe": {
+      "title": "Keep your shelf safe",
+      "l1": "A copy goes to your own Google Drive every day. New PC? Your shelf comes back.",
+      "l2": "You can also sync it with Shelfish on your other devices.",
+      "l3": "Shelfish only sees the files it makes in your Drive.",
+      "anyTime": "You can do this any time: menu, Sync between devices.",
+      "syncAsk": "Sync this PC?",
+      "signedInAs": "Signed in as {email}.",
+      "turnOnSyncHere": "Turn on Sync here, and then on your other devices too. They all keep the same shelf.",
+      "copyGoesToDrive": "A copy of your shelf goes to your Drive every day.",
+      "turnOnSync": "Turn on Sync"
+    }
   },
   "status": {
     "want": "Want to",
@@ -1373,7 +1391,16 @@
     "examples": "Examples",
     "countsAbout": "A few numbers a day, with nothing about you or your shelf: how many people use Shelfish and which parts they open. You can turn it off, see the last message and read the code.",
     "countsOpen": "Open Anonymous counts",
-    "learn": "Learn",
-    "tellMe": "Tell me"
+    "learn": "Learn"
+  },
+  "firstWeek": {
+    "write": "Write to the developer",
+    "problem": "Problem",
+    "idea": "Idea",
+    "feedback": "Feedback",
+    "hi": "Hi, I'm Yuvraj.",
+    "iMake": "I make Shelfish.",
+    "brokenOrMissing": "Something broken, or missing? Write to me.",
+    "anyTime": "You can write to me any time, from the menu."
   }
 }

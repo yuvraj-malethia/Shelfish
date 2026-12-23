@@ -38,6 +38,33 @@ async function openMessage(kind, { rating = 0 } = {}) {
   if (rep.stage === 'form') focusMessage();
 }
 
+// When something fails: Report it, right there (the same as the phone).
+// title and said are for the developer; the person sees both before anything
+// is sent, and a message they were already writing is never replaced.
+const TROUBLE = {
+  google: 'Google sign-in did not work', // text-ok: for the developer
+  sync: 'Sync did not work', // text-ok: for the developer
+  driveBackup: 'The backup to Drive did not work', // text-ok: for the developer
+  driveRestore: 'Restoring a copy from Drive did not work', // text-ok: for the developer
+  backup: 'The daily backup did not work', // text-ok: for the developer
+  restore: 'Restoring a backup did not work', // text-ok: for the developer
+};
+function reportTrouble(title, said) {
+  const m = drafts.problem;
+  if (m.stage === 'sent' || (!m.title.trim() && !m.body.trim())) {
+    Object.assign(m, blankMessage('problem'), { title: title.slice(0, REP_MAX.title), body: said ? `The app said: ${said}`.slice(0, REP_MAX.body) : '' }); // text-ok: for the developer
+  }
+  return openMessage('problem');
+}
+// The button that goes next to an error in a window.
+const reportItButton = (title, said) => `<button type="button" class="pill-btn small" data-trouble="${esc(title)}" data-said="${esc(said || '')}">${icon('bug')}${t('about.reportIt')}</button>`;
+// The same as a message at the bottom.
+const failedToast = (words, title, said) => toast(words, { label: t('about.reportIt'), run: () => reportTrouble(title, said), stay: true });
+document.addEventListener('click', (event) => {
+  const b = event.target.closest('[data-trouble]');
+  if (b) reportTrouble(b.dataset.trouble, b.dataset.said);
+});
+
 // The ways in: the ... menu, About, "Something went wrong", and the Home card.
 const reportProblem = () => openMessage('problem');
 const suggestIdea = () => openMessage('idea');
@@ -227,6 +254,7 @@ async function sendReport() {
     sent.stage = 'sent';
     sent.result = { email: sent.email.trim() };
     if (sent.kind === 'feedback') saveFeedback({ answered: dayKey(new Date()) });
+    if (!firstWeek().wrote) saveFirstWeek({ wrote: true }); // the hello never comes after this
   } else {
     sent.stage = 'failed';
     sent.why = ['offline', 'busy', 'limit', 'off', 'bad'].includes(result.why) ? result.why : 'busy';
@@ -288,6 +316,7 @@ async function feedbackFace(rating) {
   const result = await shelf.sendReport({ kind: 'feedback', title: `${RATING_WORDS[rating]} (${rating} of 5)`, body: 'Only the rating, from the card on Home.', email: '' }); // text-ok: for the developer
   if (result.ok) {
     saveFeedback({ answered: dayKey(new Date()) });
+    if (!firstWeek().wrote) saveFirstWeek({ wrote: true });
     state.fbCard = 'thanks';
     state.fbRating = rating;
   } else {
@@ -315,6 +344,81 @@ function feedbackMore() {
   state.fbCard = null;
   redrawFeedbackCard();
   tellUsWhatYouThink(rating);
+}
+
+// --- The first week on Home (the same rules as the phone) ---
+// Days 1 and 2: a thin line above the big card (Problem, Idea, Feedback). Day 3,
+// or the first day after it that you come back: a hello from the developer
+// under the big card, once, and no line that day. Then the line again. After a
+// week the faces card takes over. x on the line takes it away for good. The
+// hello never comes once you have written. Never two at once, and hints go first.
+// settings.firstWeek = { off, hello (the day it came), helloDone, wrote }, kept
+// per device; the week counts from settings.feedback.since.
+const HELLO_DAY = 2; // days after the first one
+const firstWeek = () => state.data.settings.firstWeek || {};
+function saveFirstWeek(change) {
+  const next = { ...firstWeek(), ...change };
+  state.data.settings.firstWeek = next;
+  shelf.setSetting('firstWeek', next);
+}
+// hasCard: Home has a big card to show. With none, the line shows and the hello waits.
+function firstWeekWhich(hasCard = Boolean($('#view .poster:not(.empty)'))) {
+  if (!state.messagesOn || state.view !== 'home' || state.data.settings.welcome) return '';
+  const { since, answered } = feedbackSettings();
+  const day = since ? daysAgo(since) : -1;
+  if (day < 0 || day >= FEEDBACK_WAIT) return '';
+  const w = firstWeek();
+  if (w.hello === dayKey(new Date())) return w.helloDone ? '' : 'hello';
+  if (day >= HELLO_DAY && !w.hello && !w.wrote && !answered && hasCard) return 'hello';
+  return w.off ? '' : 'line';
+}
+// i18n: firstWeek.problem firstWeek.idea firstWeek.feedback
+const FW_THREE = [['problem', 'bug', 'firstWeek.problem'], ['idea', 'sparkle', 'firstWeek.idea'], ['feedback', 'chat', 'firstWeek.feedback']];
+function firstWeekHtml(which) {
+  const three = FW_THREE.map(([kind, ic, word]) => `<button type="button" class="pill-btn small" data-action="fw-write" data-kind="${kind}">${icon(ic)}${t(word)}</button>`).join('');
+  if (which === 'line') {
+    return `<div class="fw-line" role="group" aria-label="${t('firstWeek.write')}">${three}
+      <button type="button" class="round-btn flat" data-action="fw-off" title="${t('common.close')}" aria-label="${t('common.close')}">${icon('x')}</button></div>`;
+  }
+  if (!firstWeek().hello) saveFirstWeek({ hello: dayKey(new Date()) });
+  return `<section class="fw-hello" aria-label="${t('firstWeek.write')}">
+    <span class="fw-ic">${icon('chat')}</span>
+    <div class="fw-words">
+      <h2 class="cond"><span>${t('firstWeek.hi')}</span> <span>${t('firstWeek.iMake')}</span></h2>
+      <p>${t('firstWeek.brokenOrMissing')}</p>
+      <div class="fw-three">${three}</div>
+    </div>
+    <button type="button" class="pill-btn flat" data-action="fw-done">${t('feedback.notNow')}</button>
+  </section>`;
+}
+// Hints go first: while one of Home's may still come, the cards wait for it.
+const homeHintsWaiting = () => hints.shown.size < 2 && HINTS.some((h) => h.views.includes('home') && !hintSeen(h.id) && !hints.shown.has(h.id));
+// Home's own drawing: the line goes on top, the hello under the big card.
+function firstWeekSlot(where, hasCard) {
+  if (homeHintsWaiting()) return '';
+  const which = firstWeekWhich(hasCard);
+  return which && (which === 'line') === (where === 'top') ? firstWeekHtml(which) : '';
+}
+// After a hint (or none) has had its turn: the right card, or none.
+function placeFirstWeek() {
+  const up = $('.fw-line, .fw-hello');
+  const which = hints.el ? '' : firstWeekWhich();
+  if (up && up.classList.contains(`fw-${which}`)) return;
+  if (up) up.remove();
+  if (!which) return;
+  const hero = $('#view .home .hero');
+  if (hero) hero.insertAdjacentHTML(which === 'line' ? 'beforebegin' : 'afterend', firstWeekHtml(which));
+}
+function firstWeekAction(action, el) {
+  if (action === 'fw-write') {
+    if (el.closest('.fw-hello')) saveFirstWeek({ helloDone: true });
+    placeFirstWeek();
+    return openMessage(el.dataset.kind);
+  }
+  if (action === 'fw-done') saveFirstWeek({ helloDone: true });
+  else saveFirstWeek({ off: true });
+  placeFirstWeek();
+  return toast(t('firstWeek.anyTime'));
 }
 
 // At start: is the service there (the card and the menu's Tell us what you

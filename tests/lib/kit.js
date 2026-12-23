@@ -283,7 +283,7 @@ function makeKit(name, win, { dir, file, errors }) {
   // Settings (3.4.0): the ... menu is short; set-once things are parts of
   // Settings. settingsPart('data') opens it there through real clicks;
   // viaMenu(entry) runs a row wherever it lives now (menu or a Settings part).
-  const SETTINGS_ROWS = { bookmarks: 'data', import: 'data', export: 'data', folder: 'data', refresh: 'data', examples: 'data', welcome: 'help', keys: 'help', feedback: 'help', idea: 'help', counts: 'counts' };
+  const SETTINGS_ROWS = { bookmarks: 'data', import: 'data', export: 'data', folder: 'data', refresh: 'data', examples: 'data', welcome: 'help', keys: 'help', counts: 'counts' };
   const settingsPart = async (part) => {
     await closeDialogs();
     await click('.page-head [data-action="menu"]');
