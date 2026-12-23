@@ -743,6 +743,8 @@
     "open": "Open the card",
     "doneEdit": "Done / Edit",
     "search": "Search",
+      "leftRight": "Left / Right",
+      "tabs": "The tab before or after (Shelf, Books, a book). A sideways swipe on a touchpad does the same",
     "screens": "Home, Books, Shelf, Log",
     "ctrlClick": "Ctrl+click",
     "select": "Select several on the Shelf",

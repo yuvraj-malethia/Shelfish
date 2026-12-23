@@ -610,6 +610,7 @@ All in **Backups** (the ... menu).
 | Enter | Open the card (Home) |
 | D / E / L | Done / Edit / Later (Home) |
 | / | Search (the Shelf, or Books when you're there) |
+| Left / Right | The tab before / after: Shelf categories, Books tabs, a book's tabs. A sideways two-finger swipe on a touchpad does the same, one tab per swipe |
 | Ctrl+click | Start selecting on the Shelf (then click, Shift+click, Ctrl+A, Delete) |
 | Esc | Close a menu, card or dialog; back from a Book page |
 | Ctrl+Enter | Save in Add / Edit, and a folder in the bookmarks sorter |
@@ -795,8 +796,7 @@ src/renderer/
                       Select (pick many: move, status, delete)
   log.js              week, calendar, finished
   day.js              one day of the Log: the washing line, Go to a date
-  bookcase.js         Library Spines: books that fall, lean and stack (physics.js,
-                      bookcase-worker.js)
+  swipe.js            touchpad swipes and the Left/Right keys between tabs
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good

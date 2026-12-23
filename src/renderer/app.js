@@ -599,6 +599,7 @@ async function openKeys() {
     [t('keys.enter'), t('keys.open')],
     ['D / E', t('keys.doneEdit')],
     ['/', t('keys.search')],
+    [t('keys.leftRight'), t('keys.tabs')],
     ['1 2 3 4', t('keys.screens')],
     [t('keys.ctrlClick'), t('keys.select')],
     [quick.keys, quick.on ? t('keys.anyApp') : t('keys.anyAppOff')],
