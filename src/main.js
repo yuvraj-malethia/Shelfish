@@ -204,6 +204,9 @@ function start() {
     store,
     drive,
     onApplied: () => {
+      // Counting turned off on another device: off here too, number erased (as the switch does).
+      const counting = store.getAll().settings.counting;
+      if (counting && counting.on === false) counts.turnedOff();
       queueMissingPreviews();
       send('data:changed');
     },

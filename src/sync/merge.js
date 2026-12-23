@@ -27,7 +27,9 @@
 //    back Log lines are in `forgotten` (kept a year), so they never return.
 // 6. Log entries (reading days, done, progress) are combined.
 // 7. Shared settings (SHARED_SETTINGS, categories, hints, the welcome) are the
-//    same everywhere: the newer change wins. Everything else stays per device
+//    same everywhere: the newer change wins. Anonymous counts are the one
+//    exception: turning them off spreads to every device, turning them on
+//    stays on the device where it was done. Everything else stays per device
 //    (theme, language, window, backup folder, Google sign-in, updates...).
 // 8. Safety: a missing or broken remote changes nothing here; a newer file
 //    format is refused; trashing more than ASK_OVER items asks first.
@@ -233,6 +235,8 @@ function merge(local, remote, opts = {}) {
   const settings = { ...ls };
   if (remoteCatsNewer) settings.categoriesAt = rs.categoriesAt;
   for (const k of SHARED_SETTINGS) {
+    // Counting: only an "off" newer than this device's own choice comes over.
+    if (k === 'counting' && !(rs.counting && rs.counting.on === false)) continue;
     if (rs[k] !== undefined && time(rs[`${k}At`]) > time(ls[`${k}At`])) { settings[k] = rs[k]; settings[`${k}At`] = rs[`${k}At`]; }
   }
   // Hints seen anywhere are seen; the welcome answered anywhere is answered.

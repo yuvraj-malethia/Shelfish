@@ -1268,8 +1268,8 @@
     "putBack": "Put the file back",
     "onGithub": "Read the code on GitHub",
     "small": {
-      "on": "Don't want even this? Turn it off, or delete the file counting.js in the folder that Show the file opens. Shelfish can't send anything without it.",
-      "off": "Your random number was erased from this PC. Counts sent before you turned it off stay with me; they're anonymous and can't be traced back to you.",
+      "on": "Don't want even this? Turn it off, or delete the file counting.js in the folder that Show the file opens. Shelfish can't send anything without it. Off also turns it off on your other devices that sync; turning it on is only for this one.",
+      "off": "Your random number was erased from this PC, and from your other devices that sync. Counts sent before you turned it off stay with me; they're anonymous and can't be traced back to you.",
       "changed": "Shelfish only runs the exact official file for this version. The next update puts the official file back, and counting starts again then. You can also put it back now.",
       "deleted": "Shelfish remembers you deleted it: updates won't bring it back. If you ever change your mind, the button below puts the official file back and turns counting on."
     },

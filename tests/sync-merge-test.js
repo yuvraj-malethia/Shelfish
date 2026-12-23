@@ -289,6 +289,14 @@ test('shared settings: the newer change wins; hints seen anywhere are seen; the 
   assert.strictEqual(s.welcomeSeen, true);
   assert.strictEqual(s.theme, 'dark'); // per device
 });
+test('anonymous counts: off spreads to every device, on stays where it was turned on', () => {
+  const on = (at) => ({ counting: { on: true }, countingAt: T(at) });
+  const off = (at) => ({ counting: { on: false }, countingAt: T(at) });
+  assert.strictEqual(run(shelf([], { settings: on(2) }), shelf([], { settings: off(5) })).shelf.settings.counting.on, false); // a newer off comes over
+  assert.strictEqual(run(shelf([], { settings: off(2) }), shelf([], { settings: on(5) })).shelf.settings.counting.on, false); // an on never does
+  assert.strictEqual(run(shelf([], { settings: on(5) }), shelf([], { settings: off(2) })).shelf.settings.counting.on, true); // an older off doesn't undo a newer on here
+  assert.strictEqual(run(shelf([], {}), shelf([], { settings: on(5) })).shelf.settings.counting, undefined); // a new device keeps its own default
+});
 test('what goes to Drive leaves out this device\'s window, folders, theme and sign-in', () => {
   const s = sharedPart(shelf([item('a', 1)], { settings: { weeklyGoal: 4, weeklyGoalAt: T(2), theme: 'dark', window: { w: 1 }, google: { refresh: 'sealed' }, backup: { folder: 'D:\\x' }, telegram: { token: 't' }, hints: ['x'] } }));
   assert.deepStrictEqual(Object.keys(s.settings).sort(), ['hints', 'weeklyGoal', 'weeklyGoalAt']);
