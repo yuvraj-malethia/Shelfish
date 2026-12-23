@@ -245,8 +245,9 @@ that day stops counting in the Log.
 
 For "I want to watch this, but I'm studying for two days":
 
-- On Home press the **hourglass** (or **L**): Tomorrow, In 3 days, This weekend,
-  Next week, or Pick a day. Or set **Come back to it** in Edit.
+- On Home press the **hourglass** (or **L**): Tomorrow, This weekend, Next
+  week, In a month, or Pick a day. Or set **Come back to it** in Edit, or pick
+  many cards on the Shelf and press **Later** once for all of them.
   **Remove the day** (in the same menu) cancels it.
 - Until that day it stays off Home and its card says "Back Sat 31 Oct".
 - On the day it's **dealt first**, marked **For today**, even from a category
@@ -312,7 +313,8 @@ read, pages, chapters, and how many you haven't read yet.
 - **By year**: face-out covers on a shelf per section: **Reading now**, **Up
   next**, each year you finished books in, **Earlier** (before Shelf), and
   **Not now**. Under each book: its stars, "Reading, p. 65 of 471",
-  "Up next", "Not now" or "Not now, p. 180 of 456".
+  "Up next", "Not now" or "Not now, p. 180 of 456". A finished book with no
+  stars yet shows **Rate it**: click it for the stars.
 - **One shelf**: everything together.
 - **Spines**: books standing spine-out, like a real bookcase.
 
@@ -375,16 +377,21 @@ Click any cover.
   follows your chapter, Finished with stars.
 - Three page-flag tabs:
   - **Moments**: a quote, a favourite chapter or a thought, with where you were
-    and an optional photo.
+    and an optional photo. A favourite chapter can be just the chapter
+    ("ch 120"), no words needed.
   - **Characters**: who is who, where they first appeared, with a picture.
 
     ![Characters](docs/screenshots/dark-book-characters.jpg)
-  - **Gallery**: manga panels and pages you saved, grouped by chapter. Paste a
-    screenshot (Ctrl+V) or drop pictures on the page. Hover one to edit its
+  - **Gallery**: manga panels and pages you saved, grouped by chapter (the
+    number after "ch", else the first number; none goes last). The chapter box
+    starts at your place and the caption is optional. Paste a screenshot
+    (Ctrl+V) or drop pictures on the page. Hover one to edit its
     chapter and caption or delete it; click one (or Tab to it and press Enter)
     to see it big (arrow keys for the next one, click around it to close).
 
     ![Book gallery](docs/screenshots/dark-book-gallery.jpg)
+- A finished book's page has its **one line to remember it by**, right under
+  the stars (Enter saves it, with Undo).
 - **Cover, size and colour** (the small button under the cover) opens a card
   beside it: search another cover, set the real size, pick the book's own
   colour (used on the spine, and on the cover when it has no picture),
@@ -413,8 +420,12 @@ Everything you saved, in a drawer per category.
 - **Cards or a list**, chosen per category and remembered.
 
   ![List view](docs/screenshots/dark-shelf-list.jpg)
-- **Search as you type** (press /), with the matching words highlighted;
-  `#tag` searches tags only.
+- **Search as you type** (press /), with the matching words highlighted. A
+  search looks **everywhere**: every category and every status (Done and Not
+  now too); pick a tab while searching to narrow it, and clearing the search
+  takes you back to the tab you were on. `#maps` looks at tags only, so
+  `#maps live` finds the tagged things with "live" in them.
+- A category that holds only finished things opens on **Done**.
 
   ![Search](docs/screenshots/dark-shelf-search.jpg)
 - **Hover a card** for quick actions: Open, Done (or Not done), Move to another
@@ -455,6 +466,10 @@ Everything you saved, in a drawer per category.
 - Your **run of days**, how many things you **finished this month**, and how
   many you **opened this week**.
 - A **six-month calendar** of the days you opened, read or finished something.
+  **Click a day** to see it whole, from midnight to midnight, as a washing line:
+  what you saved, opened, read (pages per book), noted and finished, and when.
+  Arrows (or the arrow keys) step a day or a week; **Go to a date** jumps
+  anywhere. Many links saved together hang as one pile you can open.
 - **Finished**: everything you finished, with rating and one line to remember
   it by. **Recently opened** below.
 
@@ -472,7 +487,13 @@ Every field is there, laid out in two columns.
   chapters, volumes), I'm at / Out of, Author, Finished in (for the Library).
 
   ![Edit, lower half](docs/screenshots/dark-edit-book-bottom.jpg)
-- **Rating** and **One line to remember it by** when it's done.
+- **Rating** (whole stars) and **One line to remember it by** when it's done.
+- **A new book or manga finds its own cover**: about a second after you stop
+  typing its title (or once a link's page title arrives), the best match's
+  cover, author and length come in. A typed title only takes a book with that
+  title; change the title and a cover that no longer fits goes again. It never
+  replaces a picture you gave or numbers you typed.
+- Tags are saved without a leading `#`.
 - **Right, "how it looks"**: the card's preview, **Change picture**, **Paste
   picture**, **No picture**, **Trim edges** (cuts a white margin off a cover
   screenshot; never automatic, since some covers have a light edge by design;
@@ -539,7 +560,9 @@ All in **Backups** (the ... menu).
 - **The window reopens the way you left it**: same size and place, maximized
   if it was (a place on a screen that's no longer connected is ignored).
 - **Undo** after a ribbon tap, a status change, a move, a deleted item, a
-  Later, or dragging a book to another year.
+  Later, or dragging a book to another year. **Done** has Undo too: it puts
+  back the status, your place, the reading link and the Later day, and the
+  Log forgets it. Next to it, **Rate it** gives the stars at once.
 - **The Trash** (... menu): whatever you delete (links, books, files,
   imported bookmarks, and a book's pictures, moments and characters) waits
   there for 30 days with its notes, pictures and place. **Restore** puts it back as it was; **Delete for good** and **Empty
@@ -632,11 +655,11 @@ Shelfish runs on Linux too, from the same code as on Windows.
   menu with its icon, like any other app; `sudo pacman -R shelfish` removes it.
 - **AppImage** (any distribution): download `Shelfish.AppImage`, make it
   runnable (`chmod +x Shelfish.AppImage`, or Properties > Allow executing as
-  a program), then open it from your file manager. The first time, it asks
-  to **add itself to your app menu**: say yes and open it from the menu from
-  then on (keep the file where it is). If it doesn't start, install `fuse2`
-  once (Arch: `sudo pacman -S fuse2`). Browsers won't run it straight from
-  the download bar; that's a safety rule, not a fault.
+  a program), then open it from your file manager. To have it in your app
+  menu, use a tool made for that, such as **Gear Lever** or
+  **AppImageLauncher**. If it doesn't start, install `fuse2` once (Arch:
+  `sudo pacman -S fuse2`). Browsers won't run it straight from the download
+  bar; that's a safety rule, not a fault.
 - Started from a terminal, Shelfish keeps that terminal busy while it's
   open (that's normal: closing the terminal closes Shelfish). Use the app
   menu instead.
@@ -695,7 +718,9 @@ version may come later.
   can only send those numbers to one address. In the ... menu, Anonymous
   counts shows exactly what was sent, the code itself, and a switch. You can
   also delete the file: Shelfish then sends nothing and remembers that you
-  deleted it. A changed file never runs. The service (`server/report`) keeps
+  deleted it. A changed file never runs. With Sync, turning counts off on one
+  computer turns them off on all of them (turning them on only counts for the
+  computer you're on). The service (`server/report`) keeps
   one row per random number per day, for 90 days, and no addresses.
 - What goes out, and only when you use it: link previews and cover searches
   (the sites and Apple Books / AniList / Open Library are asked directly),
@@ -746,12 +771,21 @@ src/cover-tools.js    trim a cover's white margin; a cover's colours for its spi
 src/bookmarks.js      read bookmarks from browsers on this PC (Chromium family, Firefox family)
 src/edition.js        "Shelfish Test", a separate copy for trying things as a new user
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
-src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out
+src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out,
+                      the synced shelf, the password lock on what's in Drive
+src/sync/merge.js     how two shelves become one (per item, newest change wins)
+src/sync/sync.js      when Sync runs (after a change, every 2 minutes, on quit)
+src/sync/lock.js      the password lock (PBKDF2-SHA256 + AES-256-GCM)
+src/counts.js         Anonymous counts: on/off, what was sent, runs counting.js in a closed box
+src/counting/         counting.js, the only code that builds the counts message
 src/google-app.js     Shelfish's Google client: not in the public code; release builds add it
 src/log.js            the error log (logs\shelfish.log)
 src/updates.js        Check for updates (GitHub releases, test versions) and Update now (download + sha512 check)
 src/renderer/
   index.html          the page shell and dialogs
+  rules.js            the rules every Shelfish app shares (what Home deals, Later days,
+                      search, chapter order, sorting, the link that follows your chapter)
+  i18n.js             the words, from src/locales/*.json
   app.js              state, navigation, every click (data-action), keys, drop/paste
   home.js             the deal, rows, Later menu, weekly goal
   reading.js          Books: In progress, Library (sizes, looks, spines, View menu), Gallery,
@@ -760,10 +794,14 @@ src/renderer/
   shelf.js            drawers, flags, per-category status filter, search, list view,
                       Select (pick many: move, status, delete)
   log.js              week, calendar, finished
+  day.js              one day of the Log: the washing line, Go to a date
+  bookcase.js         Library Spines: books that fall, lean and stack (physics.js,
+                      bookcase-worker.js)
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
-  settings.js         the Backups window: backup folder, Google Drive
+  settings.js         the Backups window: backup folder, Google Drive, Sync, the lock
+  counts.js           the Anonymous counts window
   about.js            About, What's new, updates
   report.js           Report a problem, Suggest an idea, Tell us what you think
                       (sent to server/report), and the feedback card on Home
@@ -771,6 +809,7 @@ src/renderer/
   hints.js            one-time hint bubbles
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
+  category-icons.js   generated: the category icon picker's icons and names
   styles.css          the whole look (light and dark)
   art/, fonts/        illustrations (shrunk), Archivo and Outfit
 server/report/         the message service (a Cloudflare Worker) and how to set it up
@@ -905,7 +944,7 @@ ones I know about. If you find another, please
   120.5, may need the link edited once.
 - **Linux has been tried by hand only on EndeavourOS (KDE).** Other
   distributions are covered by the automatic tests, not by a person yet.
-- **English only.**
+- **English only** for now (Shelfish is ready for translations).
 
 ## Troubleshooting
 
@@ -927,6 +966,20 @@ open an issue first, and on your first pull request a bot asks you to sign the
 
 ## Version history
 
+- **3.4.0**: **Sync**: one shelf on all your computers through your own Google
+  Drive, with an optional **password lock** so not even Google can read it.
+  **Click a day** in the Log's calendar to see what you read, saved, opened and
+  finished. **Send a problem, an idea or what you think** from inside
+  Shelfish, privately. **Anonymous counts**, with exactly what's sent shown in
+  the ... menu and a switch. Also: Undo and Rate it after Done; search looks
+  everywhere; Later has In a month and works on many cards at once; a typed
+  book title finds its cover; manga links show the chapter they're at; more
+  category icons with search; the welcome asks for a locked Drive copy's
+  password itself; the AppImage no longer asks about the app menu.
+- **3.3.0**: Shelfish is ready for other languages (it follows your system's
+  language once a translation exists, and the ... menu can pick another).
+  The dock's names always fit on one line; Backups has its own icon. The
+  AppImage is packed so more AppImage tools can open it.
 - **3.2.0**: a new look (warmer light mode, orange for what you pick, a soft
   glow in the colour of where you are; a book's page glows in its cover's
   colour; dark mode too). **Update now** on Windows: downloaded, checked and

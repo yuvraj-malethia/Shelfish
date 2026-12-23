@@ -15,7 +15,7 @@
 
 <main class="text">
   <h1>Privacy policy</h1>
-  <p class="date">Last updated 22 December 2026</p>
+  <p class="date">Last updated 23 December 2026</p>
 
   <p>Shelfish is a desktop app for Windows and Linux. It has no accounts. Nobody who makes
     Shelfish can see what you save in it.</p>
@@ -46,8 +46,10 @@
       <a href="https://github.com/yuvraj-malethia/Shelfish/blob/main/src/counting/counting.js">on GitHub</a>.
       If the file was changed, Shelfish doesn't run it.</li>
     <li><b>Turning it off:</b> use the switch. Your random number is then erased from
-      your computer. Or delete counting.js: Shelfish then sends nothing and remembers
-      that you deleted it, even after updates.</li>
+      your computer. If you use Sync, turning it off on one computer turns it off on all
+      of them (turning it on only counts for the computer you're on). Or delete
+      counting.js: Shelfish then sends nothing and remembers that you deleted it, even
+      after updates.</li>
     <li><b>Where it goes:</b> Shelfish's small service on Cloudflare keeps one row per
       random number per day, without your address, for 90 days, and makes a weekly total
       that only the developer reads. Counts are never sold or shared.</li>
@@ -65,7 +67,9 @@
       newest 30 days and deletes older copies it made. It may read those backups back
       when you ask it to restore your shelf.</li>
     <li><b>Where your sign-in is kept:</b> the sign-in key Google gives Shelfish stays on
-      your computer, encrypted by Windows. It is never sent anywhere except to Google.</li>
+      your computer, encrypted by Windows (on Linux, by your system's keyring; a Linux
+      system without a keyring keeps it unencrypted inside Shelfish's own folder). It is
+      never sent anywhere except to Google.</li>
     <li><b>Who sees it:</b> nobody else. The backups go straight from your computer to
       your Drive; they never pass through any server of ours.</li>
     <li><b>Sync:</b> if you turn on Sync, Shelfish also keeps one shared copy of your
