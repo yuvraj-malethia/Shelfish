@@ -1061,11 +1061,10 @@
     "menu": {
       "show": "Show",
       "order": "Order",
-      "spines": "On the shelves",
+      "piles": "Piles",
       "useOrder": "Make this my order",
-      "fall": "Let books fall",
-      "standing": "All standing",
-      "stacked": "Stacked"
+      "flat": "A few books lying flat",
+      "standing": "All standing"
     },
     "yourOrder": "This is your order now: drag books to adjust it.",
     "movedEarlier": "{title}: finished earlier.",

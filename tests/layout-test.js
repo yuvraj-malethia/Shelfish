@@ -107,7 +107,7 @@ const AUDIT = `(() => {
       box = box.parentElement;
     }
     if (clipped) continue;
-    if (el.closest('.bookcase')) continue; // books in the bookcase lean and lie on each other on purpose
+    if (el.closest('.peek, .spines, .lying, .pile')) continue; // spines are packed edge to edge on purpose
     if (!dlg && under(x, y) && !el.closest('.dock, #toasts, .pick-bar')) continue; // behind the floating dock: scrolls clear
     if (!dlg && !el.closest('.popover, #menu, .look-card') && topLayer.some((p) => { const q = p.getBoundingClientRect(); return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom; })) continue; // under an open menu: fine
     const hit = document.elementFromPoint(x, y);
@@ -117,7 +117,7 @@ const AUDIT = `(() => {
   for (const el of scope.querySelectorAll('button, .flag span, h1, h2, h3, .chip, .pill-btn span, label')) {
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
-    if (!r.width || cs.overflow === 'visible' || cs.textOverflow === 'ellipsis' || el.closest('.bookcase')) continue;
+    if (!r.width || cs.overflow === 'visible' || cs.textOverflow === 'ellipsis' || el.closest('.spines, .lying, .pile')) continue;
     if (el.scrollWidth > el.clientWidth + 2 && cs.whiteSpace === 'nowrap') problems.push('"' + name(el) + '" is cut off');
   }
   return [...new Set(problems)].slice(0, 12);

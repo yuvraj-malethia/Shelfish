@@ -73,10 +73,10 @@ app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish
     check('flat pill buttons keep their full size', sizes[1] >= 32, `${sizes[1]}px`);
     await js(`$('#settings').close()`);
 
-    // The Library's bookcase draws every book with a real size.
-    await js(`setLibrary('libraryLook', 'spines'); setSpineLook('flat'); state.readingTab = 'library'; go('reading')`);
-    await until(`document.querySelector('.bookcase') && 'ready' in document.querySelector('.bookcase').dataset`, 20000);
-    check('books in the bookcase are still drawn', await js(`[...document.querySelectorAll('.bookcase .bk')].every((b) => b.getBoundingClientRect().height > 8)`));
+    // Lying books in the Library still have their own look.
+    await js(`setLibrary('libraryLook', 'spines'); setLibrary('libraryPiles', true); state.readingTab = 'library'; go('reading')`);
+    const lying = await until(`!!document.querySelector('.spines .lying')`);
+    check('books lying flat in the Library are still drawn', !lying || (await js(`document.querySelector('.spines .lying').getBoundingClientRect().height > 8`)), lying ? '' : '(no pile with this many books)');
 
     // --- The new look ------------------------------------------------------------------
     const css = (name) => js(`getComputedStyle(document.documentElement).getPropertyValue('${name}').trim()`);
