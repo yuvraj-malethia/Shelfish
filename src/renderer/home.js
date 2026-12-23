@@ -65,12 +65,21 @@ function drawNext() {
   }
   drawing = true;
   card.classList.add('leaving');
-  setTimeout(() => {
+  drawTimer = setTimeout(() => {
+    drawTimer = null;
     setCurrent(next);
     render();
     $('#draw-card')?.classList.add('arriving');
     drawing = false;
   }, 200);
+}
+
+// Undo right after Done: the card that was about to be dealt isn't.
+let drawTimer = null;
+function cancelDraw() {
+  if (drawTimer) clearTimeout(drawTimer);
+  drawTimer = null;
+  drawing = false;
 }
 
 // Opening, finishing and reading (moving your place) all count as a day you

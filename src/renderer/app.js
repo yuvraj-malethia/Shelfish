@@ -171,7 +171,7 @@ async function markDone(id) {
       const back = await shelf.undoDone(id, before);
       if (back) upsertItem(back);
       await syncLog();
-      if (back && state.view === 'home') { setCurrent(back); render(); } // it comes back on Home's big card
+      if (back && state.view === 'home') { cancelDraw(); setCurrent(back); render(); } // it comes back on Home's big card
       else refresh();
     } },
     { label: t('app.rateIt'), run: () => openEditor(findItem(id)) },
