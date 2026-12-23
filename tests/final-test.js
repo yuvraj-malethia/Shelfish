@@ -117,6 +117,11 @@ start('final', {
     await go('reading');
     await js(`state.readingTab = 'library'; state.readingKind = 'all'; state.readingQuery = ''; state.data.settings.libraryLook = 'years'; render(); 1`);
     await wait(400);
+    await step(null, 'with a Rate it showing, every book is still in the Library\'s order once (dragging reads these)', async () => {
+      const ids = await js(`[...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id)`);
+      const shown = await js(`!!document.querySelector('.faceout[data-id="f-fin"] [data-action="lib-rate"]')`);
+      return [shown && ids.length > 0 && new Set(ids).size === ids.length, `${ids.length} ids, ${new Set(ids).size} different`];
+    });
     await step('action:lib-rate', 'the Library\'s Rate it opens the stars, and a pick is saved', async () => {
       await click('.faceout[data-id="f-fin"] [data-action="lib-rate"]');
       await until(`document.querySelectorAll('.popover [data-i]').length === 5`);
@@ -161,6 +166,17 @@ start('final', {
       await type(' Wind');
       const ok = await until(`editor.autoGave && /Dune Wind/.test(editor.autoGave.result.title) && !!editor.item.image`, 8000);
       return [ok, await js(`editor.autoGave ? editor.autoGave.result.title : 'none'`)];
+    });
+    await step(null, 'Book changed to Manga: the cover and author come again, from the manga search', async () => {
+      await click('#editor .seg[data-field="kind"] [data-value="manga"]');
+      const ok = await until(`editor.item.kind === 'manga' && !!editor.item.image && editor.item.author === 'Fake Mangaka'`, 8000);
+      return [ok, await js(`JSON.stringify({ kind: editor.item.kind, image: editor.item.image, author: editor.item.author })`)];
+    });
+    await step(null, 'a cover you pick yourself replaces the author the automatic one filled in', async () => {
+      await click('#editor .seg[data-field="kind"] [data-value="book"]');
+      await until(`editor.item.author === 'Fake Author'`, 8000);
+      await js(`useCover({ title: 'Mine', author: 'Someone Else', image: 'https://img.test/other.png' }); 1`);
+      return [await until(`editor.item.author === 'Someone Else' && !editor.autoGave`), await js('editor.item.author')];
     });
     await t.closeDialogs();
     await step(null, 'a picture you gave is never replaced by the title search', async () => {

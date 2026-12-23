@@ -309,7 +309,9 @@ document.addEventListener('click', (event) => {
     case 'log-pile': return openLogPile(el.dataset.pile);
     case 'set-at': return editProgressInline(el);
     case 'rate': return rateItem(id, Number(el.dataset.rating));
-    case 'lib-rate': return openLibraryRate(el, id);
+    // No data-id of its own: the Library reads every [data-id] for its order, so the
+    // book's id comes from the cover the label sits on.
+    case 'lib-rate': return openLibraryRate(el, el.closest('[data-action="book"][data-id]')?.dataset.id);
     case 'add-link': return addReadingLink(id);
     case 'bulk': return openBulk();
     case 'change-cover': return changeCover(id);

@@ -441,6 +441,14 @@ function setDraftField(field, value) {
     if (value) editor.item.unit = value === 'book' ? 'page' : 'chapter'; // a book counts pages, a manga chapters
     if (!value) editor.item.unit = '';
     $('#editor-form').dataset.kind = value;
+    // A new book became a manga (or back): the cover found for the other kind
+    // goes, and the search runs again for this one.
+    if (editor.isNew && editor.autoGave) dropAutoCover();
+    if (editor.isNew) {
+      editor.autoCoverFor = '';
+      clearTimeout(editor.coverTimer);
+      if (value) editor.coverTimer = setTimeout(() => autoCover({ typed: editor.touched.has('title') }), 300);
+    }
   }
   if (field === 'kind' || field === 'category' || field === 'status') drawReadingField();
   updateEditorPreview();
@@ -583,7 +591,8 @@ async function findCover() {
 // you aren't typing it (a number arriving under your cursor would join yours).
 async function useCover(result, { auto = false } = {}) {
   const it = editor.item;
-  if (!auto) editor.autoGave = null; // you picked this one
+  // You picked this one: what the automatic pick filled in makes way for it.
+  if (!auto && editor.autoGave) forgetAutoGave();
   const typing = auto && (editor.touched.has('total') || editor.touched.has('at') || ['total', 'at'].includes(document.activeElement?.name));
   it.image = result.thumb || result.image;
   if (!it.author && result.author) it.author = result.author;
@@ -849,6 +858,7 @@ function useLinkChapter() {
 async function autoCover({ typed = false } = {}) {
   const it = editor.item;
   const title = it.title.trim();
+  const kind = it.kind;
   if (!editor.isNew || !it.kind || !title || editor.autoCoverFor === it.title) return;
   if (typed && title.length < 2) return;
   const gave = editor.autoGave;
@@ -858,7 +868,8 @@ async function autoCover({ typed = false } = {}) {
   const box = $('#ed-cover-q');
   if (box && document.activeElement !== box) box.value = seriesName(it.title);
   await findCover();
-  if (editor.item !== it || it.image || editor.autoCoverFor !== it.title || !editor.covers.length) return;
+  // Anything changed while it searched (the title, Book/Manga, a picture you gave): not used.
+  if (editor.item !== it || it.image || editor.autoCoverFor !== it.title || it.kind !== kind || !editor.covers.length) return;
   const best = typed ? ShelfRules.bestForTitle(title, editor.covers) : editor.covers[0];
   if (!best) return;
   const had = { author: it.author, total: Number(it.total) || 0 };
@@ -867,18 +878,28 @@ async function autoCover({ typed = false } = {}) {
   await taking;
 }
 
-// The automatic cover goes, with the author and length it filled in (only if
-// they're still the ones it gave).
-function takeBackCover() {
+// The author and length the automatic cover filled in go (only if they're
+// still the ones it gave, never ones you typed).
+function forgetAutoGave() {
   const it = editor.item;
   const gave = editor.autoGave;
   editor.autoGave = null;
-  it.image = '';
   if (gave.author && it.author === gave.author) it.author = '';
   if (gave.total && Number(it.total) === gave.total && !editor.touched.has('total')) it.total = 0;
   delete it.ongoing;
+}
+
+// The automatic cover goes, with what it filled in.
+function takeBackCover() {
+  forgetAutoGave();
+  editor.item.image = '';
   drawReadingField();
   updateEditorPreview();
+}
+// The same, after Book/Manga changed (the caller redraws).
+function dropAutoCover() {
+  forgetAutoGave();
+  editor.item.image = '';
 }
 
 function guessFromUrl(url) {

@@ -131,11 +131,21 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
     const sent = fingerprint(after);
 
     await drive.syncFiles(filesOf(after));
+    // Another device wrote the shared copy while this one was merging: start
+    // over with theirs, so nobody's copy is written over (a newer Shelfish's
+    // least of all). This device's own shelf is kept either way.
+    if ((await drive.syncVersion()) !== (remoteFile ? remoteFile.version : '')) return 'again';
     let version = remoteFile ? remoteFile.version : '';
     if (!remoteFile || text !== remoteFile.text) version = (await drive.syncPut(text, remoteFile && remoteFile.id)).version;
 
     st = { ...st, lastSync: iso(), lastAt: iso(), version, sent, error: '' };
     save();
+  }
+
+  // One sync: again when Drive changed under it (up to 3 times; after that
+  // the next regular sync, 2 minutes later, picks it up).
+  async function round() {
+    for (let i = 0; i < 3; i += 1) if ((await once()) !== 'again') return;
   }
 
   function run() {
@@ -144,10 +154,13 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
       return Promise.resolve();
     }
     if (running) {
+      // A sync is going on: another follows it with this latest change, and
+      // the caller (Sync now, closing Shelfish) waits for that one too. When
+      // the first ends, `running` is already the follow-up (or null).
       again = true;
-      return running;
+      return running.then(() => running);
     }
-    running = once()
+    running = round()
       .catch((err) => {
         const msg = String(err && err.message || err);
         // 'locked': Drive is locked with a password this device hasn't been given yet.

@@ -200,6 +200,8 @@ start('full-reading').then(async (t) => {
     for (const [look] of [['shelf'], ['spines'], ['years']]) {
       await step('action:library-look', `Library look "${look}"`, async () => {
         await click(`[data-action="library-look"][data-look="${look}"]`);
+        // Spines places its books a moment later (the physics runs in a worker).
+        await until(`document.querySelectorAll('[data-action="book"][data-id]').length > 5`, 8000);
         const shown = await js(`document.querySelectorAll('[data-action="book"][data-id]').length`);
         return [(await savedSoon((d) => d.settings.libraryLook === look)) && shown > 5, `${shown} books shown`];
       });

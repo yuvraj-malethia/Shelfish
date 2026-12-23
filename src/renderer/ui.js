@@ -96,6 +96,7 @@ function isDue(item) {
 
 // The quick choices: [label, 'YYYY-MM-DD', id]: Tomorrow, This weekend, Next
 // week, In a month (rules.js laterChoices, the same days on the phone).
+// i18n: later.tomorrow later.weekend later.nextWeek later.month
 function laterChoices() {
   return ShelfRules.laterChoices().map(([id, day]) => [t(`later.${id}`), day, id]);
 }

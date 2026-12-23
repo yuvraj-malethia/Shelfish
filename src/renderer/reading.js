@@ -313,7 +313,7 @@ function libraryLabel(item) {
   // "Rate it" opens the stars right there (like the phone). It's a span with a
   // button's role: the book itself is already a button.
   if (item.status === 'done') return item.rating ? stars(item.rating)
-    : `<span class="lib-rate" role="button" tabindex="0" data-action="lib-rate" data-id="${esc(item.id)}">${icon('star')}${t('library.rateIt')}</span>`;
+    : `<span class="lib-rate" role="button" tabindex="0" data-action="lib-rate">${icon('star')}${t('library.rateIt')}</span>`;
   if (item.status === 'doing') return `<span class="muted">${t('library.readingAt', { place: esc(placeText(item)) })}</span>`;
   if (item.status === 'owned') return `<span class="muted">${item.at ? t('library.notNowAt', { place: esc(placeText(item)) }) : t('library.notNow')}</span>`;
   return `<span class="muted">${t('library.upNext')}</span>`;

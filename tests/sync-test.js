@@ -181,6 +181,25 @@ start('sync').then(async (t) => {
     await pc1.sync.run();
     check('back online: it syncs', pc1.sync.status().error === '' && driveCopy().items.find((x) => x.id === 'a').note === 'offline change');
 
+    // Another device writes the shared copy while this one is merging: this one
+    // starts over with it instead of writing over it.
+    pc1.store.saveItem({ id: 'a', note: 'changed here while the other wrote' });
+    const realFiles = pc1.drive.syncFiles;
+    pc1.drive.syncFiles = async (...args) => {
+      pc1.drive.syncFiles = realFiles;
+      const shared = google.byName('shelf-sync.json');
+      const theirs = JSON.parse(shared.body.toString());
+      theirs.items.push(item('m', 'Written meanwhile by another device', { updatedAt: new Date().toISOString() }));
+      shared.body = Buffer.from(JSON.stringify(theirs));
+      shared.version += 1;
+      return realFiles(...args);
+    };
+    await pc1.sync.run();
+    const both = driveCopy();
+    check('another device writing while this one merges: both changes end up in Drive, nothing written over',
+      both.items.some((x) => x.id === 'm') && both.items.find((x) => x.id === 'a').note === 'changed here while the other wrote' && Boolean(pc1.get('m')));
+    await pc2.sync.run();
+
     const before = JSON.stringify(pc2.store.getAll().items);
     const f = google.byName('shelf-sync.json');
     const newer = JSON.parse(f.body.toString());

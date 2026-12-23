@@ -241,10 +241,9 @@ start('full-editor').then(async (t) => {
       });
     }
     await step('ed:at-total', 'I\'m at 50 of 400', async () => {
-      await click(ed('[name=total]'));
-      await type('400');
-      await click(ed('[name=at]'));
-      await type('50');
+      // The typed title may already have brought a length: type over it, as a person would.
+      await t.retype(ed('[name=total]'), '400');
+      await t.retype(ed('[name=at]'), '50');
       return Number(await draft('at')) === 50 && Number(await draft('total')) === 400;
     });
     await step('ed:find-cover', 'cover search finds covers', async () => {
