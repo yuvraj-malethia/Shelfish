@@ -6,7 +6,7 @@
 // Up and down scrolling is never touched.
 
 const FLAG_ACTIONS = ['cat-filter', 'reading-tab', 'book-tab'];
-const flagSwipe = { acc: 0, used: false, last: 0 };
+const flagSwipe = { acc: 0, used: false, last: -1e9, dir: 0, recent: [], lifted: false, sinceLift: 9 };
 
 // The flags on the page you're on: all of them and which one is open.
 function pageFlags() {
@@ -46,24 +46,45 @@ function scrollsSideways(el) {
 }
 
 document.addEventListener('wheel', (e) => {
-  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // up and down: not ours
+  // Up and down is not ours. (A touchpad's 0,0 event = fingers lifted: kept.)
+  if (Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
   if (document.querySelector('dialog[open]') || !pageFlags() || scrollsSideways(e.target)) return;
   e.preventDefault();
-  // A new swipe starts after a pause in the movement: putting your fingers
-  // down again stops the last swipe's glide. Only that glide is ignored, so
-  // swipe after swipe always works. e.timeStamp is when the touchpad sent
-  // the movement, so a busy moment drawing a big tab never looks like a pause.
-  const now = e.timeStamp;
-  if (now - flagSwipe.last > 80) {
-    flagSwipe.acc = 0;
-    flagSwipe.used = false;
+  // When does a new swipe start? Measured on a real Windows touchpad: a swipe
+  // ramps up, sends one 0,0 when the fingers lift, then glides (its first
+  // glide movements can jump, then they only fade). A new swipe follows only
+  // 17 to 70 ms later, so a pause alone misses it. A new swipe is:
+  // - a pause over 80 ms (Shift + mouse wheel, a slow second swipe), or
+  // - a turn the other way, or
+  // - after the fingers lifted and the glide settled (3+ movements), a sudden
+  //   jump to over 2.5 times the last few movements.
+  const s = flagSwipe;
+  const mag = Math.abs(e.deltaX);
+  const dir = Math.sign(e.deltaX);
+  const ref = Math.max(0, ...s.recent);
+  const fresh = e.timeStamp - s.last > 80
+    || (s.used && dir !== 0 && dir !== s.dir && mag >= 3)
+    || (s.used && s.lifted && s.sinceLift >= 3 && mag >= 20 && mag > ref * 2.5);
+  if (fresh) {
+    s.acc = 0;
+    s.used = false;
   }
-  flagSwipe.last = now;
-  if (flagSwipe.used) return;
-  flagSwipe.acc += e.deltaX;
-  if (Math.abs(flagSwipe.acc) >= 24) {
-    flagSwipe.used = true;
-    stepFlag(Math.sign(flagSwipe.acc));
+  s.last = e.timeStamp;
+  if (mag === 0) {
+    s.lifted = true;
+    s.sinceLift = 0;
+  } else {
+    s.sinceLift += 1;
+    s.recent.push(mag);
+    if (s.recent.length > 3) s.recent.shift();
+  }
+  if (s.used) return; // the rest of this swipe, and its glide
+  s.acc += e.deltaX;
+  if (Math.abs(s.acc) >= 24) {
+    s.used = true;
+    s.lifted = false;
+    s.dir = dir;
+    stepFlag(Math.sign(s.acc));
   }
 }, { passive: false });
 

@@ -105,6 +105,27 @@ app.on('browser-window-created', (_e, win) => {
       })()`);
       check('drawn again: already a logo the moment it appears, no flash', sameFrame === true, String(sameFrame));
 
+      // A real Windows touchpad, recorded: 46 swipes left and right, many
+      // straight after each other (only 17-70 ms apart). Replayed at its own
+      // timing (long breaks cut to 1 s): every swipe is one step, no more.
+      const rec = require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'touchpad-swipes.txt'), 'utf8').trim();
+      await js(`go('shelf'); 1`); await wait(400);
+      const counted = await js(`(async () => {
+        const rows = ${JSON.stringify(rec)}.split('\\n').map((l) => l.split(' ').map(Number));
+        let n = 0; const real = window.stepFlag;
+        window.stepFlag = () => { n += 1; return true; };
+        const target = document.querySelector('#view .tabsheet') || document.querySelector('#view');
+        let clock = performance.now(); let prev = rows[0][0];
+        for (const [t, dx, dy] of rows) {
+          clock += Math.min(1000, t - prev); prev = t;
+          while (performance.now() < clock) await new Promise((r) => setTimeout(r, Math.max(0, clock - performance.now() - 2)));
+          target.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, bubbles: true, cancelable: true }));
+        }
+        window.stepFlag = real;
+        return n;
+      })()`);
+      check('a recorded real touchpad: 46 swipes give 43 to 46 steps (one each)', counted >= 43 && counted <= 46, counted);
+
       // Typing: the arrows move the caret, never the tab.
       await js(`go('shelf'); 1`); await wait(400);
       const tab = await open();
