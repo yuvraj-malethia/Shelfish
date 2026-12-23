@@ -145,7 +145,15 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
   // One sync: again when Drive changed under it (up to 3 times; after that
   // the next regular sync, 2 minutes later, picks it up).
   async function round() {
-    for (let i = 0; i < 3; i += 1) if ((await once()) !== 'again') return;
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        if ((await once()) !== 'again') return;
+      } catch (err) {
+        // A file in Drive went while this sync used it (another device just
+        // replaced it): start over; the third time it counts as an error.
+        if (!(err && err.status === 404) || i === 2) throw err;
+      }
+    }
   }
 
   function run() {

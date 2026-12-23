@@ -209,7 +209,9 @@ function createDrive(store) {
     }
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error?.message || t('google.driveAnswered', { status: res.status }));
+      const err = new Error(data.error?.message || t('google.driveAnswered', { status: res.status }));
+      err.status = res.status; // 404: the file went (another device replaced it meanwhile)
+      throw err;
     }
     return res;
   }
@@ -261,13 +263,16 @@ function createDrive(store) {
   const sealedWith = (file, key) => Boolean(key && file.appProperties && file.appProperties.lock === lock.keyId(key));
 
   // Reads shelf-lock.json from Drive (null when there is no lock).
-  async function readLock(root) {
+  async function readLock(root, tries = 3) {
     const file = root && (await list(`name = '${LOCK_NAME}' and '${root}' in parents and trashed = false`))[0]; // text-ok: Drive's search language
     let doc = null;
     if (file) {
       try {
         doc = JSON.parse((await download(file.id)).toString('utf8'));
-      } catch {
+      } catch (err) {
+        // Gone between the list and the download: another device changed or
+        // removed the lock just now, so look again.
+        if (err && err.status === 404 && tries > 1) return readLock(root, tries - 1);
         doc = null;
       }
       // A lock file that can't be read still means "locked": never upload readable copies then.

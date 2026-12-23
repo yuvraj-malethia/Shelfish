@@ -200,6 +200,20 @@ start('sync').then(async (t) => {
       both.items.some((x) => x.id === 'm') && both.items.find((x) => x.id === 'a').note === 'changed here while the other wrote' && Boolean(pc1.get('m')));
     await pc2.sync.run();
 
+    // The shared copy is replaced by another device between the list and the
+    // download (Drive answers 404): this sync looks again instead of failing.
+    pc2.store.saveItem({ id: 'a', note: 'after a vanished file' });
+    const realGet = pc2.drive.syncGet;
+    pc2.drive.syncGet = async () => {
+      pc2.drive.syncGet = realGet;
+      const gone = new Error('File not found');
+      gone.status = 404;
+      throw gone;
+    };
+    await pc2.sync.run();
+    check('a Drive file replaced mid-sync (404): it looks again and syncs, no error',
+      pc2.sync.status().error === '' && driveCopy().items.find((x) => x.id === 'a').note === 'after a vanished file');
+
     const before = JSON.stringify(pc2.store.getAll().items);
     const f = google.byName('shelf-sync.json');
     const newer = JSON.parse(f.body.toString());
