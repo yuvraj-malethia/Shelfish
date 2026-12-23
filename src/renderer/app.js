@@ -524,6 +524,7 @@ const MENU = [
   ['refresh', 'refresh', t('menu.refresh')],
   ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
+  ['sync', 'devices', t('menu.sync')],
   ['settings', 'vault', t('menu.settings')],
   ['counts', 'tally', t('menu.counts')],
   ['export', 'download', t('menu.export')],
@@ -544,6 +545,7 @@ function menuRow([key, iconName, label]) {
   if (key === 'feedback' && !state.messagesOn) return ''; // needs the message service
   let extra = '';
   if (key === 'about' && state.update) extra = `<span class="count-chip update-chip">${t('menu.updateReady')}</span>`;
+  if (key === 'sync') extra = `<span class="count-chip ${state.syncOn ? 'on' : ''}">${state.syncOn ? t('menu.syncOn') : t('menu.syncOff')}</span>`;
   if (key === 'trash' && state.data.trash && state.data.trash.length) extra = `<span class="count-chip">${state.data.trash.length}</span>`;
   let row = `<button data-menu="${key}"${key === 'report' ? ' class="menu-report"' : ''}>${icon(iconName)}${label}${extra}</button>`;
   // Shown only when they apply, after Trash.
@@ -661,6 +663,8 @@ document.addEventListener('click', async (event) => {
         return openTrash();
       case 'settings':
         return openSettings();
+      case 'sync':
+        return openSync();
       case 'counts':
         return openCounts();
       case 'categories':

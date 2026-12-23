@@ -61,6 +61,10 @@ const EMPTY = { refresh: '', email: '', uploaded: [], last: '', lastAt: '', erro
 function createDrive(store) {
   let access = { token: '', expires: 0 };
   let running = false;
+  // Locking or unlocking every file in Drive can take minutes: { kind, done, total }.
+  let work = null;
+  let onWork = () => {};
+  const tell = (next) => { work = next; try { onWork(work); } catch { /* the window may be gone */ } };
   let syncFile = null; // the shared copy as syncGet last saw it (syncPut needs it)
   const settings = () => ({ ...EMPTY, ...(store.getAll().settings.google || {}) });
   const update = (changes) => store.setSetting('google', { ...settings(), ...changes });
@@ -300,22 +304,27 @@ function createDrive(store) {
   }
   // Locks every file not locked yet: a locked copy is made, then the old one deleted.
   async function lockEverything(root, key) {
-    for (const { file, parent } of await everyFile(root)) {
-      if (sealedWith(file, key)) continue;
+    const files = (await everyFile(root)).filter(({ file }) => !sealedWith(file, key));
+    tell({ kind: 'lock', done: 0, total: files.length });
+    try { for (const [i, { file, parent }] of files.entries()) {
+      tell({ kind: 'lock', done: i, total: files.length });
       const bytes = await download(file.id);
       if (lock.isSealed(bytes) && lock.sealedKeyId(bytes) !== lock.keyId(key)) continue; // not ours to touch
       await upload(file.name, lock.isSealed(bytes) ? bytes : lock.sealBytes(bytes, key), OCTET, parent, false, { lock: lock.keyId(key) });
       await api('DELETE', `${API}/files/${file.id}`);
-    }
+    } } finally { tell(null); }
   }
   // The other way: readable copies again, the locked ones deleted.
   async function unlockEverything(root, key) {
-    for (const { file, parent } of await everyFile(root)) {
+    const files = await everyFile(root);
+    tell({ kind: 'unlock', done: 0, total: files.length });
+    try { for (const [i, { file, parent }] of files.entries()) {
+      tell({ kind: 'unlock', done: i, total: files.length });
       const bytes = await download(file.id);
       if (!lock.isSealed(bytes) || lock.sealedKeyId(bytes) !== lock.keyId(key)) continue;
       await upload(file.name, lock.openBytes(bytes, key), typeOf(file.name), parent, false);
       await api('DELETE', `${API}/files/${file.id}`);
-    }
+    } } finally { tell(null); }
   }
   // Lock changes wait for a running backup, and a backup waits for them.
   async function alone(fn) {
@@ -391,7 +400,7 @@ function createDrive(store) {
     const s = settings();
     return {
       available: Boolean(GOOGLE_APP), // false in a copy built without Shelfish's Google client
-      connected: Boolean(s.refresh), email: s.email, lastAt: s.lastAt, error: s.error, lock: lockState(),
+      connected: Boolean(s.refresh), email: s.email, lastAt: s.lastAt, error: s.error, lock: lockState(), work,
       expired: s.error === t('google.signedOut') || /signed Shelfish out/i.test(s.error), // "Sign in again" fixes it; text-ok: the old English error
     };
   }
@@ -566,6 +575,9 @@ function createDrive(store) {
     },
 
     // --- The password lock -------------------------------------------------------
+    // The window hears how far a lock or unlock has got (Backups shows it).
+    onWork(fn) { onWork = fn; },
+    busy: () => Boolean(work),
     // Looks in Drive whether it's locked (for Backups): status().
     async checkLock() {
       if (settings().refresh) await readLock(await folder(ROOT_NAME, 'root', false)).catch(() => {});

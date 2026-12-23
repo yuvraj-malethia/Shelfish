@@ -181,6 +181,12 @@
     "lockShort": "Use at least 8 characters.",
     "lockSame": "The two passwords are different.",
     "lockWorking": "Locking your copies in Drive...",
+    "lockProgress": "Locking your copies in Drive: {done} of {total} done.",
+    "unlockProgress": "Removing the lock from your copies in Drive: {done} of {total} done.",
+    "lockKeepsGoing": "Every file is uploaded again, so this can take a few minutes. You can close this window and keep using Shelfish: it keeps going.",
+    "lockBusy": "Wait a moment: Shelfish is still locking or unlocking your copies in Drive.",
+    "codeWaiting": "Your copies in Drive are locked. Save your recovery code now: it's shown only once.",
+    "codeShow": "Show the code",
     "lockOn": "Locked with your password: only your devices can read your copies in Drive.",
     "lockChange": "Change password",
     "lockForgot": "Forgot it? Set a new one here: this PC already has your shelf, so the old password isn't needed. You get a new recovery code too.",
@@ -713,6 +719,9 @@
     "refresh": "Refresh link previews",
     "trash": "Trash",
     "settings": "Backups",
+    "sync": "Sync between devices",
+    "syncOn": "On",
+    "syncOff": "Off",
     "export": "Export shelf",
     "import": "Import a file",
     "folder": "Show data file",
@@ -1243,7 +1252,8 @@
     "turnOff": "Turn it off",
     "readCode": "Read the code",
     "readAsIs": "Read the file as it is",
-    "why": "<b>Shelfish is made by one person.</b> These counts tell me how many people use it and which parts they really use, so I know what to make better.",
+    "why": "<b>Shelfish is made by one person.</b> These counts tell me how many people use it and which parts they really use, so I know what to make better. Nothing about you, and nothing on your shelf, is ever in them.",
+    "proof": "You don't have to trust me: See what was sent shows the last message word for word, and Read the code shows the only code that makes it. That code is only given the counts, so it can't reach your shelf. The server deletes the counts after 90 days.",
     "switch": "Send anonymous counts",
     "state": {
       "on": "On.",
@@ -1254,18 +1264,18 @@
     },
     "lastSent": "Last sent {when}.",
     "notYet": "Nothing sent yet: the first message goes the day after.",
-    "sentTitle": "What is sent",
+    "sentTitle": "The whole message, once a day",
     "sends": {
-      "id": "A random number made on this PC",
-      "version": "Shelfish's version, and Windows or Linux",
-      "parts": "How many times each part was opened",
-      "size": "Roughly how many things you saved"
+      "id": "A random number, made on this PC. It isn't linked to your name, email or account: it only tells me \"the same PC as yesterday\".",
+      "version": "Shelfish's version, and Windows or Linux.",
+      "parts": "How many times you opened each part: Home, Books, Shelf, Log...",
+      "size": "A rough size of your shelf, in groups: none, 1-10, 11-100 or over 100."
     },
-    "neverTitle": "What is never sent",
+    "neverTitle": "It can never hold",
     "never": {
-      "things": "Titles, links, notes, pictures, files",
-      "you": "Your name, email or IP address",
-      "typed": "What you searched or typed"
+      "things": "Anything on your shelf: titles, links, notes, pictures, files.",
+      "you": "Who you are: name, email, Google account. Your IP address reaches the server as with any website, but it isn't saved.",
+      "typed": "What you search or type."
     },
     "seeSent": "See what was sent",
     "seeSentLast": "See what was sent last",
@@ -1324,7 +1334,7 @@
   "sync": {
     "title": "Sync",
     "switch": "Sync this PC",
-    "needsGoogle": "Keep one shelf on all your devices. Sign in with Google above first: sync goes through your own Google Drive.",
+    "needsGoogle": "Keep one shelf on all your devices. Sign in with Google below first: sync goes through your own Google Drive.",
     "off": "Off. Turn it on to keep one shelf on all your devices.",
     "onFirst": "On.",
     "onSince": "On. Last synced {when}.",
@@ -1338,7 +1348,7 @@
       "offline": "Offline. It syncs again when you're back online.",
       "newer": "Another device has a newer Shelfish. Update Shelfish on this PC to keep syncing.",
       "stopped": "Sync stopped here, because it would have moved many things to the Trash. Turn it on again to look once more.",
-      "locked": "Your shelf in Drive is locked with a password. Unlock it under Google Drive above."
+      "locked": "Your shelf in Drive is locked with a password. Unlock it under Google Drive below."
     },
     "manyAsk": {
       "one": "This sync would move {count} thing to the Trash.",

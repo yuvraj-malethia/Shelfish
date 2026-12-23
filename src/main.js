@@ -197,6 +197,7 @@ function start() {
   if (!store.getAll().settings.backup.folder) backup.setFolder(process.env.SHELF_BACKUP_DIR || backup.defaultFolder(app.getPath('documents')));
   backup.schedule();
   drive = createDrive(store);
+  drive.onWork((work) => { if (win && !win.isDestroyed()) win.webContents.send('google:work', work); });
   drive.schedule();
   // Sync: this shelf and the shared copy in Google Drive become one (merge.js).
   sync = createSync({
@@ -699,7 +700,9 @@ function registerHandlers() {
     return true;
   });
   handle('google:lock-on', (_e, password) => (lockWords(password) ? lockStep(() => drive.lockOn(password)) : drive.status()));
-  handle('google:lock-change', (_e, password) => (lockWords(password) ? lockStep(() => drive.changePassword(password)) : drive.status()));
+  // While every file is being locked or unlocked, nothing else may start: say so at once.
+  const busyNow = () => (drive.busy() ? { ...drive.status(), error: t('backups.lockBusy') } : null);
+  handle('google:lock-change', (_e, password) => busyNow() || (lockWords(password) ? lockStep(() => drive.changePassword(password)) : drive.status()));
   handle('google:unlock', async (_e, secret) => {
     if (!lockWords(secret)) return { ok: false, ...drive.status() };
     const result = await drive.unlock(secret).catch((err) => ({ ok: false, ...drive.status(), error: err.message }));
@@ -707,6 +710,7 @@ function registerHandlers() {
     return result;
   });
   handle('google:lock-off', async () => {
+    if (busyNow()) return busyNow();
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
       buttons: [t('backups.lockRemove'), t('main.cancel')],

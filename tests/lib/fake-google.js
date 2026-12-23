@@ -31,6 +31,7 @@ function fakeGoogle() {
   });
   const server = http.createServer(async (req, res) => {
     if (opts.down) return req.socket.destroy(); // like being offline
+    if (opts.slow && req.method === 'POST') await new Promise((r) => setTimeout(r, opts.slow)); // a slow upload
     const url = new URL(req.url, 'http://x');
     const json = (data, status = 200) => {
       res.writeHead(status, { 'content-type': 'application/json' });

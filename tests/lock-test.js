@@ -185,8 +185,10 @@ start('lock').then(async (t) => {
       await key('Enter');
       const ok = await until(`!!document.querySelector('.recovery')`, 15000);
       const next = await js(`document.querySelector('.recovery').textContent`);
+      const said = (await toasts()).includes('Password changed');
+      await until(`!document.querySelector('#settings .toast')`, 5000); // it fades before the button under it is pressed
       await click('[data-set="lock-saved"]');
-      return [ok && next !== appCode && (await toasts()).includes('Password changed'), next];
+      return [ok && next !== appCode && said, next];
     });
     // Another device removes the lock and locks again with its own password:
     // the app no longer has the key and must ask.
@@ -199,6 +201,7 @@ start('lock').then(async (t) => {
     await wait(600);
     await t.shot('lock-needed');
     await step(null, 'locked from another device: Backups asks for the password; a wrong one says so', async () => {
+      await until(`!document.querySelector('.toast')`, 6000);
       await retype('.lock-form [name="pw1"]', 'not it at all');
       await key('Enter');
       return [await until(`/didn't unlock/.test(document.querySelector('.lock-msg').textContent)`, 10000), ''];
@@ -215,6 +218,52 @@ start('lock').then(async (t) => {
       const ok = await until(`!!document.querySelector('[data-set="lock-start"]')`, 20000);
       return [ok && /Remove the password lock/.test(JSON.stringify(calls.message.slice(-1))) && readableInDrive().length === driveFiles().length && !google.byName('shelf-lock.json'), ''];
     });
+
+    // --- A slow lock (his first real one took minutes): Backups shows how far it
+    // has got, Remove waits with a message instead of silently, and the recovery
+    // code isn't lost when Backups was closed meanwhile.
+    google.set({ slow: 700 });
+    await until(`!document.querySelector('.toast')`, 6000); // "The lock is removed" fades first
+    await click('[data-set="lock-start"]');
+    await retype('.lock-form [name="pw1"]', PW);
+    await retype('.lock-form [name="pw2"]', PW);
+    await key('Enter');
+    const progress = await until(`/of \\d+ done/.test(document.querySelector('#set-google .lock-box').textContent) && !!document.querySelector('.lock-bar')`, 15000);
+    check('a slow lock shows how far it has got ("3 of 9 done") and a bar', progress, await js(`document.querySelector('#set-google .lock-box').textContent.slice(0, 120)`));
+    await wait(1500);
+    await t.shot('lock-progress');
+    check('while it works there is no Lock/Remove button to press', await js(`!document.querySelector('#set-google .lock-box button')`));
+    await js(`document.querySelector('#settings').close(); 1`);
+    const before = calls.message.length;
+    const busy = await js(`shelf.googleLockOff()`);
+    check('Remove the lock while it is still locking says "wait" at once, asks nothing', /still locking/.test(busy.error || '') && calls.message.length === before, busy.error);
+    await js(`openSettings(); 1`);
+    check('reopened while it works: the progress is shown again', await until(`/of \\d+ done/.test(document.querySelector('#set-google .lock-box')?.textContent || '')`, 5000));
+    await js(`document.querySelector('#settings').close(); 1`);
+    const waited = await until(`[...document.querySelectorAll('.toast')].some((el) => /recovery code/.test(el.textContent))`, 60000);
+    check('finished with Backups closed: a toast stays until you save the recovery code', waited);
+    google.set({ slow: 0 });
+    await step(null, 'Show the code opens Backups with the code', async () => {
+      await js(`[...document.querySelectorAll('.toast button')].find((b) => /Show the code/.test(b.textContent)).click(); 1`);
+      return [await until(`!!document.querySelector('#settings .recovery')`, 8000), ''];
+    });
+    await click('[data-set="lock-saved"]');
+    await until(`!!document.querySelector('[data-set="lock-off"]')`, 8000);
+    await click('[data-set="lock-off"]');
+    await until(`!!document.querySelector('[data-set="lock-start"]')`, 30000);
+
+    // --- Sync has its own window, from the menu --------------------------------------
+    await js(`document.querySelector('#settings').close(); 1`);
+    await step('menu:sync', 'the menu has "Sync between devices" with On/Off; it opens the Sync window, Sync first', async () => {
+      await click('[data-action="menu"]');
+      const row = await until(`!!document.querySelector('[data-menu="sync"] .count-chip')`, 5000);
+      await click('[data-menu="sync"]');
+      const first = await until(`document.querySelector('#settings .settings-body .set-section')?.id === 'set-sync' && /Sync/i.test(document.querySelector('#settings h2').textContent)`, 8000);
+      await wait(500);
+      await t.shot('sync-window');
+      return [row && first, ''];
+    });
+    await js(`document.querySelector('#settings').close(); 1`);
 
     // --- The welcome on a new PC, with a locked copy in Drive ---------------------------
     // Another device locks again: the app has no key, and its shelf waits on the

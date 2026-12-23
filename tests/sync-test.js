@@ -229,7 +229,7 @@ start('sync').then(async (t) => {
     check('a broken shared copy is put back from this device', pc2.sync.status().error === '' && ids(driveCopy().items) === ids(pc2.items()));
 
     // --- The app: the Sync switch and Sync now --------------------------------------------
-    await js(`openSettings(); 1`);
+    await js(`openSync(); 1`);
     await until(`!!document.querySelector('#set-sync')`);
     check('Sync asks for Google first: the switch waits', await js(`document.querySelector('#set-sync [data-set="sync-switch"]').disabled`));
     await js(`document.querySelector('[data-set="gg-connect"]').click(); 1`);
@@ -242,7 +242,9 @@ start('sync').then(async (t) => {
     });
     await wait(400);
     await t.shot('sync-on');
-    check('the app\'s own things reached Drive', driveCopy().items.length > pc1.items().length);
+    const appIds = await js('state.data.items.map((x) => x.id)');
+    const inDrive = new Set(driveCopy().items.map((x) => x.id));
+    check('the app\'s own things reached Drive', appIds.length > 2 && appIds.every((id) => inDrive.has(id)), `${appIds.filter((id) => !inDrive.has(id)).length} missing`);
     pc1.store.saveItem({ id: 'z1', title: 'Added on PC 1 just now' });
     await pc1.sync.run();
     await step('set:sync-now', 'Sync now brings what another device just added', async () => {

@@ -2,19 +2,21 @@
 // Desktop, which then upload it), Google Drive (sign in with Google, no app
 // needed), and Sync (one shelf on every device, through that Google Drive).
 
-async function openSettings() {
-  countUse('backups');
+// Two windows share this code: Backups (this PC's copies and Google Drive's),
+// and Sync (its own menu row, so it is easy to find; Google Drive under it,
+// since sync goes through it).
+async function openSettings(view = 'backups') {
+  countUse('backups'); // Sync counts as Backups (the counted parts are fixed)
   const dlg = $('#settings');
+  const sections = view === 'sync' ? ['set-sync', 'set-google'] : ['set-backup', 'set-google'];
   dlg.innerHTML = `
-    <div class="sheet settings">
+    <div class="sheet settings" data-view="${view}">
       <header class="sheet-head">
-        <h2>${t('backups.title')}</h2>
+        <h2>${view === 'sync' ? t('sync.title') : t('backups.title')}</h2>
         <button type="button" class="round-btn flat" data-set="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
       <div class="sheet-body settings-body">
-        <section class="set-section" id="set-backup"></section>
-        <section class="set-section" id="set-google"></section>
-        <section class="set-section" id="set-sync"></section>
+        ${sections.map((id) => `<section class="set-section" id="${id}"></section>`).join('')}
       </div>
     </div>`;
   dlg.onclick = settingsClick;
@@ -51,6 +53,14 @@ function lockBlock(status) {
       </div>
       <p class="lock-msg" role="alert"></p>
     </form>`;
+  // i18n: backups.lockProgress backups.unlockProgress
+  if (status.work) { // every file in Drive being locked or unlocked: how far, and that it keeps going
+    const words = { done: status.work.done, total: status.work.total };
+    return `
+      <p class="set-state busy">${icon('lock')}<span>${t(status.work.kind === 'lock' ? 'backups.lockProgress' : 'backups.unlockProgress', words)}</span></p>
+      <div class="lock-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${words.total}" aria-valuenow="${words.done}"><span style="width:${words.total ? Math.round((words.done / words.total) * 100) : 0}%"></span></div>
+      <p class="set-note">${t('backups.lockKeepsGoing')}</p>`;
+  }
   if (lockCode) {
     return `
       <div class="lock-code">
@@ -120,6 +130,11 @@ async function lockSubmit(event) {
   lockByCode = false;
   if (status.recovery) lockCode = status.recovery;
   drawGoogle(status);
+  // Backups was closed while it worked: the recovery code is shown only once,
+  // so it waits in Backups and a toast stays until you go and save it.
+  if (lockCode && !$('#settings').open) {
+    toast(t('backups.codeWaiting'), { label: t('backups.codeShow'), run: () => openSettings(), stay: true });
+  }
   if (kind === 'unlock') toast(t('backups.unlocked'));
   if (kind === 'change') toast(t('backups.passwordChanged'));
   drawSync(await shelf.syncStatus());
@@ -338,5 +353,20 @@ async function settingsClick(event) {
 
 // The sync's state changes while the window is open (syncing, done, offline).
 shelf.onSyncStatus((status) => {
+  state.syncOn = Boolean(status.on);
   if ($('#settings').open && $('#set-sync')) drawSync(status);
+});
+shelf.syncStatus().then((status) => { state.syncOn = Boolean(status.on); }).catch(() => {});
+
+function openSync() {
+  return openSettings('sync');
+}
+
+// How far locking or unlocking every file in Drive has got (gdrive.js tells).
+shelf.onGoogleWork((work) => {
+  googleNow = { ...googleNow, work };
+  if ($('#settings').open && $('#set-google .lock-box')) {
+    if (work) $('#set-google .lock-box').innerHTML = lockBlock(googleNow);
+    else shelf.googleStatus().then((status) => { if ($('#settings').open) drawGoogle(status); });
+  }
 });

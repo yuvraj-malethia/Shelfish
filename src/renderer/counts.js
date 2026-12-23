@@ -75,7 +75,7 @@ function countsLetter() {
 function countsMain() {
   const st = counts.status;
   const s = st.state;
-  const icons = { on: 'check-circle', off: 'x-circle', changed: 'warning', deleted: 'trash', test: 'x-circle' };
+  const icons = { on: 'tally', off: 'tally', changed: 'warning', deleted: 'trash', test: 'tally' };
   const when = st.lastSent ? t('counts.lastSent', { when: sentWhen(st.lastSent) }) : t('counts.notYet');
   const canSwitch = s === 'on' || s === 'off';
   const row = `<div class="counts-state ${s}">${icon(icons[s])}<span>${t(`counts.state.${s}`)}${s === 'on' ? ` ${when}` : ''}</span>
@@ -87,9 +87,10 @@ function countsMain() {
   const github = `<button type="button" class="pill-btn" data-counts="github">${icon('external')}${t('counts.onGithub')}</button>`;
   const body = {
     on: `<div class="counts-lists">
-        <div class="counts-list yes"><b>${t('counts.sentTitle')}</b>${['id', 'version', 'parts', 'size'].map((k) => `<span>${icon('check-circle')}${t(`counts.sends.${k}`)}</span>`).join('')}</div>
-        <div class="counts-list no"><b>${t('counts.neverTitle')}</b>${['things', 'you', 'typed'].map((k) => `<span>${icon('x-circle')}${t(`counts.never.${k}`)}</span>`).join('')}</div>
+        <div class="counts-list yes"><b>${t('counts.sentTitle')}</b><ul>${['id', 'version', 'parts', 'size'].map((k) => `<li>${t(`counts.sends.${k}`)}</li>`).join('')}</ul></div>
+        <div class="counts-list no"><b>${t('counts.neverTitle')}</b><ul>${['things', 'you', 'typed'].map((k) => `<li>${t(`counts.never.${k}`)}</li>`).join('')}</ul></div>
       </div>
+      <p class="counts-proof">${t('counts.proof')}</p>
       <div class="counts-acts">${sent}${code}${show}</div>
       <p class="counts-small">${t('counts.small.on')}</p>`,
     off: `<p class="counts-small">${t('counts.small.off')}</p><div class="counts-acts">${sent}${code}${show}</div>`,
