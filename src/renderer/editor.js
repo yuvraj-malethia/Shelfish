@@ -1134,7 +1134,7 @@ function drawCategoryRows() {
         <div class="cat-pick">
           ${COLORS.map((c) => `<button type="button" class="swatch ${cat.color === c ? 'on' : ''}" style="--c: var(--${c})" data-color="${c}" title="${t(`colors.${c}`)}"></button>`).join('')}
           <label class="swatch swatch-custom ${COLORS.includes(cat.color) ? '' : 'on'}" title="${t('cats.anyColour')}" style="${COLORS.includes(cat.color) ? '' : colorVar(cat.color)}">
-            ${icon('palette')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
+            ${icon('eyedropper')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
           <span class="pick-sep"></span>
           ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${t(`icons.${name}`)}">${icon(name)}</button>`).join('')}
           ${CATEGORY_ICONS.includes(cat.icon) || !ICONS[cat.icon] ? '' : `<button type="button" class="icon-pick on" data-icon="${esc(cat.icon)}" title="${esc(iconName(cat.icon))}">${icon(cat.icon)}</button>`}

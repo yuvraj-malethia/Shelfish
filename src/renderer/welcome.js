@@ -24,10 +24,11 @@ const WELCOME_CARDS = [
 ];
 
 // found: a backup from your other PC (OneDrive / Google Drive), offered first.
-const welcome = { step: 0, firstRun: false, found: null };
+// locked: the copy in Google Drive needs its password (or recovery code) first.
+const welcome = { step: 0, firstRun: false, found: null, locked: false, byCode: false };
 
 async function openWelcome(firstRun = false) {
-  Object.assign(welcome, { step: 0, firstRun, found: firstRun ? await shelf.backupFound() : null });
+  Object.assign(welcome, { step: 0, firstRun, found: firstRun ? await shelf.backupFound() : null, locked: false, byCode: false });
   welcome.google = firstRun && (await shelf.googleStatus()).available;
   drawWelcome();
   const dlg = $('#welcome');
@@ -52,8 +53,61 @@ function drawFound() {
     </div>`;
 }
 
+// The copy in Google Drive is locked: its password (or the recovery code)
+// right here, then it comes back. Start fresh goes back to the tour.
+function drawLocked() {
+  const what = welcome.byCode ? t('backups.codePlaceholder') : t('backups.lockPassword');
+  $('#welcome').innerHTML = `
+    <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
+      <form class="welcome-card lock-form" data-lock="welcome">
+        <span class="welcome-icon" style="--c: var(--blue)">${icon('lock')}</span>
+        <h2 class="cond">${t('welcome.lockedTitle')}</h2>
+        <p>${t('welcome.lockedWhy')}</p>
+        <div class="welcome-unlock">
+          <input type="${welcome.byCode ? 'text' : 'password'}" name="pw1" autocomplete="${welcome.byCode ? 'off' : 'current-password'}" spellcheck="false" placeholder="${what}" aria-label="${what}">
+          <button type="button" class="pill-btn small flat" data-wel="by-code">${welcome.byCode ? t('backups.usePassword') : t('backups.useCode')}</button>
+        </div>
+        <p class="lock-msg" role="alert"></p>
+      </form>
+      <footer class="sheet-foot">
+        <span class="spacer"></span>
+        <button type="button" class="pill-btn" data-wel="fresh">${t('welcome.fresh')}</button>
+        <button type="button" class="pill-btn accent" data-wel="unlock">${icon('lock-open')}${t('welcome.unlockRestore')}</button>
+      </footer>
+    </div>`;
+  $('#welcome [name=pw1]').focus();
+}
+
+// The password from the locked card: unlocks this PC, then restores.
+async function welcomeUnlock() {
+  const form = $('#welcome form.lock-form');
+  const secret = form.elements.pw1.value;
+  const say = (text) => { form.querySelector('.lock-msg').textContent = text; };
+  if (!secret.trim()) return form.elements.pw1.focus();
+  const button = $('#welcome [data-wel="unlock"]');
+  button.disabled = true;
+  say(t('backups.unlocking'));
+  const status = await shelf.googleUnlock(secret);
+  if (!status.ok) {
+    button.disabled = false;
+    say(status.error || t('backups.wrong'));
+    return form.elements.pw1.select();
+  }
+  const result = await shelf.googleRestore(true);
+  if (!result.restored) {
+    button.disabled = false;
+    return say(result.error || t('welcome.driveFailed'));
+  }
+  welcome.locked = false;
+  state.data = await shelf.getData();
+  $('#welcome').close();
+  render();
+  toast(t('welcome.backFromDrive', { count: result.count, day: result.day }));
+}
+
 function drawWelcome() {
   if (welcome.found) return drawFound();
+  if (welcome.locked) return drawLocked();
   const last = welcome.step === WELCOME_CARDS.length - 1;
   const dots = WELCOME_CARDS.map((_, i) => `<i class="${i === welcome.step ? 'on' : ''}"></i>`).join('');
   let buttons;
@@ -96,14 +150,24 @@ async function welcomeClick(event) {
   if (action === 'next' || action === 'back') return drawWelcome();
   if (action === 'fresh') {
     welcome.found = null; // the tour, then Start empty / Keep the examples
+    welcome.locked = false;
     return drawWelcome();
   }
+  if (action === 'by-code') {
+    welcome.byCode = !welcome.byCode;
+    return drawLocked();
+  }
+  if (action === 'unlock') return welcomeUnlock();
   if (action === 'drive') {
     // A new PC: sign in to Google, then the newest copy in Drive comes back.
     const button = event.target.closest('button');
     button.disabled = true;
     button.innerHTML = `${icon('google')}${t('backups.finishSignIn')}`;
     const result = await shelf.googleRestore(true);
+    if (result.locked) {
+      welcome.locked = true; // asks for the password right here
+      return drawWelcome();
+    }
     if (!result.restored) {
       toast(result.error || t('welcome.driveFailed'));
       return drawWelcome();
@@ -142,6 +206,12 @@ async function welcomeClick(event) {
 document.addEventListener('DOMContentLoaded', () => {
   const dlg = $('#welcome');
   dlg.addEventListener('click', welcomeClick);
+  // Enter in the password box = Unlock and restore.
+  dlg.addEventListener('submit', (event) => {
+    if (!event.target.matches('form.lock-form[data-lock="welcome"]')) return;
+    event.preventDefault();
+    welcomeUnlock();
+  });
   // On a brand-new shelf the question must be answered: Esc doesn't skip it.
   dlg.addEventListener('cancel', (event) => {
     if (welcome.firstRun) event.preventDefault();

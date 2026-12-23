@@ -215,6 +215,41 @@ start('lock').then(async (t) => {
       const ok = await until(`!!document.querySelector('[data-set="lock-start"]')`, 20000);
       return [ok && /Remove the password lock/.test(JSON.stringify(calls.message.slice(-1))) && readableInDrive().length === driveFiles().length && !google.byName('shelf-lock.json'), ''];
     });
+
+    // --- The welcome on a new PC, with a locked copy in Drive ---------------------------
+    // Another device locks again: the app has no key, and its shelf waits on the
+    // welcome (written outside the app, which notices and reloads it).
+    const third = await device('third', [item('w', 'Welcome Secret Book')]);
+    await third.sync.run();
+    const welLock = await third.sync.alone(() => third.drive.lockOn('welcome secret phrase'));
+    await third.drive.backup(true);
+    await js(`document.querySelector('#settings').close(); 1`);
+    const waiting = t.saved();
+    waiting.settings.welcome = true;
+    fs.writeFileSync(t.file, JSON.stringify(waiting));
+    await until(`state.data.settings.welcome === true`, 8000);
+    await js(`openWelcome(true); 1`);
+    await until(`!!document.querySelector('[data-wel="drive"]')`);
+    await step(null, 'welcome: Restore from Google Drive on a locked copy asks for the password right there', async () => {
+      await click('[data-wel="drive"]');
+      const ok = await until(`!!document.querySelector('#welcome form.lock-form [name="pw1"]') && document.activeElement && document.activeElement.name === 'pw1'`, 15000);
+      return [ok && (await js(`$('#welcome').open && /locked/i.test($('#welcome').textContent)`)), ''];
+    });
+    await t.shot('welcome-locked');
+    await step('wel:unlock', 'welcome: a wrong password says so and keeps the card', async () => {
+      await type('not the right one');
+      await click('[data-wel="unlock"]');
+      return [await until(`/didn't unlock/.test(document.querySelector('#welcome .lock-msg').textContent)`, 10000) && (await js(`$('#welcome').open`)), ''];
+    });
+    await step('wel:by-code', 'welcome: the recovery code unlocks it and the shelf comes back', async () => {
+      await click('[data-wel="by-code"]');
+      await click('#welcome [name="pw1"]');
+      await type(welLock.recovery);
+      await key('Enter');
+      const ok = await until(`!$('#welcome').open && state.data.items.some((i) => i.id === 'w')`, 20000);
+      const after = t.saved();
+      return [ok && after.settings.welcome === false && (await toasts()).includes('Welcome back'), `${after.items.length} items`];
+    });
   } catch (err) {
     check('the test ran to the end', false, String(err && err.stack || err).slice(0, 600));
   } finally {

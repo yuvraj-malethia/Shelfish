@@ -741,7 +741,8 @@ function registerHandlers() {
     try {
       found = await drive.newest({ signInFirst: Boolean(fromWelcome) });
     } catch (err) {
-      return { restored: false, error: err.message };
+      // locked: the copy needs its password first (the welcome asks for it).
+      return { restored: false, error: err.message, locked: err.code === 'locked' };
     }
     if (!found) return { restored: false, error: t('main.noDriveBackup') };
     const { parsed, day } = found;

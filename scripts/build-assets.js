@@ -93,6 +93,7 @@ const ICONS = {
   tv: ['television-simple', 'bold'],
   bulb: ['lightbulb', 'bold'],
   palette: ['palette', 'bold'],
+  eyedropper: ['eyedropper', 'bold'], // your own colour (like the phone)
   pin: ['map-pin', 'bold'],
   music: ['music-notes', 'bold'],
   pen: ['pen-nib', 'bold'],
