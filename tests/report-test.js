@@ -41,12 +41,7 @@ service.once('listening', () => {
 
 async function run(t) {
   const { js, click, key, type, step, until, saved, wait } = t;
-  const menu = async (entry) => {
-    await t.closeDialogs();
-    await click('.page-head [data-action="menu"]');
-    await until(`!!document.querySelector('#menu [data-menu]')`);
-    await click(`#menu [data-menu="${entry}"]`);
-  };
+  const menu = (entry) => t.viaMenu(entry);
   const isOpen = () => js(`$('#report').open`);
   const stage = () => js(`$('#report .report-done') ? ($('#report .report-done.warn') ? 'failed' : 'sent') : ($('#rep-title') ? 'form' : 'none')`);
   const sendDisabled = () => js(`$('#report [data-report="send"]').disabled`);
@@ -220,6 +215,15 @@ async function run(t) {
     });
 
     // --- Suggest an idea -----------------------------------------------------------------
+    await step('menu:idea', 'Settings, Help, Suggest an idea opens the idea window inside the app, ready to type', async () => {
+      t.calls.external.length = 0;
+      await t.viaMenu('idea');
+      await until(`$('#report').open`);
+      const text = await js(`$('#report').textContent`);
+      const ok = text.includes('Suggest an idea') && await js(`document.activeElement.id === 'rep-title'`) && !t.calls.external.length;
+      await t.closeDialogs();
+      return [ok, text.slice(0, 120)];
+    });
     await step('about:idea', 'About\'s Suggest an idea opens the idea window inside the app (About closes), ready to type', async () => {
       await t.closeDialogs();
       t.calls.external.length = 0;

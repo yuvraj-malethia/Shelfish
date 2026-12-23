@@ -33,6 +33,8 @@ const PREFIX = { ed: 'ed', about: 'about', trash: 'trash', wel: 'wel', imp: 'imp
 for (const [attr, prefix] of Object.entries(PREFIX)) {
   all(new RegExp(`data-${attr}="([a-z0-9-]+)"`, 'g'), (v) => `${prefix}:${v}`);
 }
+// Settings' rows (settings.js settingsRow('key', ...)) run the menu's actions.
+all(/settingsRow\('([a-z]+)'/g, (v) => `menu:${v}`);
 // The menu's own list.
 const menuList = code.match(/const MENU = \[([\s\S]*?)\];/)[1];
 for (const m of menuList.matchAll(/\['([a-z]+)',/g)) wanted.add(`menu:${m[1]}`);

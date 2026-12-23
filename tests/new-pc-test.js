@@ -69,20 +69,19 @@ app.on('browser-window-created', (_e, win) => {
 
       // "Remove the examples" from the menu, with Undo; your own things stay.
       const mine = await js(`shelf.saveItem({ title: 'My own link', url: 'https://example.org/mine', category: 'explore' }).then((it) => { upsertItem(it); return it.id; })`);
-      await js(`toggleMenu(document.querySelector('[data-action="menu"]'))`);
-      check('the menu offers Remove the examples', await js(`!!document.querySelector('#menu [data-menu="examples"]')`));
-      await js(`document.querySelector('#menu [data-menu="examples"]').click()`);
+      await js(`openSettings('data')`);
+      check('Settings, Your data offers Remove the examples', await js(`!!document.querySelector('#settings [data-menu="examples"]')`));
+      await js(`document.querySelector('#settings [data-menu="examples"]').click()`);
       await wait(600);
       check('the examples go, your own link stays', saved().items.length === 1 && saved().items[0].id === mine);
       await js(`document.querySelector('.toast button').click()`);
       await wait(600);
       check('Undo brings them back', saved().items.length === 4);
-      await js(`toggleMenu(document.querySelector('[data-action="menu"]'))`);
-      await js(`document.querySelector('#menu [data-menu="examples"]').click()`);
+      await js(`document.querySelector('#settings [data-menu="examples"]').click()`);
       await wait(600);
-      await js(`toggleMenu(document.querySelector('[data-action="menu"]'))`);
-      check('with no examples left, the menu stops offering it', await js(`!document.querySelector('#menu [data-menu="examples"]')`));
-      await js(`closeMenu()`);
+      await js(`openSettings('data')`);
+      check('with no examples left, Settings stops offering it', await js(`!document.querySelector('#settings [data-menu="examples"]')`));
+      await js(`$('#settings').close()`);
 
       // An empty shelf shows the ways to add something.
       await js(`state.data.items = []; go('home')`);

@@ -5,35 +5,92 @@
 // Two windows share this code: Backups (this PC's copies and Google Drive's),
 // and Sync (its own menu row, so it is easy to find; Google Drive under it,
 // since sync goes through it).
+// Settings: one window, its parts down the left (3.4.0; it replaced the long
+// ... menu). Sync and Backups keep their own sections; the other parts are
+// rows that run what the menu used to run (data-menu, handled in app.js).
+// openSettings() with no part still opens Backups: older callers and the
+// tests mean Backups; the menu's Settings row opens the part used last.
+// i18n: settings.parts.look settings.parts.sync settings.parts.backups settings.parts.data settings.parts.counts settings.parts.help
+const SETTINGS_PARTS = [['look', 'palette'], ['sync', 'devices'], ['backups', 'vault'], ['data', 'folder'], ['counts', 'tally'], ['help', 'bulb']];
+let settingsPart = 'look';
+
 async function openSettings(view = 'backups') {
+  if (!SETTINGS_PARTS.some(([id]) => id === view)) view = 'backups';
+  settingsPart = view;
   countUse('backups'); // Sync counts as Backups (the counted parts are fixed)
   const dlg = $('#settings');
-  const sections = view === 'sync' ? ['set-sync', 'set-google'] : ['set-backup', 'set-google'];
+  const sections = { sync: ['set-sync', 'set-google'], backups: ['set-backup', 'set-google'] }[view];
+  const [google, backup, sync] = await Promise.all([shelf.googleStatus(), shelf.backupStatus(), shelf.syncStatus()]);
+  state.syncOn = Boolean(sync && sync.on);
   dlg.innerHTML = `
-    <div class="sheet settings" data-view="${view}">
+    <div class="sheet settings prefs" data-view="${view}">
       <header class="sheet-head">
-        <h2>${view === 'sync' ? t('sync.title') : t('backups.title')}</h2>
+        <h2>${t('page.settings')}</h2>
         <button type="button" class="round-btn flat" data-set="close" title="${t('common.closeEsc')}">${icon('x')}</button>
       </header>
-      <div class="sheet-body settings-body">
-        ${sections.map((id) => `<section class="set-section" id="${id}"></section>`).join('')}
+      <div class="prefs-body">
+        <nav class="prefs-nav" aria-label="${t('page.settings')}">${SETTINGS_PARTS.map(([id, ic]) => `
+          <button type="button" class="${id === view ? 'on' : ''}" data-set="part" data-part="${id}"${id === view ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t(`settings.parts.${id}`)}</span>${id === 'sync' ? `<span class="count-chip ${state.syncOn ? 'on' : ''}">${state.syncOn ? t('menu.syncOn') : t('menu.syncOff')}</span>` : ''}</button>`).join('')}
+        </nav>
+        <div class="sheet-body settings-body prefs-main">
+          ${sections ? sections.map((id) => `<section class="set-section" id="${id}"></section>`).join('') : settingsPartHtml(view)}
+        </div>
       </div>
     </div>`;
   dlg.onclick = settingsClick;
   dlg.onsubmit = lockSubmit;
-  // Fill it first, then show it: opening empty and growing looked jumpy.
-  const [google, backup, sync] = await Promise.all([shelf.googleStatus(), shelf.backupStatus(), shelf.syncStatus()]);
   googleNow = google;
   drawBackup(backup);
   drawGoogle(googleNow);
   drawSync(sync);
   if (!dlg.open) dlg.showModal();
+  $(`#settings [data-part="${view}"]`)?.focus();
   // Whether Drive is locked is asked after opening (it needs the internet).
-  if (googleNow.connected) {
+  if (googleNow.connected && sections) {
     shelf.googleLockCheck().then((status) => {
       if (dlg.open && status.lock !== googleNow.lock) drawGoogle(status);
     });
   }
+}
+
+// The parts that are only rows of buttons.
+const settingsRow = (key, ic, label, cls = '') => `<button type="button" class="pill-btn set-wide ${cls}" data-menu="${key}">${icon(ic)}${label}</button>`;
+function settingsPartHtml(view) {
+  const block = (ic, title, rows) => `<section class="set-section"><h3>${icon(ic)}${title}</h3><div class="set-rows">${rows}</div></section>`;
+  if (view === 'look') {
+    const theme = state.data.settings.theme;
+    const l = state.languages || { languages: [{ id: 'en', name: t('language.name') }], choice: 'auto', system: 'en' };
+    const own = (id) => (l.languages.find((x) => x.id === id) || {}).name || id;
+    const langs = [{ value: 'auto', label: t('language.auto', { system: OS_NAME, name: own(l.system) }) }, ...l.languages.map((x) => ({ value: x.id, label: x.name }))];
+    return `
+      <section class="set-section"><h3>${icon('sun')}${t('settings.theme')}</h3>
+        <div class="seg theme-seg">${THEMES.map(([value, ic, label]) =>
+          `<button type="button" class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? t('theme.follow', { system: OS_NAME }) : label}">${icon(ic)}${label}</button>`).join('')}</div>
+      </section>
+      <section class="set-section"><h3>${icon('globe')}${t('settings.language')}</h3>
+        <div class="set-choice" role="radiogroup" aria-label="${t('settings.language')}">${langs.map((x) => `
+          <button type="button" role="radio" aria-checked="${l.choice === x.value}" class="${l.choice === x.value ? 'on' : ''}" data-set="language" data-lang="${esc(x.value)}"><span class="dot"></span>${esc(x.label)}</button>`).join('')}
+        </div>
+      </section>`;
+  }
+  if (view === 'data') {
+    const examples = state.data.items.some((item) => item.example);
+    return block('upload', t('settings.bringIn'), settingsRow('bookmarks', 'bookmark', t('menu.bookmarks')) + settingsRow('import', 'upload', t('menu.import')))
+      + block('download', t('settings.takeOut'), settingsRow('export', 'download', t('menu.export')) + settingsRow('folder', 'folder', t('menu.folder')))
+      + block('refresh', t('settings.pictures'), settingsRow('refresh', 'refresh', t('menu.refresh')))
+      + (examples ? block('trash', t('settings.examples'), settingsRow('examples', 'trash', t('menu.examples'))) : '');
+  }
+  if (view === 'counts') {
+    return `<section class="set-section"><h3>${icon('tally')}${t('menu.counts')}</h3>
+      <p class="set-state">${t('settings.countsAbout')}</p>
+      <div class="set-rows">${settingsRow('counts', 'tally', t('settings.countsOpen'))}</div></section>`;
+  }
+  // help
+  return block('bulb', t('settings.learn'), settingsRow('welcome', 'bulb', t('menu.welcome')) + settingsRow('keys', 'keyboard', t('menu.keys')))
+    + block('chat', t('settings.tellMe'), settingsRow('report', 'bug', t('menu.report'), 'on-warn')
+      + settingsRow('idea', 'sparkle', t('about.idea'))
+      + (state.messagesOn ? settingsRow('feedback', 'chat', t('menu.feedback')) : '')
+      + settingsRow('about', 'info', t('menu.about')));
 }
 
 // The password lock (gdrive.js, sync/lock.js): which form is open, and the
@@ -247,12 +304,26 @@ function drawBackup(status) {
 
 async function settingsClick(event) {
   const dlg = $('#settings');
+  // Theme: the page's own click handler skips dialogs, so it's done here.
+  const theme = event.target.closest('[data-action="theme"]');
+  if (theme) {
+    state.data.settings.theme = theme.dataset.theme;
+    for (const btn of theme.parentElement.children) btn.classList.toggle('on', btn === theme);
+    return shelf.setTheme(theme.dataset.theme);
+  }
   const action = event.target.closest('[data-set]')?.dataset.set;
   if (!action) return;
   const button = event.target.closest('button');
   if (button) button.disabled = true;
   try {
     if (action === 'close') return dlg.close();
+    if (action === 'part') return openSettings(button.dataset.part);
+    if (action === 'language') {
+      const value = button.dataset.lang;
+      const l = state.languages;
+      if (!l || value === l.choice) return;
+      return shelf.setSetting('language', value); // Shelfish loads the page again in that language
+    }
     if (action === 'bk-choose') drawBackup(await shelf.backupChoose());
     if (action === 'bk-cloud') {
       const status = await shelf.backupCloud(button.dataset.cloud);

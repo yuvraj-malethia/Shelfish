@@ -254,11 +254,11 @@ start('lock').then(async (t) => {
 
     // --- Sync has its own window, from the menu --------------------------------------
     await js(`document.querySelector('#settings').close(); 1`);
-    await step('menu:sync', 'the menu has "Sync between devices" with On/Off; it opens the Sync window, Sync first', async () => {
+    await step('menu:sync', 'the menu has "Sync between devices" with On/Off; it opens Settings at Sync, Sync first', async () => {
       await click('[data-action="menu"]');
       const row = await until(`!!document.querySelector('[data-menu="sync"] .count-chip')`, 5000);
       await click('[data-menu="sync"]');
-      const first = await until(`document.querySelector('#settings .settings-body .set-section')?.id === 'set-sync' && /Sync/i.test(document.querySelector('#settings h2').textContent)`, 8000);
+      const first = await until(`document.querySelector('#settings .prefs-main .set-section')?.id === 'set-sync' && !!document.querySelector('#settings [data-part="sync"].on')`, 8000);
       await wait(500);
       await t.shot('sync-window');
       return [row && first, ''];

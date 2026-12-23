@@ -148,8 +148,8 @@ fake.once('listening', () => {
       });
       await wait(3000);
       check('only one message that day', received.length === 1);
-      await step('menu:counts', 'the ... menu has Anonymous counts: it says On and when it was last sent', async () => {
-        await js(`openCounts(); 1`);
+      await step('menu:counts', 'Settings, Anonymous counts opens the window: it says On and when it was last sent', async () => {
+        await t.viaMenu('counts');
         await until(`$('#counts').open && !!document.querySelector('#counts .counts-state.on')`);
         const text = await js(`document.querySelector('#counts .counts-state').textContent`);
         return [text.includes('Last sent'), text];

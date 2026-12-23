@@ -280,6 +280,33 @@ function makeKit(name, win, { dir, file, errors }) {
   const item = (id) => saved().items.find((i) => i.id === id);
   const pageItem = (id) => js(`findItem(${JSON.stringify(id)})`);
   const closeDialogs = () => js(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.popover').forEach((p) => p.remove()); 1`);
+  // Settings (3.4.0): the ... menu is short; set-once things are parts of
+  // Settings. settingsPart('data') opens it there through real clicks;
+  // viaMenu(entry) runs a row wherever it lives now (menu or a Settings part).
+  const SETTINGS_ROWS = { bookmarks: 'data', import: 'data', export: 'data', folder: 'data', refresh: 'data', examples: 'data', welcome: 'help', keys: 'help', feedback: 'help', idea: 'help', counts: 'counts' };
+  const settingsPart = async (part) => {
+    await closeDialogs();
+    await click('.page-head [data-action="menu"]');
+    await until(`!!document.querySelector('#menu [data-menu="settings"]')`);
+    await click('#menu [data-menu="settings"]');
+    await until(`$('#settings').open && !!document.querySelector('#settings [data-part]')`);
+    if (!(await js(`!!document.querySelector('#settings [data-part="${part}"].on')`))) {
+      await click(`#settings [data-part="${part}"]`);
+      await until(`!!document.querySelector('#settings [data-part="${part}"].on')`);
+    }
+  };
+  const viaMenu = async (entry) => {
+    const part = SETTINGS_ROWS[entry];
+    if (!part) {
+      await closeDialogs();
+      await click('.page-head [data-action="menu"]');
+      await until(`!!document.querySelector('#menu [data-menu]')`);
+      return click(`#menu [data-menu="${entry}"]`);
+    }
+    await settingsPart(part);
+    await until(`!!document.querySelector('#settings [data-menu="${entry}"]')`);
+    return click(`#settings [data-menu="${entry}"]`);
+  };
   const shot = async (shotName) => {
     const shots = path.join(__dirname, '..', '..', 'shots');
     fs.mkdirSync(shots, { recursive: true });
@@ -299,7 +326,7 @@ function makeKit(name, win, { dir, file, errors }) {
 
   return {
     win, js, dir, file, check, step, until, wait, saved, savedSoon, click, hover, key, type, retype, mouse, locate,
-    toasts, clearToasts, pick, go, item, pageItem, closeDialogs, shot, finish, covered,
+    toasts, clearToasts, pick, go, item, pageItem, closeDialogs, settingsPart, viaMenu, shot, finish, covered,
     answers, calls, clip, asked, png: PNG,
     quickAdd: () => quickAdd && quickAdd(),
   };

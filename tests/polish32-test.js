@@ -66,7 +66,7 @@ app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish
       openSettings();
     })`);
     check('Backups is already filled in when it appears', filled);
-    check('the Backups window is titled Backups', await js(`$('#settings .sheet-head h2').textContent === 'Backups'`));
+    check('Settings opens on its Backups part', await js(`$('#settings .sheet-head h2').textContent === 'Settings' && !!document.querySelector('#settings [data-part="backups"].on')`));
     check('a status line flows as one line (not split into columns)', await js(`getComputedStyle($('#settings .set-state')).display === 'block'`));
     const sizes = await js(`[$('#settings .round-btn.flat').getBoundingClientRect().height, ($('#settings .pill-btn.flat') || $('#settings .pill-btn')).getBoundingClientRect().height]`);
     check('the X button keeps its full size', sizes[0] >= 36, `${sizes[0]}px`);

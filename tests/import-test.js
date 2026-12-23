@@ -85,7 +85,7 @@ app.on('browser-window-created', (_e, win) => {
     try {
       await wait(2500);
       const before = saved();
-      check('the ... menu has Import bookmarks', await js(`MENU.some(([k, , label]) => k === 'bookmarks' && label === 'Import bookmarks')`));
+      check('Settings, Your data has Import bookmarks', await js(`openSettings('data').then(() => { const b = document.querySelector('#settings [data-menu="bookmarks"]'); const ok = !!b && b.textContent.includes('Import bookmarks'); $('#settings').close(); return ok; })`));
       await js(`openImport()`); await wait(500);
       const sources = await js(`[...document.querySelectorAll('#import [data-imp="browser"]')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim())`);
       check('it finds each browser profile, by its name, with a count', sources.some((s) => /Chrome, Home\s*9/.test(s)) && sources.some((s) => /Chrome, Work\s*1/.test(s)), sources.join(' / '));

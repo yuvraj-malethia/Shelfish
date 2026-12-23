@@ -20,10 +20,10 @@ start('full-menu', {
 }).then(async (t) => {
   const { js, click, key, type, step, until, saved, savedSoon, pick, toasts, clearToasts, go, wait } = t;
   const menu = async (entry) => {
+    if (entry) return t.viaMenu(entry);
     await t.closeDialogs();
     await click('.page-head [data-action="menu"]');
     await until(`!!document.querySelector('#menu [data-menu], #menu [data-action]')`);
-    if (entry) await click(`#menu [data-menu="${entry}"]`);
   };
   const open = (id) => js(`!!$('#${id}').open`);
   try {
@@ -74,14 +74,41 @@ start('full-menu', {
       return js(`!$('#menu') || $('#menu').hidden || !$('#menu').classList.contains('open') || getComputedStyle($('#menu')).display === 'none'`);
     });
     for (const theme of ['light', 'dark', 'system']) {
-      await step('action:theme', `theme "${theme}" is saved`, async () => {
-        await click('.page-head [data-action="menu"]');
-        await click(`#menu [data-action="theme"][data-theme="${theme}"]`);
+      await step('action:theme', `theme "${theme}" is saved (Settings, Look and language)`, async () => {
+        await t.settingsPart('look');
+        await click(`#settings [data-action="theme"][data-theme="${theme}"]`);
         const ok = await savedSoon((d) => d.settings.theme === theme);
         await key('Escape');
         return ok;
       });
     }
+    await step('action:menu', 'the ... menu is short: only the rows used often', async () => {
+      await menu();
+      const keys = await js(`[...document.querySelectorAll('#menu [data-menu]')].map((b) => b.dataset.menu).join(',')`);
+      await key('Escape');
+      return [keys === 'categories,trash,sync,settings,report,about', keys];
+    });
+    await step('set:part', 'Settings: each part on the left shows its own things, and the window keeps one size', async () => {
+      await t.settingsPart('look');
+      const size = await js(`JSON.stringify([$('#settings .sheet').offsetWidth, $('#settings .sheet').offsetHeight])`);
+      const want = { look: '[data-action="theme"]', sync: '#set-sync', backups: '#set-backup', data: '[data-menu="export"]', counts: '[data-menu="counts"]', help: '[data-menu="report"]' };
+      const bad = [];
+      for (const [part, sel] of Object.entries(want)) {
+        await click(`#settings [data-part="${part}"]`);
+        await until(`!!document.querySelector('#settings [data-part="${part}"].on')`);
+        if (!(await js(`!!document.querySelector('#settings .prefs-main ${sel}')`))) bad.push(`${part}: no ${sel}`);
+        const now = await js(`JSON.stringify([$('#settings .sheet').offsetWidth, $('#settings .sheet').offsetHeight])`);
+        if (now !== size) bad.push(`${part}: size ${now} not ${size}`);
+      }
+      await key('Escape');
+      return [!bad.length, bad.join(' | ')];
+    });
+    await step(null, 'Look and language shows Language even with only English: Same as the system (English), English', async () => {
+      await t.settingsPart('look');
+      const list = await js(`[...document.querySelectorAll('#settings [data-set="language"]')].map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')).join('|')`);
+      await key('Escape');
+      return [/^Same as (Windows|Linux) \(English\)\*\|English$/.test(list), list];
+    });
     await step('action:show-hidden', 'Show hidden categories shows them, then hides them again', async () => {
       await go('shelf');
       const tab = '#shelf-tabs .flag[data-tab="private"]';
@@ -282,6 +309,7 @@ start('full-menu', {
     await js(`(async () => { await trashItems([${JSON.stringify(another)}], 'gone'); })()`);
     trashIds.push(another);
     await step('menu:trash', 'the menu shows how many are in the Trash; Trash opens', async () => {
+      await t.closeDialogs(); // Refresh ran from Settings, which stays open
       await click('.page-head [data-action="menu"]');
       const count = await js(`(document.querySelector('#menu [data-menu="trash"] .count-chip') || {}).textContent`);
       await click('#menu [data-menu="trash"]');
@@ -327,8 +355,10 @@ start('full-menu', {
     // --- Backups ----------------------------------------------------------------------------------
     const folder = path.join(scratch, 'backups-here');
     fs.mkdirSync(folder);
-    await step('menu:settings', 'Backups opens', async () => {
+    await step('menu:settings', 'Settings opens; its Backups part shows the backup buttons', async () => {
       await menu('settings');
+      await until(`$('#settings').open`);
+      await click('#settings [data-part="backups"]');
       return until(`$('#settings').open && !!document.querySelector('#settings [data-set^="bk-"]')`);
     });
     await step('set:bk-choose', 'Change folder: backups go to the chosen folder', async () => {

@@ -49,28 +49,24 @@ start('language', { size: [1180, 800] }).then(async (k) => {
   await step(null, '...also in the smallest window (760 wide)', dockOneLine);
   k.win.setContentSize(1180, 800); await wait(400);
 
-  await step('menu:language', 'the menu has a Language row naming the language, and it lists the choices', async () => {
-    await openMenu();
-    const row = await js(`(document.querySelector('#menu [data-menu="language"]') || {}).textContent || ''`);
-    await click('#menu [data-menu="language"]');
-    const labels = await js(`[...document.querySelectorAll('.popover [data-i]')].map((b) => b.textContent.trim())`);
-    const on = await js(`(document.querySelector('.popover [data-i].on') || {}).textContent || ''`);
-    return [row.includes('Idioma: Español') && labels.join('|') === `Igual que ${SYSTEM} (Español)|English|Español` && on.includes('Igual que'), `${row} / ${labels.join('|')} / on: ${on}`];
+  const langs = () => js(`[...document.querySelectorAll('#settings [data-set="language"]')].map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')).join('|')`);
+  await step('set:language', 'Settings, Look and language lists the languages, the one in use chosen', async () => {
+    await k.settingsPart('look');
+    const list = await langs();
+    return [list === `Igual que ${SYSTEM} (Español)*|English|Español`, list];
   });
   await step(null, 'picking English reloads the page in English and keeps the choice', async () => {
-    await pick('English');
+    await click('#settings [data-set="language"][data-lang="en"]');
     const ok = await reloaded('Home');
     return [ok && (await dockText()) === 'Home|Books|Shelf|Log' && await savedSoon((d) => d.settings.language === 'en'), await dockText()];
   });
-  await step(null, 'in English the row says "Language: English" and English is ticked', async () => {
-    await openMenu();
-    const row = await js(`document.querySelector('#menu [data-menu="language"]').textContent`);
-    await click('#menu [data-menu="language"]');
-    const on = await js(`document.querySelector('.popover [data-i].on').textContent.trim()`);
-    return [row.includes('Language: English') && on === 'English', `${row} / ${on}`];
+  await step(null, 'in English, English is the one chosen', async () => {
+    await k.settingsPart('look');
+    const list = await langs();
+    return [list === `Same as ${SYSTEM} (Español)|English*|Español`, list];
   });
   await step(null, `"Same as ${SYSTEM}" goes back to the system's language`, async () => {
-    await pick(`Same as ${SYSTEM}`);
+    await click('#settings [data-set="language"][data-lang="auto"]');
     const ok = await reloaded('Inicio');
     return [ok && await savedSoon((d) => d.settings.language === 'auto'), await dockText()];
   });
@@ -84,6 +80,6 @@ start('language', { size: [1180, 800] }).then(async (k) => {
     await wait(600);
     return [saved().settings.language === 'auto' && (await dockText()).startsWith('Home'), saved().settings.language];
   });
-  check('with English only, there is no Language row', await js(`(() => { const keep = state.languages; state.languages = { ...keep, languages: keep.languages.filter((l) => l.id === 'en') }; const row = languageRow(); state.languages = keep; return row === ''; })()`));
+  check('with English only, Settings still shows the Language choice', await js(`(async () => { const keep = state.languages; state.languages = { ...keep, languages: keep.languages.filter((l) => l.id === 'en') }; await openSettings('look'); const n = document.querySelectorAll('#settings [data-set="language"]').length; $('#settings').close(); state.languages = keep; return n === 2; })()`));
   await k.finish();
 });

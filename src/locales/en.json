@@ -138,7 +138,6 @@
     "ok": "OK"
   },
   "backups": {
-    "title": "Backups",
     "yourDrive": "your Drive",
     "ggExpired": "Google signed Shelfish out of <b>{email}</b> (it does that after a password change, or if you removed access).",
     "signInAgain": "Sign in again",
@@ -718,7 +717,7 @@
     "bookmarks": "Import bookmarks",
     "refresh": "Refresh link previews",
     "trash": "Trash",
-    "settings": "Backups",
+    "settings": "Settings",
     "sync": "Sync between devices",
     "syncOn": "On",
     "syncOff": "Off",
@@ -733,7 +732,6 @@
     "examples": "Remove the examples",
     "hideHidden": "Hide hidden categories",
     "showHidden": "Show hidden categories",
-    "language": "Language: {name}",
     "feedback": "Tell us what you think",
     "counts": "Anonymous counts"
   },
@@ -752,8 +750,8 @@
     "open": "Open the card",
     "doneEdit": "Done / Edit",
     "search": "Search",
-      "leftRight": "Left / Right",
-      "tabs": "The tab before or after (Shelf, Books, a book). A sideways swipe on a touchpad does the same",
+    "leftRight": "Left / Right",
+    "tabs": "The tab before or after (Shelf, Books, a book). A sideways swipe on a touchpad does the same",
     "screens": "Home, Books, Shelf, Log",
     "ctrlClick": "Ctrl+click",
     "select": "Select several on the Shelf",
@@ -1357,5 +1355,25 @@
     "manyDetail": "They were deleted on another device. They stay in the Trash for 30 days, so they can be put back. Stop here if this looks wrong.",
     "goAhead": "Go ahead",
     "stopHere": "Stop syncing"
+  },
+  "settings": {
+    "parts": {
+      "look": "Look and language",
+      "sync": "Sync",
+      "backups": "Backups",
+      "data": "Your data",
+      "counts": "Anonymous counts",
+      "help": "Help"
+    },
+    "theme": "Theme",
+    "language": "Language",
+    "bringIn": "Bring things in",
+    "takeOut": "Take it out",
+    "pictures": "Link pictures",
+    "examples": "Examples",
+    "countsAbout": "A few numbers a day, with nothing about you or your shelf: how many people use Shelfish and which parts they open. You can turn it off, see the last message and read the code.",
+    "countsOpen": "Open Anonymous counts",
+    "learn": "Learn",
+    "tellMe": "Tell me"
   }
 }

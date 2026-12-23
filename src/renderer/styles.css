@@ -1600,5 +1600,26 @@ body { background: transparent; }
 .counts-list ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
 .counts-proof { margin: 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.45; }
 
-/* The Sync window: its title already says Sync. */
-.settings[data-view="sync"] #set-sync > h3 { display: none; }
+
+/* Settings (3.4.0): its parts down the left, the chosen part on the right.
+   One height for every part, so switching parts never makes the window jump. */
+.sheet.prefs { height: min(680px, calc(100vh - 48px)); }
+.prefs-body { flex: 1; display: grid; grid-template-columns: 230px 1fr; min-height: 0; }
+.prefs-nav { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: var(--bw) solid var(--line); overflow-y: auto; }
+.prefs-nav button { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.prefs-nav button .i { width: 19px; height: 19px; flex: none; color: var(--ink-3); }
+.prefs-nav button:hover { background: var(--surface-2); color: var(--ink); }
+.prefs-nav button.on { background: var(--accent); color: var(--accent-ink); }
+.prefs-nav button.on .i { color: currentColor; }
+.prefs-nav .count-chip { margin-left: auto; }
+.prefs-nav button.on .count-chip { background: color-mix(in srgb, var(--accent-ink) 16%, transparent); color: var(--accent-ink); }
+.prefs-main { min-height: 0; overflow-y: auto; align-content: start; }
+.prefs-main .set-section { align-content: start; }
+.set-rows { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.set-choice { display: flex; flex-direction: column; gap: 6px; max-width: 440px; }
+.set-choice button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border: var(--bw) solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.set-choice button:hover { border-color: var(--ink-3); }
+.set-choice .dot { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--ink-3); }
+.set-choice button.on { border-color: var(--accent); }
+.set-choice button.on .dot { border: 6px solid var(--accent); }
+.prefs-main .theme-seg { max-width: 440px; }

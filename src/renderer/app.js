@@ -518,23 +518,16 @@ document.addEventListener('paste', async (event) => {
 // --- Menu --------------------------------------------------------------------
 // Three groups (your shelf, your data, help), split by a line: ['-'].
 // Shortcuts have their own window, so the menu stays short.
+// The ... menu: only what's used often (3.4.0). Everything set once is in
+// Settings (settings.js), parts down the left.
 const MENU = [
   ['categories', 'tags', t('menu.categories')],
-  ['bookmarks', 'bookmark', t('menu.bookmarks')],
-  ['refresh', 'refresh', t('menu.refresh')],
   ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
   ['sync', 'devices', t('menu.sync')],
-  ['settings', 'vault', t('menu.settings')],
-  ['counts', 'tally', t('menu.counts')],
-  ['export', 'download', t('menu.export')],
-  ['import', 'upload', t('menu.import')],
-  ['folder', 'folder', t('menu.folder')],
+  ['settings', 'gear', t('menu.settings')],
   ['-', '', ''],
-  ['welcome', 'bulb', t('menu.welcome')],
-  ['keys', 'keyboard', t('menu.keys')],
   ['report', 'bug', t('menu.report')],
-  ['feedback', 'chat', t('menu.feedback')],
   ['about', 'info', t('menu.about')],
 ];
 
@@ -550,7 +543,6 @@ function menuRow([key, iconName, label]) {
   let row = `<button data-menu="${key}"${key === 'report' ? ' class="menu-report"' : ''}>${icon(iconName)}${label}${extra}</button>`;
   // Shown only when they apply, after Trash.
   if (key === 'trash') {
-    if (state.data.items.some((item) => item.example)) row += `<button data-menu="examples">${icon('trash')}${t('menu.examples')}</button>`;
     if (state.data.categories.some((c) => c.hidden)) row += `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? t('menu.hideHidden') : t('menu.showHidden')}</button>`;
   }
   return row;
@@ -559,37 +551,13 @@ function menuRow([key, iconName, label]) {
 function toggleMenu(button) {
   const menu = $('#menu');
   if (!menu.hidden) return closeMenu();
-  const theme = state.data.settings.theme;
-  menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
-    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? t('theme.follow', { system: OS_NAME }) : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
-    + languageRow()
-    + MENU.map(menuRow).join('');
+  menu.innerHTML = MENU.map(menuRow).join('');
   const box = button.getBoundingClientRect();
   menu.style.top = `${box.bottom + window.scrollY + 10}px`;
   menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
   // Never taller than the window: a short window scrolls the menu instead.
   menu.style.maxHeight = `${Math.max(200, window.innerHeight - box.bottom - 24)}px`;
   menu.hidden = false;
-}
-
-// Language: shown once Shelfish has more than one. "Same as Windows" follows the system.
-function languageRow() {
-  const l = state.languages;
-  if (!l || l.languages.length < 2) return '';
-  const name = (l.languages.find((x) => x.id === l.current) || {}).name || l.current;
-  return `<button data-menu="language">${icon('globe')}${t('menu.language', { name: esc(name) })}</button>`;
-}
-function openLanguages() {
-  const l = state.languages;
-  const own = (id) => (l.languages.find((x) => x.id === id) || {}).name || id;
-  const choices = [
-    { label: t('language.auto', { system: OS_NAME, name: own(l.system) }), value: 'auto', on: l.choice === 'auto' },
-    ...l.languages.map((x) => ({ label: x.name, value: x.id, on: l.choice === x.id })),
-  ];
-  openPopover($('#view [data-action="menu"]'), choices, ({ value }) => {
-    if (value === l.choice) return;
-    shelf.setSetting('language', value); // Shelfish loads the page again in that language
-  });
 }
 
 async function openKeys() {
@@ -637,11 +605,17 @@ function closeMenu() {
 document.addEventListener('click', async (event) => {
   if (event.target.closest('[data-action="menu"], [data-action="theme"], [data-action="show-hidden"]')) return;
   const item = event.target.closest('[data-menu]');
+  // Settings' rows (Your data, Help, Anonymous counts) run the same actions.
+  if (item && item.closest('#settings')) return runMenu(item.dataset.menu);
   if (!event.target.closest('#menu')) return closeMenu();
   if (!item) return;
   closeMenu();
+  return runMenu(item.dataset.menu);
+});
+
+async function runMenu(key) {
   try {
-    switch (item.dataset.menu) {
+    switch (key) {
       case 'welcome':
         // Only the tour: hints you've seen stay seen.
         return openWelcome();
@@ -662,7 +636,12 @@ document.addEventListener('click', async (event) => {
       case 'trash':
         return openTrash();
       case 'settings':
-        return openSettings();
+        return openSettings(settingsPart);
+      case 'idea':
+        // With the message service: its own window. Without it: GitHub's form.
+        if ((await shelf.reportGet()).available) return suggestIdea();
+        toast(t('about.ideaOpens'));
+        return shelf.openLink(await shelf.ideaUrl());
       case 'sync':
         return openSync();
       case 'counts':
@@ -689,8 +668,6 @@ document.addEventListener('click', async (event) => {
         return openAbout();
       case 'keys':
         return openKeys();
-      case 'language':
-        return openLanguages();
       case 'report':
         return reportProblem();
       case 'feedback':
@@ -699,7 +676,7 @@ document.addEventListener('click', async (event) => {
   } catch (err) {
     toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); // text-ok: Electron's wording, removed
   }
-});
+}
 
 // Clicking the dimmed area around a dialog closes it (only if the press also
 // started there, so selecting text and letting go outside doesn't close it).
