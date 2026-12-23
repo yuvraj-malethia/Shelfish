@@ -147,6 +147,33 @@ start('final', {
       return js(`!document.querySelector('#bp-take')`);
     });
 
+    // --- Edit: a typed book title finds its cover by itself -------------------------------------------
+    await go('reading');
+    await step(null, 'typing a new book\'s title brings its cover and author about a second later', async () => {
+      await js(`openEditor(null, { kind: 'book', category: 'read' }); 1`);
+      await until(`$('#editor').open`);
+      await click('#editor [name=title]');
+      await type('Dune');
+      const ok = await until(`!!editor.item.image && editor.item.author === 'Fake Author'`, 8000);
+      return [ok, await js(`JSON.stringify({ image: editor.item.image, author: editor.item.author })`)];
+    });
+    await step(null, 'a title the cover no longer fits takes it back and finds the right one', async () => {
+      await type(' Wind');
+      const ok = await until(`editor.autoGave && /Dune Wind/.test(editor.autoGave.result.title) && !!editor.item.image`, 8000);
+      return [ok, await js(`editor.autoGave ? editor.autoGave.result.title : 'none'`)];
+    });
+    await t.closeDialogs();
+    await step(null, 'a picture you gave is never replaced by the title search', async () => {
+      await js(`openEditor(null, { kind: 'book', category: 'read' }); 1`);
+      await until(`$('#editor').open`);
+      await js(`setPicture('https://img.test/mine.png'); 1`);
+      await click('#editor [name=title]');
+      await type('Emma');
+      await wait(2500);
+      return [await js(`editor.item.image === 'https://img.test/mine.png' && !editor.autoGave`), await js('editor.item.image')];
+    });
+    await t.closeDialogs();
+
     // --- Saving: tags and stars -----------------------------------------------------------------------
     await step(null, 'tags lose a leading # and ratings are whole stars when saved', async () => {
       await js(`shelf.saveItem({ ...findItem('f-map'), tags: ['#Trains', 'maps', '#maps'], rating: 3.6 }).then((s) => upsertItem(s)); 1`);

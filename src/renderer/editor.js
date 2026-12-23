@@ -110,6 +110,8 @@ function openEditor(existing, prefill = {}) {
   editor.covers = [];
   editor.linkChapter = 0;
   editor.autoCoverFor = '';
+  editor.autoGave = null; // the cover the title search chose (it may take it back)
+  clearTimeout(editor.coverTimer);
   // You picked the category by adding inside it: a link's guess must not change it.
   if (!existing && (chosen.category || shelfCategory() || prefill.kind)) editor.touched.add('category');
   const dlg = $('#editor');
@@ -216,7 +218,11 @@ function bindEditor(dlg) {
         loadPreview(link);
       }
     }
-    if (name === 'title' && editor.isNew) useTitleGuess();
+    if (name === 'title' && editor.isNew) {
+      useTitleGuess();
+      clearTimeout(editor.coverTimer);
+      editor.coverTimer = setTimeout(() => autoCover({ typed: true }), 1000);
+    }
     if (name === 'url') {
       clearTimeout(editor.timer);
       editor.timer = setTimeout(() => loadPreview(value), 500);
@@ -337,6 +343,7 @@ function drawFileField() {
 
 // The card's picture: one you chose or pasted, or '' for the category illustration.
 function setPicture(src) {
+  editor.autoGave = null; // a picture you chose: never taken back by the title search
   editor.item.image = src;
   updateEditorPreview();
   showCoverColor();
@@ -576,6 +583,7 @@ async function findCover() {
 // you aren't typing it (a number arriving under your cursor would join yours).
 async function useCover(result, { auto = false } = {}) {
   const it = editor.item;
+  if (!auto) editor.autoGave = null; // you picked this one
   const typing = auto && (editor.touched.has('total') || editor.touched.has('at') || ['total', 'at'].includes(document.activeElement?.name));
   it.image = result.thumb || result.image;
   if (!it.author && result.author) it.author = result.author;
@@ -763,15 +771,7 @@ function readLinkChapter(url) {
 // "Haikyuu!! Chapter 293 - Read Online" -> "Haikyuu!!": a page title without the
 // chapter and the site's words, for the title and the cover search.
 function seriesName(title) {
-  const text = String(title || '').trim();
-  const name = text
-    .split(/\s+[-–—|]\s+|\s+:\s+/)[0]
-    .replace(/^\s*read\s+/i, '')
-    .replace(/[\s,(]*\b(?:chapter|chap|ch\.?|vol(?:ume)?\.?)\s*\d.*$/i, '')
-    .replace(/\s*\b(?:manga|manhwa|manhua|comic|webtoon)?\s*\b(?:online|english|raw|scans?)\b.*$/i, '')
-    .replace(/\s+(?:manga|manhwa|manhua)$/i, '')
-    .trim();
-  return name || text;
+  return ShelfRules.seriesName(title);
 }
 
 // The line under I'm at / Out of: the chapter found in the link, a button to use
@@ -841,15 +841,44 @@ function useLinkChapter() {
 // A new book or manga from a link whose page has no picture: search its cover
 // by itself and use the best match (the other matches stay below to choose from). Never replaces a
 // picture you chose or one the page had.
-async function autoCover() {
+// A new book or manga gets its cover by itself: after a link's page title,
+// and (typed: true) about a second after you stop typing its title. A typed
+// title only takes a book that really has that title (rules.js titleFits),
+// never over a picture or numbers you gave. If you then change the title so
+// the cover no longer fits, the cover and what it brought go again.
+async function autoCover({ typed = false } = {}) {
   const it = editor.item;
-  if (!editor.isNew || !it.kind || it.image || !it.title.trim() || editor.autoCoverFor === it.title) return;
+  const title = it.title.trim();
+  if (!editor.isNew || !it.kind || !title || editor.autoCoverFor === it.title) return;
+  if (typed && title.length < 2) return;
+  const gave = editor.autoGave;
+  if (typed && gave && it.image && !ShelfRules.titleFits(title, gave.result)) takeBackCover();
+  if (it.image) return;
   editor.autoCoverFor = it.title;
   const box = $('#ed-cover-q');
-  if (box) box.value = seriesName(it.title);
+  if (box && document.activeElement !== box) box.value = seriesName(it.title);
   await findCover();
-  if (editor.item !== it || it.image || !editor.covers.length) return;
-  await useCover(editor.covers[0], { auto: true });
+  if (editor.item !== it || it.image || editor.autoCoverFor !== it.title || !editor.covers.length) return;
+  const best = typed ? ShelfRules.bestForTitle(title, editor.covers) : editor.covers[0];
+  if (!best) return;
+  const had = { author: it.author, total: Number(it.total) || 0 };
+  const taking = useCover(best, { auto: true });
+  editor.autoGave = { result: best, author: it.author !== had.author ? it.author : '', total: (Number(it.total) || 0) !== had.total ? Number(it.total) : 0 };
+  await taking;
+}
+
+// The automatic cover goes, with the author and length it filled in (only if
+// they're still the ones it gave).
+function takeBackCover() {
+  const it = editor.item;
+  const gave = editor.autoGave;
+  editor.autoGave = null;
+  it.image = '';
+  if (gave.author && it.author === gave.author) it.author = '';
+  if (gave.total && Number(it.total) === gave.total && !editor.touched.has('total')) it.total = 0;
+  delete it.ongoing;
+  drawReadingField();
+  updateEditorPreview();
 }
 
 function guessFromUrl(url) {

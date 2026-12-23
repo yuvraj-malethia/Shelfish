@@ -272,6 +272,43 @@
     return title ? { title, author: byline ? byline[2].trim() : '', at, total, unit } : null;
   }
 
+  // --- Book titles ------------------------------------------------------------------------------
+  // "Haikyuu!! Chapter 293 - Read Online" -> "Haikyuu!!": a page title without
+  // the chapter and the site's words, for the title and the cover search.
+  function seriesName(title) {
+    const text = String(title || '').trim();
+    const name = text
+      .split(/\s+[-\u2013\u2014|]\s+|\s+:\s+/)[0]
+      .replace(/^\s*read\s+/i, '')
+      .replace(/[\s,(]*\b(?:chapter|chap|ch\.?|vol(?:ume)?\.?)\s*\d.*$/i, '')
+      .replace(/\s*\b(?:manga|manhwa|manhua|comic|webtoon)?\s*\b(?:online|english|raw|scans?)\b.*$/i, '')
+      .replace(/\s+(?:manga|manhwa|manhua)$/i, '')
+      .trim();
+    return name || text;
+  }
+
+  // The same name, whatever the spacing, signs or doubled letters ("Haikyuu!!" = "Haikyu").
+  function sameName(a, b) {
+    const plain = (text) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/(\p{L})\1+/gu, '$1');
+    return Boolean(plain(a)) && plain(a) === plain(b);
+  }
+
+  // Is this found book the one whose title you typed? Every word you typed has
+  // to be in its title or author, or its whole title in your words ("Dune" is
+  // not "Dune Messiah", and a half-typed word fits nothing).
+  function titleFits(typed, result) {
+    const words = (text) => (String(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w !== 'by');
+    const want = words(seriesName(typed));
+    const has = words(`${result.title} ${result.author || ''}`);
+    const main = words(String(result.title).split(/[:(]/)[0]);
+    return sameName(seriesName(typed), result.title) || (want.length > 0 && want.every((w) => has.includes(w))) || (main.length > 1 && main.every((w) => want.includes(w)));
+  }
+
+  // The best cover for a typed title: the same name first, else the first that fits.
+  function bestForTitle(typed, list) {
+    return list.find((r) => sameName(seriesName(typed), r.title)) || list.find((r) => titleFits(typed, r)) || null;
+  }
+
   // --- Saving -------------------------------------------------------------------------------
   // Tags: lower case, no leading #, no blanks, no repeats.
   function cleanTags(value) {
@@ -291,6 +328,7 @@
     defaultStatus, matchesStatus, byShelfOrder, byDoneDate, matchesWords,
     linkFollows, readPlace, followChapter, sameSeriesLink, chapterOf, panelsOf,
     finishedYear, byLibraryOrder, sortTitle, LIBRARY_SORTS, sortLibrary, parseReadingLine,
+    seriesName, sameName, titleFits, bestForTitle,
     cleanTags, cleanRating,
   };
 });
