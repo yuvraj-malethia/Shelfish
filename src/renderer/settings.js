@@ -1,8 +1,9 @@
 // Settings: backups (a folder, ideally inside OneDrive or Google Drive for
 // Desktop, which then upload it), Google Drive (sign in with Google, no app
-// needed).
+// needed), and Sync (one shelf on every device, through that Google Drive).
 
 async function openSettings() {
+  countUse('backups');
   const dlg = $('#settings');
   dlg.innerHTML = `
     <div class="sheet settings">
@@ -13,15 +14,116 @@ async function openSettings() {
       <div class="sheet-body settings-body">
         <section class="set-section" id="set-backup"></section>
         <section class="set-section" id="set-google"></section>
+        <section class="set-section" id="set-sync"></section>
       </div>
     </div>`;
   dlg.onclick = settingsClick;
+  dlg.onsubmit = lockSubmit;
   // Fill it first, then show it: opening empty and growing looked jumpy.
-  const [google, backup] = await Promise.all([shelf.googleStatus(), shelf.backupStatus()]);
+  const [google, backup, sync] = await Promise.all([shelf.googleStatus(), shelf.backupStatus(), shelf.syncStatus()]);
   googleNow = google;
   drawBackup(backup);
   drawGoogle(googleNow);
+  drawSync(sync);
   if (!dlg.open) dlg.showModal();
+  // Whether Drive is locked is asked after opening (it needs the internet).
+  if (googleNow.connected) {
+    shelf.googleLockCheck().then((status) => {
+      if (dlg.open && status.lock !== googleNow.lock) drawGoogle(status);
+    });
+  }
+}
+
+// The password lock (gdrive.js, sync/lock.js): which form is open, and the
+// recovery code while it's shown (only until "I saved it").
+let lockForm = ''; // '' | 'new' | 'change'
+let lockCode = '';
+let lockByCode = false; // unlocking with the recovery code instead of the password
+
+function lockBlock(status) {
+  const form = (kind) => `
+    <form class="lock-form" data-lock="${kind}">
+      <input type="password" name="pw1" autocomplete="new-password" placeholder="${t('backups.lockPassword')}" aria-label="${t('backups.lockPassword')}">
+      <input type="password" name="pw2" autocomplete="new-password" placeholder="${t('backups.lockRepeat')}" aria-label="${t('backups.lockRepeat')}">
+      <div class="set-row">
+        <button type="submit" class="pill-btn accent">${icon('lock')}${kind === 'new' ? t('backups.lockGo') : t('backups.lockSave')}</button>
+        <button type="button" class="pill-btn flat" data-set="lock-cancel">${t('common.cancel')}</button>
+      </div>
+      <p class="lock-msg" role="alert"></p>
+    </form>`;
+  if (lockCode) {
+    return `
+      <div class="lock-code">
+        <p class="set-state ok">${icon('key')}<b>${t('backups.codeTitle')}</b></p>
+        <code class="recovery">${esc(lockCode)}</code>
+        <p class="set-note">${t('backups.codeWhy')}</p>
+        <div class="set-row">
+          <button type="button" class="pill-btn" data-set="lock-copy">${icon('copy')}${t('backups.copy')}</button>
+          <button type="button" class="pill-btn accent" data-set="lock-saved">${icon('check')}${t('backups.codeSaved')}</button>
+        </div>
+      </div>`;
+  }
+  if (status.lock === 'needed') {
+    const what = lockByCode ? t('backups.codePlaceholder') : t('backups.lockPassword');
+    return `
+      <p class="set-state warn">${icon('lock')}${t('backups.lockNeeded')}</p>
+      <form class="lock-form" data-lock="unlock">
+        <input type="${lockByCode ? 'text' : 'password'}" name="pw1" autocomplete="${lockByCode ? 'off' : 'current-password'}" spellcheck="false" placeholder="${what}" aria-label="${what}">
+        <div class="set-row">
+          <button type="submit" class="pill-btn accent">${icon('lock-open')}${t('backups.unlock')}</button>
+          <button type="button" class="pill-btn flat" data-set="lock-by-code">${lockByCode ? t('backups.usePassword') : t('backups.useCode')}</button>
+        </div>
+        <p class="lock-msg" role="alert"></p>
+      </form>`;
+  }
+  if (status.lock === 'here') {
+    return `
+      <p class="set-state ok">${icon('lock')}${t('backups.lockOn')}</p>
+      ${lockForm === 'change'
+        ? `<p class="set-note">${t('backups.lockForgot')}</p>${form('change')}`
+        : `<div class="set-row">
+            <button type="button" class="pill-btn" data-set="lock-change">${icon('key')}${t('backups.lockChange')}</button>
+            <button type="button" class="pill-btn flat" data-set="lock-off">${t('backups.lockRemove')}</button>
+          </div>`}`;
+  }
+  return `
+    <p class="set-state">${icon('lock-open')}${t('backups.lockOffLine')}</p>
+    ${lockForm === 'new'
+      ? `<p class="set-note">${t('backups.lockWhy')}</p>${form('new')}`
+      : `<div class="set-row"><button type="button" class="pill-btn" data-set="lock-start">${icon('lock')}${t('backups.lockStart')}</button></div>`}`;
+}
+
+// Enter or the button in a lock form: lock, change the password, or unlock.
+async function lockSubmit(event) {
+  const form = event.target.closest('form.lock-form');
+  if (!form) return;
+  event.preventDefault();
+  const kind = form.dataset.lock;
+  const pw1 = form.elements.pw1.value;
+  const say = (text) => { form.querySelector('.lock-msg').textContent = text; };
+  if (kind !== 'unlock' && pw1.length < 8) return say(t('backups.lockShort'));
+  if (kind !== 'unlock' && pw1 !== form.elements.pw2.value) return say(t('backups.lockSame'));
+  if (kind === 'unlock' && !pw1.trim()) return form.elements.pw1.focus();
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  say(kind === 'unlock' ? t('backups.unlocking') : t('backups.lockWorking'));
+  const status = kind === 'new' ? await shelf.googleLockOn(pw1)
+    : kind === 'change' ? await shelf.googleLockChange(pw1)
+      : await shelf.googleUnlock(pw1);
+  if (status.error || (kind === 'unlock' && !status.ok)) {
+    button.disabled = false;
+    say(status.error || t('backups.wrong'));
+    form.elements.pw1.select();
+    return;
+  }
+  lockForm = '';
+  lockByCode = false;
+  if (status.recovery) lockCode = status.recovery;
+  drawGoogle(status);
+  if (kind === 'unlock') toast(t('backups.unlocked'));
+  if (kind === 'change') toast(t('backups.passwordChanged'));
+  drawSync(await shelf.syncStatus());
+  $('#set-google .lock-code [data-set="lock-copy"]')?.focus();
 }
 
 let googleNow = { connected: false };
@@ -51,7 +153,8 @@ function drawGoogle(status) {
         <button type="button" class="pill-btn accent" data-set="gg-now">${icon('refresh')}${t('backups.backUpNow')}</button>
         <button type="button" class="pill-btn flat" data-set="gg-restore" title="${t('backups.ggRestoreTip')}">${icon('undo')}${t('common.restore')}</button>
         <button type="button" class="pill-btn flat" data-set="gg-disconnect">${t('backups.signOut')}</button>
-      </div>`;
+      </div>
+      <div class="lock-box">${lockBlock(status)}</div>`;
   } else {
     body = `
       <p class="set-state">${t('backups.ggOff')}</p>
@@ -60,7 +163,30 @@ function drawGoogle(status) {
   box.innerHTML = `
     <h3>${icon('google')}${t('backups.googleDrive')}</h3>
     ${body}
-    ${status.error && !status.expired ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
+    ${status.error && !status.expired && status.lock !== 'needed' ? `<p class="ed-status warn">${esc(status.error)}</p>` : ''}`;
+}
+
+// Sync: the switch, when it last synced, and what went wrong if anything.
+// i18n: sync.error.offline sync.error.newer sync.error.stopped sync.error.locked
+function drawSync(status) {
+  const box = $('#set-sync');
+  if (!box) return;
+  box.hidden = !googleNow.available;
+  if (!googleNow.available) return;
+  const signedIn = googleNow.connected && !googleNow.expired;
+  const on = status.on && signedIn;
+  const when = lastCopy(status.lastAt);
+  const known = ['offline', 'newer', 'stopped', 'locked'].includes(status.error);
+  const state = !signedIn ? t('sync.needsGoogle')
+    : on ? (status.busy ? t('sync.syncing') : when ? t('sync.onSince', { when: esc(when) }) : t('sync.onFirst'))
+      : t('sync.off');
+  box.innerHTML = `
+    <h3>${icon('devices')}${t('sync.title')}</h3>
+    <div class="set-state sync-state ${on ? 'ok' : ''}">${icon(on ? 'check-circle' : 'devices')}<span>${state}</span>
+      <button type="button" class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${t('sync.switch')}" data-set="sync-switch" ${signedIn ? '' : 'disabled'}></button></div>
+    ${on ? `<div class="set-row"><button type="button" class="pill-btn" data-set="sync-now" ${status.busy ? 'disabled' : ''}>${icon('refresh')}${t('sync.now')}</button></div>` : ''}
+    ${status.error && signedIn ? `<p class="ed-status warn">${known ? t(`sync.error.${status.error}`) : t('sync.failed', { error: esc(status.error) })}</p>` : ''}
+    <p class="set-note">${t('sync.what')}</p>`;
 }
 
 function lastCopy(iso) {
@@ -128,6 +254,7 @@ async function settingsClick(event) {
       const status = await shelf.googleConnect();
       drawGoogle(status);
       drawBackup(await shelf.backupStatus());
+      drawSync(await shelf.syncStatus());
       if (status.connected && !status.error) toast(t('backups.signedIn', { email: status.email || t('backups.yourDrive') }));
     }
     if (action === 'gg-now') {
@@ -135,9 +262,54 @@ async function settingsClick(event) {
       drawGoogle(status);
       if (!status.error) toast(t('backups.uploaded'));
     }
+    if (action === 'lock-start' || action === 'lock-change') {
+      lockForm = action === 'lock-start' ? 'new' : 'change';
+      drawGoogle(googleNow);
+      return $('#set-google .lock-form input')?.focus();
+    }
+    if (action === 'lock-cancel') {
+      lockForm = '';
+      return drawGoogle(googleNow);
+    }
+    if (action === 'lock-by-code') {
+      lockByCode = !lockByCode;
+      drawGoogle(googleNow);
+      return $('#set-google .lock-form input')?.focus();
+    }
+    if (action === 'lock-copy') {
+      // Said on the button itself, like the counting window's Copy.
+      await shelf.googleCopyCode(lockCode);
+      button.innerHTML = `${icon('check')}${t('backups.copied')}`;
+      return setTimeout(() => { if (button.isConnected) button.innerHTML = `${icon('copy')}${t('backups.copy')}`; }, 2500);
+    }
+    if (action === 'lock-saved') {
+      lockCode = '';
+      return drawGoogle(googleNow);
+    }
+    if (action === 'lock-off') {
+      const status = await shelf.googleLockOff();
+      drawGoogle(status);
+      if (status.error) toast(status.error);
+      else if (status.lock === 'off') toast(t('backups.lockRemoved'));
+      return drawSync(await shelf.syncStatus());
+    }
+    if (action === 'sync-switch') {
+      const turningOn = !button.classList.contains('on');
+      button.classList.toggle('on', turningOn); // at once; the status follows
+      const status = await shelf.syncSetOn(turningOn);
+      drawSync(status);
+      if (turningOn && !status.error) toast(t('sync.turnedOn'));
+      $('#set-sync [data-set="sync-switch"]')?.focus();
+    }
+    if (action === 'sync-now') {
+      const status = await shelf.syncNow();
+      drawSync(status);
+      if (!status.error) toast(t('sync.done'));
+    }
     if (action === 'gg-disconnect') {
       drawGoogle(await shelf.googleDisconnect());
       drawBackup(await shelf.backupStatus());
+      drawSync(await shelf.syncStatus());
       toast(t('backups.signedOut'));
     }
     if (action === 'gg-restore') {
@@ -163,3 +335,8 @@ async function settingsClick(event) {
   }
 }
 
+
+// The sync's state changes while the window is open (syncing, done, offline).
+shelf.onSyncStatus((status) => {
+  if ($('#settings').open && $('#set-sync')) drawSync(status);
+});

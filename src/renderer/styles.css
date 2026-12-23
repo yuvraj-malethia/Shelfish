@@ -843,6 +843,7 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.88); }
 .day-sheet { padding: 24px 26px 18px; }
 .day-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 30px; }
 .day-head h2 { margin: 0 6px 0 0; font-size: 30px; }
+.day-steps { display: flex; gap: 4px; margin-right: -4px; }
 .day-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .day-empty { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; color: var(--ink-3); font-weight: 700; }
 .day-empty .i { width: 20px; height: 20px; }
@@ -907,6 +908,12 @@ dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.88); }
 .mp-years { display: flex; gap: 6px; }
 .mp-years .chip { cursor: pointer; }
 .mp-years .chip.on { border-color: var(--accent); color: var(--accent-text); }
+/* Pick a day (ui.js openDayPicker): the Log's month look, as a small window by its button. */
+.day-pick { position: fixed; z-index: 61; width: 300px; padding: 12px; border: var(--bw2) solid var(--frame); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg);
+  opacity: 0; transform: translateY(-4px); transition: opacity 0.12s, transform 0.12s; }
+.day-pick.open { opacity: 1; transform: none; }
+.day-pick .mp-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.later-day.on { border-color: var(--accent); color: var(--accent-text); }
 
 .done-card {
   display: flex; flex-direction: column; border: var(--bw) solid var(--line); border-radius: var(--r); overflow: hidden;
@@ -988,7 +995,14 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 .ed-status { min-height: 18px; font-size: 13px; color: var(--ink-3); }
 .ed-status.ok { color: var(--teal); }
 .ed-status.warn { color: var(--accent-text); }
-/* Under I'm at / Out of: the chapter found in the link, or a tip (editor.js drawLinkNote). */
+/* The Link box with its chapter number marked (editor.js drawLinkMark): the
+   box is see-through, a copy of the link lies behind it with the number on orange. */
+.link-box { position: relative; display: block; border-radius: 6px; background: var(--bg); transition: background 0.15s; }
+.link-box:focus-within { background: var(--surface); }
+.field .link-box input, .field .link-box input:focus { position: relative; background: transparent; }
+.link-mirror { position: absolute; inset: 0; padding: 10px 12px; border: var(--bw) solid transparent; font: inherit; white-space: pre; overflow: hidden; color: transparent; pointer-events: none; }
+.link-mirror mark { color: transparent; background: var(--accent); border-radius: 3px; box-shadow: 0 0 0 1px var(--accent); }
+/* Under the Link box: the chapter found in the link, or a tip (editor.js drawLinkNote). */
 .ed-link-note { display: flex; margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
 .ed-link-note[hidden] { display: none; }
 .ed-link-note > span { display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; }
@@ -1001,7 +1015,7 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 /* a book or manga doesn't need a file, a length or "Come back to it"; On my shelf is only for them */
 .sheet:not([data-kind="book"]):not([data-kind="manga"]) .seg[data-field="status"] [data-value="owned"] { display: none; }
 .later-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.field .later-row input { width: 170px; padding: 8px 10px; }
+
 .sheet[data-kind="book"] .only-doing, .sheet[data-kind="manga"] .only-doing { display: none; }
 .field > div > .pill-btn { justify-self: start; }
 .field .seg { justify-self: start; }
@@ -1059,6 +1073,20 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 .icon-pick { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); }
 .icon-pick:hover { color: var(--ink); background: var(--surface-2); }
 .icon-pick.on { background: var(--c); color: #fff; }
+.more-icons { margin-left: 4px; }
+/* More icons (editor.js openIconPicker): search + groups + a grid, over the Categories window. */
+.icon-picker { position: fixed; z-index: 30; width: 440px; padding: 12px; border: var(--bw2) solid var(--frame); border-radius: 8px; background: var(--surface); box-shadow: 0 18px 40px rgb(0 0 0 / 0.22); }
+.icon-picker .ip-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: var(--bw) solid var(--ink); border-radius: 6px; background: var(--bg); }
+.icon-picker .ip-search .i { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.icon-picker .ip-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
+.icon-picker .ip-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.icon-picker .ip-chips .chip { height: 28px; padding: 0 10px; font-size: 12.5px; cursor: pointer; }
+.icon-picker .ip-chips .chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.icon-picker .ip-grid { --c: var(--accent); display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; height: 250px; overflow-y: auto; align-content: start; }
+.icon-picker .ip-grid .icon-pick { width: auto; aspect-ratio: 1; height: auto; }
+.icon-picker .ip-grid .icon-pick .i { width: 20px; height: 20px; }
+.icon-picker .ip-empty { grid-column: 1 / -1; margin: 30px 10px; text-align: center; color: var(--ink-3); }
+.icon-picker .ip-count { margin-top: 8px; font-size: 13px; color: var(--ink-3); }
 .add-cat { margin: 0 24px 20px; }
 .theme-seg { display: flex; margin-bottom: 6px; }
 .theme-seg button { flex: 1; justify-content: center; padding: 0 10px; }
@@ -1081,6 +1109,20 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 .set-state > .i { position: absolute; left: 0; top: 2px; color: var(--ink-3); }
 .set-state.ok .i { color: var(--teal); }
 .set-state .path { word-break: break-all; font-weight: 700; }
+/* Sync: the state on the left, its switch on the right. */
+.set-state.sync-state { display: flex; align-items: center; gap: 12px; }
+.set-state.sync-state > span { flex: 1; }
+.set-state.sync-state .switch { flex: none; }
+.set-note { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+/* The password lock, inside the Google Drive section. */
+.lock-box { display: grid; gap: 10px; padding-top: 12px; border-top: var(--bw) solid var(--line); }
+.set-state.warn .i { color: var(--accent-text); }
+.lock-form { display: grid; gap: 8px; max-width: 420px; }
+.lock-form input { height: 40px; padding: 0 12px; border: var(--bw) solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: 500 14px var(--font); }
+.lock-form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lock-msg { margin: 0; min-height: 1.4em; font-size: 13.5px; color: var(--accent-text); }
+.lock-code { display: grid; gap: 10px; }
+.recovery { justify-self: start; padding: 10px 14px; border: var(--bw) dashed var(--line-strong); border-radius: var(--r-sm); background: var(--surface); font: 700 17px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em; user-select: all; }
 
 .bulk { width: min(640px, calc(100vw - 48px)); }
 .bulk-body { display: grid; gap: 16px; padding: 18px 20px 22px 24px; }
@@ -1436,6 +1478,46 @@ body { background: transparent; }
 .menu-sep { border-top-color: color-mix(in srgb, var(--place, var(--accent)) 20%, var(--line)); }
 /* Report a problem (report.js): the form, then Sent or Couldn't send. */
 .sheet.report { width: min(600px, calc(100vw - 48px)); }
+/* Anonymous counts (counts.js): the letter once, then the window in the ... menu. */
+.sheet.counts { width: min(640px, calc(100vw - 48px)); }
+.sheet.counts.letter { width: min(560px, calc(100vw - 48px)); }
+.sheet.counts.code { width: min(760px, calc(100vw - 48px)); }
+.counts-letter { padding: 28px 30px 4px; }
+.counts-letter p { margin: 0 0 12px; font-size: 16px; line-height: 1.55; }
+.counts-letter .sign { margin: 18px 0 14px; font-size: 20px; font-weight: 800; font-stretch: 75%; }
+.counts-body { padding: 18px 24px 20px; display: flex; flex-direction: column; gap: 14px; }
+.counts-why, .counts-small { margin: 0; line-height: 1.5; }
+.counts-small { font-size: 14px; color: var(--ink-3); }
+.counts-state { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: var(--bw) solid var(--line); border-radius: 8px; background: var(--bg); font-weight: 700; }
+.counts-state > .i { flex: none; width: 22px; height: 22px; }
+.counts-state.on > .i { color: #2f9e5b; }
+.counts-state.off > .i, .counts-state.test > .i { color: var(--ink-3); }
+.counts-state.changed > .i { color: #d99a00; }
+.counts-state.deleted > .i { color: #d6453d; }
+.counts-state .switch { margin-left: auto; flex: none; }
+.switch { position: relative; width: 46px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: var(--line-strong); cursor: pointer; transition: background 0.15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: left 0.15s; }
+.switch.on { background: var(--accent); }
+.switch.on::after { left: 23px; }
+.switch:disabled { opacity: 0.4; cursor: default; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.counts-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.counts-list { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: var(--bw) solid var(--line); border-radius: 8px; background: var(--bg); font-size: 14px; }
+.counts-list b { margin-bottom: 2px; }
+.counts-list span { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
+.counts-list .i { flex: none; width: 17px; height: 17px; margin-top: 1px; }
+.counts-list.yes .i { color: #2f9e5b; }
+.counts-list.no .i { color: #d6453d; }
+.counts-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.counts-sent { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
+.counts-sent dt { font-weight: 800; }
+.counts-sent dd { margin: 0; }
+.counts-code { margin: 0; padding: 12px 14px; border: var(--bw) solid var(--line); border-radius: 8px; background: var(--bg); font: 13px/1.55 Consolas, ui-monospace, monospace; white-space: pre; overflow: auto; user-select: text; }
+.counts-code.tall { max-height: 52vh; }
+.counts-note { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.counts-note .i { flex: none; width: 18px; height: 18px; color: var(--ink-3); }
+.counts-note.warn .i { color: #d99a00; }
+@media (max-width: 620px) { .counts-lists { grid-template-columns: 1fr; } }
 .report-body { display: grid; gap: 16px; padding: 18px 20px 18px 24px; }
 .report-intro { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
 .report-count { justify-self: end; margin-top: -10px; font-size: 12px; color: var(--ink-3); }

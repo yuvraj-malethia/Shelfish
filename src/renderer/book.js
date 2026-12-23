@@ -243,11 +243,23 @@ async function addMoment() {
   const text = $('#moment-text').value.trim();
   const where = $('#moment-where').value.trim();
   if (!text && !bookDraft.photo && !(bookDraft.kind === 'favorite' && where)) return $('#moment-text').focus();
-  upsertItem(await shelf.addNote(item.id, { kind: bookDraft.kind, text, where, photo: bookDraft.photo }));
+  const saved = await shelf.addNote(item.id, { kind: bookDraft.kind, text, where, photo: bookDraft.photo });
+  if (!saved) return;
+  upsertItem(saved);
+  const added = saved.notes[saved.notes.length - 1];
   bookDraft.photo = '';
   await syncLog();
   render();
-  toast(bookDraft.kind === 'quote' ? t('book.quoteSaved') : bookDraft.kind === 'favorite' ? t('book.favSaved') : t('book.thoughtSaved'));
+  // Undo takes it away again (no Trash entry, no line in the Log), like the phone.
+  toast(bookDraft.kind === 'quote' ? t('book.quoteSaved') : bookDraft.kind === 'favorite' ? t('book.favSaved') : t('book.thoughtSaved'), {
+    label: t('common.undo'),
+    run: async () => {
+      const back = await shelf.deleteNote(item.id, added.id, { undo: true });
+      if (back) upsertItem(back);
+      await syncLog();
+      render();
+    },
+  });
 }
 
 // --- Characters --------------------------------------------------------------------

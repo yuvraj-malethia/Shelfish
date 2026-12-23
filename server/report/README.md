@@ -24,11 +24,43 @@ is refused, so nobody can invent labels.
 - The optional email is written into the issue ("Answer to:"), so it can be
   answered. That is why the inbox repository must be **private**. Nothing
   else keeps it.
+- `APP_ORIGINS`: the web addresses whose pages may send messages, separated by
+  spaces (the phone's web app, e.g. `https://phone.example.com`, no slash at
+  the end). Without it only the PC app can send.
 - `REPORTS_OFF = "1"` turns reports off at once. Shelfish then offers GitHub
   instead.
 
 Answers: `200 { number, url }`, `400 bad`, `413 too-big`, `429 limit`,
 `502 busy`, `503 off`.
+
+## Counts (anonymous usage numbers)
+
+`POST /count` takes the one small message that Shelfish's counting file
+(`src/counting/counting.js`) sends once a day while counting is on:
+`{ id, version, system, shelf, used }`. Exactly those five fields; anything
+else is refused (400). `id` is a random 8-character number made on the
+device. No address is kept, not even a hash: one device has one row a day,
+and a second message that day replaces it.
+
+Every Monday the Worker writes last week's totals as one issue in the inbox
+(label `counts`): how many devices, how many new, each day, which parts were
+opened and by how many devices, versions, systems, shelf sizes. Then it
+deletes counts older than 90 days. `COUNTS_OFF = "1"` stops taking counts at
+once (Shelfish quietly tries again the next day).
+
+Setting it up (once, only when you decide to turn it on):
+
+1. Storage & Databases → D1 → Create: `shelfish-counts`. The Worker makes
+   its own table on the first message.
+2. In the Worker: Settings → Bindings → Add → D1 database, variable name
+   `COUNTS`, database `shelfish-counts`.
+3. In the Worker: Settings → Trigger events → Add → Cron Triggers:
+   `0 6 * * 1` (Mondays 06:00 UTC).
+4. In the inbox repository add a label `counts` (without it the summary is
+   still posted, just without a label).
+5. Paste the new `worker.mjs` and Deploy.
+
+Answers: `200 { ok: true }`, `400 bad`, `413 too-big`, `502 busy`, `503 off`.
 
 ## Setting it up (once)
 

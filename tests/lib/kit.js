@@ -74,9 +74,13 @@ function answer(url, init = {}) {
   }
   throw new TypeError(`offline in tests: ${u.hostname}`);
 }
+const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
-  const url = typeof input === 'string' ? input : input.url;
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   asked.push(url);
+  // A fake server the test started itself on this PC (sync-test's fake Google)
+  // is reached for real; everything else is the fake internet above.
+  if (/^http:\/\/127\.0\.0\.1:\d+\//.test(url)) return realFetch(input, init);
   return answer(url, init);
 };
 

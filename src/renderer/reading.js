@@ -515,8 +515,12 @@ function ratingPicker(item) {
 
 async function rateItem(id, rating) {
   const item = findItem(id);
-  await updateItem(id, { rating: item.rating === rating ? 0 : rating });
+  const before = item.rating || 0;
+  const saved = await updateItem(id, { rating: before === rating ? 0 : rating });
   refresh();
+  // Like the phone: every rating has Undo, in case a star was a mis-click.
+  toast(saved.rating ? t('reading.rated', { title: saved.title, count: saved.rating }) : t('reading.unrated', { title: saved.title }),
+    { label: t('common.undo'), run: async () => { await updateItem(id, { rating: before }); refresh(); } });
 }
 
 // --- The reading link ------------------------------------------------------------
@@ -627,16 +631,21 @@ function emptyReading() {
 async function stepProgress(id, dir) {
   const item = findItem(id);
   if (!item) return;
-  await setProgress(id, item.at + dir);
+  await setProgress(id, item.at + dir, { undo: true });
 }
 
 // Between 0 and the total (when the total is known).
-async function setProgress(id, at) {
+// { undo: true }: a toast with Undo (the -/+ buttons and a typed place, like the phone).
+async function setProgress(id, at, { undo = false } = {}) {
   const before = findItem(id);
   const value = Math.max(0, before.total ? Math.min(at, before.total) : at);
   if (value === before.at) return;
+  const from = before.at;
   const saved = await updateItem(id, { at: value });
   await syncLog();
+  if (undo && !(saved.total && saved.at >= saved.total && from < saved.total && saved.status !== 'done')) {
+    toast(t('reading.stepped', { title: saved.title, unit: UNIT_SHORT[saved.unit], at: saved.at }), { label: t('common.undo'), run: () => setProgress(id, from) });
+  }
   refresh();
   if (saved.total && saved.at >= saved.total && before.at < saved.total && saved.status !== 'done') {
     toast(t('reading.endOf', { title: saved.title }), { label: t('reading.markFinished'), run: () => markDone(id) });
@@ -675,7 +684,7 @@ function editProgressInline(button) {
     if (done) return;
     done = true;
     const value = Number(input.value);
-    if (save && Number.isFinite(value) && value !== item.at) setProgress(item.id, Math.max(0, value));
+    if (save && Number.isFinite(value) && value !== item.at) setProgress(item.id, Math.max(0, value), { undo: true });
     else refresh();
   };
   input.addEventListener('keydown', (event) => {

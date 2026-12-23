@@ -26,7 +26,7 @@ const COMMON_WORDS = new Set(`the and for with how what why who when where this 
   its our out get got make made just like more most very best new top one two way ways day days time feel feels ever really
   too video full part guide free official episode vs easy simple quick minute minutes hour hours`.split(/\s+/));
 
-// "How to learn Japanese so FAST" -> ['learn', 'japanese', 'fast']. A plural
+// "How to learn Guitar so FAST" -> ['learn', 'guitar', 'fast']. A plural
 // counts as its singular ("references" = "reference").
 function titleWords(text) {
   const words = String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -37,9 +37,9 @@ function titleWords(text) {
 }
 
 // Which category the title points at, or null when it isn't clear:
-//   - a word of a category you made yourself ("Japanese") counts 3; a word of
+//   - a word of a category you made yourself ("Guitar") counts 3; a word of
 //     a built-in one counts 1, since "learn", "watch" and "read" are everyday
-//     words ("How to learn Japanese" goes to Japanese, not Learn);
+//     words ("How to learn Guitar" goes to Guitar, not Learn);
 //   - each word also counts for the categories whose saved titles and tags
 //     use it: up to 1 when it's only ever seen there, in two or more things
 //     (one old title with "easy" in it doesn't make "easy" a Learn word).
@@ -93,6 +93,7 @@ function blankDraft(prefill) {
 // file, { kind } for a new book or manga from the Reading screen.
 function openEditor(existing, prefill = {}) {
   editor.isNew = !existing;
+  countUse(existing ? 'edit' : 'add');
   const book = prefill.kind ? {
     kind: prefill.kind, unit: prefill.kind === 'book' ? 'page' : 'chapter', status: 'doing', time: 'long',
     category: state.data.categories.some((c) => c.id === 'read') ? 'read' : undefined,
@@ -144,8 +145,9 @@ function editorHtml() {
       <div class="sheet-body ed-grid">
         <div class="ed-fields">
           <label class="field"><span>${t('editor.link')}</span>
-            <input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}">
+            <span class="link-box"><span class="link-mirror" id="ed-link-mirror" aria-hidden="true"></span><input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}"></span>
             <small class="ed-status" id="ed-status"></small>
+            <span class="ed-link-note" id="ed-link-note" hidden></span>
           </label>
           <label class="field"><span>${t('editor.title')}</span><input name="title" value="${esc(it.title)}" placeholder="${t('editor.titleHint')}"></label>
           <label class="field"><span>${t('editor.why')}</span>
@@ -159,7 +161,8 @@ function editorHtml() {
             <div class="field prop only-todo"><span>${t('editor.comeBack')}</span>
               <div class="later-row">
                 ${seg('later', [['', t('editor.anyTime')], ...laterChoices().filter(([, , id]) => id !== 'days3').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
-                <input name="later" type="date" min="${dayKey(new Date())}" value="${esc(it.later)}" title="${t('editor.pickDay')}">
+                <input name="later" type="hidden" value="${esc(it.later)}">
+                <button type="button" class="pill-btn small later-day" data-ed="later-day" title="${t('editor.pickDay')}">${laterDayLabel(it.later)}</button>
               </div></div>
             <label class="field prop only-doing"><span>${t('editor.whereIAm')}</span>
               <input name="progress" value="${esc(it.progress)}" placeholder="${t('editor.whereHint')}"></label>
@@ -193,7 +196,10 @@ function bindEditor(dlg) {
     editor.item[name] = value;
     editor.touched.add(name);
     event.target.classList.remove('invalid');
-    if (name === 'later') markSeg('later', value);
+    if (name === 'later') {
+      markSeg('later', value);
+      drawLaterDay();
+    }
     if (name === 'total') followTotal();
     if (name === 'at' || name === 'total' || name === 'url') drawLinkNote();
     if (name === 'title' && editor.isNew && isBareLink(value)) {
@@ -217,6 +223,10 @@ function bindEditor(dlg) {
     }
     updateEditorPreview();
   });
+
+  // The marked chapter number behind the Link box scrolls with the box.
+  const followScroll = () => { const m = $('#ed-link-mirror', form); if (m) m.scrollLeft = $('[name=url]', form).scrollLeft; };
+  for (const type of ['scroll', 'keyup', 'click', 'select', 'focus']) $('[name=url]', form).addEventListener(type, followScroll);
 
   $('[name=url]', form).addEventListener('blur', (event) => {
     const fixed = normaliseUrl(event.target.value);
@@ -266,6 +276,18 @@ function bindEditor(dlg) {
     }
     if (action === 'find-cover') findCover();
     if (action === 'link-chapter') useLinkChapter();
+    if (action === 'later-day') {
+      const button = event.target.closest('[data-ed]');
+      openDayPicker(button, {
+        current: editor.item.later,
+        from: dayKey(new Date()),
+        onPick: (day) => {
+          setDraftField('later', day);
+          editor.touched.add('later');
+          button.focus();
+        },
+      });
+    }
     const pick = event.target.closest('[data-pick]');
     if (pick) useCover(editor.covers[Number(pick.dataset.pick)]);
   });
@@ -384,10 +406,28 @@ function askNewCategory(button) {
   box.onblur = finish;
 }
 
+// "Come back to it": the chips are the usual days; the button picks any other
+// one and then shows it.
+function laterDayLabel(day) {
+  const chip = laterChoices().some(([, d, id]) => d === day && id !== 'days3');
+  return `${icon('log')}<span>${day && !chip ? esc(shortDate(day)) : t('later.pick')}</span>`;
+}
+
+function drawLaterDay() {
+  const button = $('#editor-form [data-ed="later-day"]');
+  if (!button) return;
+  const day = editor.item.later;
+  button.innerHTML = laterDayLabel(day);
+  button.classList.toggle('on', Boolean(day) && !laterChoices().some(([, d, id]) => d === day && id !== 'days3'));
+}
+
 function setDraftField(field, value) {
   editor.item[field] = value;
   markSeg(field, value);
-  if (field === 'later') $('#editor-form [name=later]').value = value;
+  if (field === 'later') {
+    $('#editor-form [name=later]').value = value;
+    drawLaterDay();
+  }
   if (field === 'status') $('#editor-form').dataset.status = value;
   if (field === 'status' && value === 'done' && editor.item.kind && Number(editor.item.total)) editor.item.at = editor.item.total;
   if (field === 'kind') {
@@ -450,7 +490,6 @@ function drawReadingField() {
         ${it.status === 'done' ? `<label class="field"><span>${t('editor.finishedIn')}</span>
           <select name="doneYear">${finishedYearOptions(it.doneYear || 0)}</select></label>` : ''}
       </div>
-      <p class="ed-link-note" id="ed-link-note" hidden></p>
 ` : ''}`;
   drawLookField();
   drawLinkNote();
@@ -695,6 +734,13 @@ function readLinkChapter(url) {
     if (!editor.touched.has('time')) setDraftField('time', 'long');
     setDraftField('kind', 'manga');
   }
+  // "Add a book" opens as a Book counting pages. A link with a chapter number in
+  // it is a manga chapter: it becomes a Manga counting chapters, unless you
+  // picked Book or Pages yourself or typed a place already.
+  if (editor.isNew && it.kind === 'book' && !editor.touched.has('kind') && !editor.touched.has('unit')
+    && !editor.touched.has('at') && !(Number(it.at) > 0) && chapterInLink(url) > 0) {
+    setDraftField('kind', 'manga');
+  }
   const chapter = chapterInLink(url);
   // The place came from the link you had pasted before (not typed): a corrected
   // link takes it back, and gives its own chapter if it has one.
@@ -735,9 +781,10 @@ function drawLinkNote() {
   const box = $('#ed-link-note');
   if (!box) return;
   const it = editor.item;
-  const chapter = it.unit === 'chapter' ? chapterInLink(it.url) : 0;
+  const chapter = it.kind && it.unit === 'chapter' ? chapterInLink(it.url) : 0;
+  drawLinkMark(chapter && Number(it.at) === chapter);
   let html = '';
-  if (chapter && editor.linkChapter === chapter && Number(it.at) === chapter) {
+  if (chapter && Number(it.at) === chapter) {
     html = `<span class="ok">${icon('check')}${t('editor.linkChapterFound', { n: chapter })}</span>`;
   } else if (chapter && !(Number(it.at) > 0) && !(Number(it.total) && chapter > Number(it.total))) {
     html = `<button type="button" class="pill-btn small" data-ed="link-chapter">${icon('manga')}${t('editor.linkChapterUse', { n: chapter })}</button>`;
@@ -746,6 +793,35 @@ function drawLinkNote() {
   }
   box.innerHTML = html;
   box.hidden = !html;
+}
+
+// The chapter number inside the Link box, coloured (M1): a copy of the link
+// lies behind the box (its letters see-through), with the number marked, and
+// it scrolls with the box. Only the number Shelfish moves as you read.
+function drawLinkMark(on) {
+  const mirror = $('#ed-link-mirror');
+  const input = $('#editor-form [name=url]');
+  if (!mirror || !input) return;
+  const where = on ? chapterSpot(input.value) : null;
+  if (!where) { mirror.textContent = ''; return; }
+  const v = input.value;
+  mirror.innerHTML = `${esc(v.slice(0, where[0]))}<mark>${esc(v.slice(where[0], where[1]))}</mark>${esc(v.slice(where[1]))}`;
+  mirror.scrollLeft = input.scrollLeft;
+}
+
+// Where chapterInLink's number sits in the link as typed: [start, end], or null
+// (never in the host: "w76.onepiece..." is not chapter 76).
+function chapterSpot(url) {
+  const text = String(url || '');
+  const scheme = text.match(/^\s*(?:https?:\/\/)?/i)[0].length;
+  const slash = text.indexOf('/', scheme);
+  const from = slash < 0 ? text.length : slash;
+  const found = [...text.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d{1,5}(?:\.\d+)?)(?![a-z\d])/g)]
+    .filter((m) => m.index >= from - 1);
+  if (!found.length) return null;
+  const m = found[found.length - 1];
+  const end = m.index + m[0].length;
+  return [end - m[1].length, end];
 }
 
 function useLinkChapter() {
@@ -876,6 +952,7 @@ function openCategories(startNew = false) {
     if (btn.dataset.color) cat.color = btn.dataset.color;
     else if (btn.dataset.catEd === 'hidden') cat.hidden = !cat.hidden;
     else if (btn.dataset.icon) cat.icon = btn.dataset.icon;
+    else if (btn.dataset.catEd === 'icons') return openIconPicker(btn, Number(row.dataset.i));
     else if (btn.dataset.catEd === 'home') cat.home = cat.home === false;
     else if (btn.dataset.catEd === 'remove') categoryDraft.splice(row.dataset.i, 1);
     else if (btn.dataset.catEd === 'add') {
@@ -912,6 +989,102 @@ function openCategories(startNew = false) {
   }
 }
 
+// --- More icons (3.4.0): search ~800 Phosphor icons by name and words, or
+// browse them by group; your 29 usual ones come first as Popular.
+// i18n: icons.groups.popular icons.groups.hobbies icons.groups.nature icons.groups.travel icons.groups.health icons.groups.people icons.groups.study icons.groups.money icons.groups.things
+const ICON_GROUPS = ['popular', 'hobbies', 'nature', 'travel', 'health', 'people', 'study', 'money', 'things'];
+
+function iconName(key) {
+  if (CATEGORY_ICONS.includes(key)) return t(`icons.${key}`);
+  return String(key).replace(/^ph-/, '').replace(/-/g, ' ');
+}
+
+// [key, words] the search looks through: Popular by their names, then the rest.
+function iconChoices(group, query) {
+  const popular = CATEGORY_ICONS.map((key) => [key, `${t(`icons.${key}`)} ${key}`, 'popular']);
+  const all = [...popular, ...MORE_ICONS];
+  const words = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    const seen = new Set();
+    return all.filter(([key, text]) => {
+      const hay = String(text).toLowerCase().split(/\s+/);
+      const hit = words.every((w) => hay.some((h) => h.startsWith(w)));
+      if (!hit || seen.has(ICONS[key])) return false;
+      seen.add(ICONS[key]);
+      return true;
+    });
+  }
+  return all.filter(([, , g]) => g === group);
+}
+
+function openIconPicker(button, index) {
+  closeIconPicker();
+  const dlg = button.closest('dialog');
+  const panel = document.createElement('div');
+  panel.className = 'icon-picker';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', t('icons.more'));
+  panel.dataset.i = index;
+  panel.dataset.group = 'popular';
+  panel.innerHTML = `
+    <label class="ip-search">${icon('search')}<input type="text" spellcheck="false" placeholder="${esc(t('icons.search', { count: MORE_ICONS.length }))}"></label>
+    <div class="ip-chips">${ICON_GROUPS.map((g) => `<button type="button" class="chip ${g === 'popular' ? 'on' : ''}" data-ip-group="${g}">${t(`icons.groups.${g}`)}</button>`).join('')}</div>
+    <div class="ip-grid" role="listbox"></div>
+    <div class="ip-count" aria-live="polite"></div>`;
+  dlg.append(panel);
+  const fill = () => {
+    const query = $('input', panel).value;
+    const list = iconChoices(panel.dataset.group, query);
+    const current = categoryDraft[index] && categoryDraft[index].icon;
+    $('.ip-grid', panel).innerHTML = list.length
+      ? list.map(([key]) => `<button type="button" class="icon-pick ${key === current ? 'on' : ''}" data-ip-icon="${esc(key)}" title="${esc(iconName(key))}">${icon(key)}</button>`).join('')
+      : `<p class="ip-empty">${t('icons.none')}</p>`;
+    $('.ip-count', panel).textContent = t('icons.count', { count: list.length });
+    for (const chip of panel.querySelectorAll('[data-ip-group]')) chip.classList.toggle('on', !query.trim() && chip.dataset.ipGroup === panel.dataset.group);
+  };
+  fill();
+  // Under the button, kept inside the window.
+  const r = button.getBoundingClientRect();
+  const w = panel.offsetWidth;
+  const h = panel.offsetHeight;
+  panel.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  panel.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+  $('input', panel).addEventListener('input', fill);
+  panel.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-ip-group]');
+    if (chip) {
+      panel.dataset.group = chip.dataset.ipGroup;
+      $('input', panel).value = '';
+      fill();
+      return;
+    }
+    const pick = event.target.closest('[data-ip-icon]');
+    if (!pick) return;
+    if (categoryDraft[index]) categoryDraft[index].icon = pick.dataset.ipIcon;
+    closeIconPicker();
+    drawCategoryRows();
+    document.querySelector(`#cat-rows li[data-i="${index}"] [data-cat-ed="icons"]`)?.focus(); // text-ok
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation(); // Esc closes the picker, not the whole window
+    closeIconPicker();
+    button.focus();
+  });
+  setTimeout(() => document.addEventListener('mousedown', outsidePicker, true));
+  $('input', panel).focus();
+}
+
+function outsidePicker(event) {
+  if (!event.target.closest('.icon-picker') && !event.target.closest('.more-icons')) closeIconPicker();
+}
+
+function closeIconPicker() {
+  document.removeEventListener('mousedown', outsidePicker, true);
+  $('.icon-picker')?.remove();
+}
+
 // i18n: colors.teal colors.plum colors.amber colors.red colors.blue colors.olive colors.rose colors.slate
 function drawCategoryRows() {
   $('#cat-rows').innerHTML = categoryDraft.map((cat, i) => {
@@ -935,6 +1108,8 @@ function drawCategoryRows() {
             ${icon('palette')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
           <span class="pick-sep"></span>
           ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${t(`icons.${name}`)}">${icon(name)}</button>`).join('')}
+          ${CATEGORY_ICONS.includes(cat.icon) || !ICONS[cat.icon] ? '' : `<button type="button" class="icon-pick on" data-icon="${esc(cat.icon)}" title="${esc(iconName(cat.icon))}">${icon(cat.icon)}</button>`}
+          <button type="button" class="pill-btn small flat more-icons" data-cat-ed="icons">${icon('search')}${t('icons.more')}</button>
         </div>
       </li>`;
   }).join('');

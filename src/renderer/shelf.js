@@ -181,6 +181,7 @@ function markPicked() {
       <span class="pick-sep"></span>
       <button class="pill-btn small" data-action="pick-move" ${n ? '' : 'disabled'}>${icon('move')}${t('shelf.moveTo')}${icon('caret-down', 'caret')}</button>
       <button class="pill-btn small" data-action="pick-status" ${n ? '' : 'disabled'}>${icon('check-circle')}${t('shelf.status')}${icon('caret-down', 'caret')}</button>
+      <button class="pill-btn small" data-action="pick-later" ${n ? '' : 'disabled'} title="${t('shelf.laterTip')}">${icon('hourglass')}${t('shelf.later')}${icon('caret-down', 'caret')}</button>
       <button class="pill-btn small danger" data-action="pick-delete" ${n ? '' : 'disabled'} title="${t('shelf.deleteTip')}">${icon('trash')}${t('shelf.delete')}</button>
       <button class="round-btn flat small" data-action="pick-stop" title="${t('shelf.stopTip')}">${icon('x')}</button>
     </div>`);
@@ -205,6 +206,14 @@ async function changePicked(field, value, message) {
 function pickedWord() {
   const n = state.picking.size;
   return t('shelf.things', { count: n });
+}
+
+// Later for every picked card at once; picking goes on, emptied, like Move.
+function openPickLater(anchor) {
+  openLaterMenu(anchor, [...state.picking], () => {
+    state.picking = new Set();
+    markPicked();
+  });
 }
 
 function openPickMove(anchor) {

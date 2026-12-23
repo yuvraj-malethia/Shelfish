@@ -9,11 +9,13 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createBackup } = require('./backup');
 const { createDrive } = require('./gdrive');
+const { createSync } = require('./sync/sync');
 const { trimEdges, spineColor, glowColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
+const { createCounts, ADDRESS: COUNT_ADDRESS } = require('./counts');
 const pkg = require('../package.json');
 
 // Report a problem, Suggest an idea and Tell us what you think, from inside the
@@ -81,6 +83,8 @@ let win = null;
 let store = null;
 let backup = null;
 let drive = null; // Google Drive backups (gdrive.js)
+let sync = null; // one shelf on every device, through Google Drive (sync/sync.js)
+let counts = null; // anonymous counts (counts.js + counting/counting.js)
 let rendererErrors = 0;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000; // four times a day while open
 // Opening these runs a program, so an attachment like this is only shown in
@@ -194,9 +198,74 @@ function start() {
   backup.schedule();
   drive = createDrive(store);
   drive.schedule();
+  // Sync: this shelf and the shared copy in Google Drive become one (merge.js).
+  sync = createSync({
+    dir: app.getPath('userData'),
+    store,
+    drive,
+    onApplied: () => {
+      queueMissingPreviews();
+      send('data:changed');
+    },
+    onStatus: (status) => send('sync:status', status),
+    ask: async ({ count }) => (await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [t('sync.goAhead'), t('sync.stopHere')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('sync.manyAsk', { count }),
+      detail: t('sync.manyDetail'),
+    })).response === 0,
+    log: (message) => log.error('sync', message),
+    ...(process.env.SHELF_SYNC_SOON ? { soonMs: Number(process.env.SHELF_SYNC_SOON), everyMs: Number(process.env.SHELF_SYNC_EVERY) || 120000 } : {}),
+  });
+  sync.start();
+  app.on('before-quit', (event) => {
+    // Send the last changes first (a few seconds at most), then close.
+    if (sync.flushed) return;
+    event.preventDefault();
+    sync.flushed = true;
+    sync.flush().finally(() => app.quit());
+  });
+  // Anonymous counts: at most one small message a day (counts.js). Never in
+  // Shelfish Test. SHELF_COUNT_API replaces the address in tests ("off" = none),
+  // SHELF_COUNT_DELAY (ms) makes it look that often instead (tests).
+  counts = createCounts({
+    dir: app.getPath('userData'),
+    version: pkg.version,
+    isOn: () => !(store.getAll().settings.counting && store.getAll().settings.counting.on === false),
+    shelfSize: () => store.getAll().items.length,
+    send: sendCount,
+    test: edition.TEST,
+    letter: process.env.SHELF_COUNTS_LETTER !== 'off',
+    log: (message) => log.error('counts', message),
+  });
+  counts.setup();
+  const countEvery = Number(process.env.SHELF_COUNT_DELAY) || 0;
+  setTimeout(() => counts.tick().catch(() => {}), countEvery || 90000);
+  setInterval(() => counts.tick().catch(() => {}), countEvery || 3600000);
+  app.on('before-quit', () => counts.flush());
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
+}
+
+// The one message counting.js may send (counts.js checked it is exactly the numbers).
+async function sendCount(body) {
+  const env = process.env.SHELF_COUNT_API;
+  const url = env === undefined ? COUNT_ADDRESS : env;
+  if (!url || url === 'off') return false;
+  try {
+    const res = await net.fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Shelfish' }, // text-ok: a header
+      body,
+      signal: AbortSignal.timeout(20000),
+    });
+    return res.ok;
+  } catch {
+    return false; // offline: the same numbers go next time
+  }
 }
 
 // Ctrl+Alt+S from any app, on or off. Returns whether Windows gave it to us
@@ -509,7 +578,7 @@ function registerHandlers() {
   });
   handle('note:add', (_e, itemId, note) => store.addNote(itemId, note || {}));
   handle('note:update', (_e, itemId, noteId, input) => store.updateNote(itemId, noteId, input || {}));
-  handle('note:delete', (_e, itemId, noteId) => store.deleteNote(itemId, noteId));
+  handle('note:delete', (_e, itemId, noteId, opts) => store.deleteNote(itemId, noteId, { undo: Boolean(opts && opts.undo) }));
   handle('character:save', (_e, itemId, character) => store.saveCharacter(itemId, character || {}));
   handle('character:delete', (_e, itemId, characterId) => store.deleteCharacter(itemId, characterId));
   // Several pictures at once (Gallery: manga panels, page photos).
@@ -605,7 +674,54 @@ function registerHandlers() {
   // Google Drive (gdrive.js): sign in with Google, a copy every day.
   handle('google:status', () => drive.status());
   handle('google:now', () => drive.backup(true));
-  handle('google:disconnect', () => drive.disconnect());
+  handle('google:disconnect', async () => {
+    sync.reset(); // no sign-in, no sync
+    return drive.disconnect();
+  });
+  // The password lock on what's in Drive (sync/lock.js, gdrive.js). Answers
+  // carry the Google status, plus { recovery } once, or { error }.
+  const lockWords = (value) => typeof value === 'string' && value.length >= 1 && value.length <= 1024;
+  const lockStep = async (fn) => {
+    try {
+      return await sync.alone(fn);
+    } catch (err) {
+      return { ...drive.status(), error: err.message };
+    }
+  };
+  handle('google:lock-check', () => drive.checkLock());
+  // Copy the recovery code (only something shaped like one).
+  handle('google:copy-code', async (_e, code) => {
+    if (typeof code !== 'string' || !/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/.test(code)) return false;
+    await clipboard.writeText(code);
+    return true;
+  });
+  handle('google:lock-on', (_e, password) => (lockWords(password) ? lockStep(() => drive.lockOn(password)) : drive.status()));
+  handle('google:lock-change', (_e, password) => (lockWords(password) ? lockStep(() => drive.changePassword(password)) : drive.status()));
+  handle('google:unlock', async (_e, secret) => {
+    if (!lockWords(secret)) return { ok: false, ...drive.status() };
+    const result = await drive.unlock(secret).catch((err) => ({ ok: false, ...drive.status(), error: err.message }));
+    if (result.ok) sync.soon();
+    return result;
+  });
+  handle('google:lock-off', async () => {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [t('backups.lockRemove'), t('main.cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('backups.lockRemoveAsk'),
+      detail: t('backups.lockRemoveDetail'),
+    });
+    if (response !== 0) return drive.status();
+    return lockStep(() => drive.lockOff());
+  });
+  // Sync (sync/sync.js): the switch in Backups, and Sync now.
+  handle('sync:status', () => sync.status());
+  handle('sync:set-on', (_e, on) => sync.setOn(on === true));
+  handle('sync:now', async () => {
+    await sync.run();
+    return sync.status();
+  });
   handle('google:connect', async () => {
     try {
       return await drive.connect();
@@ -828,6 +944,31 @@ function registerHandlers() {
   });
   handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
 
+  // Anonymous counts (counts.js): the window in the ... menu and the letter.
+  handle('counts:status', () => counts.status());
+  handle('counts:use', (_e, part) => counts.use(String(part)));
+  handle('counts:set-on', (_e, on) => {
+    store.setSetting('counting', { ...(store.getAll().settings.counting || {}), on: on === true });
+    if (on !== true) counts.turnedOff();
+    return counts.status();
+  });
+  handle('counts:intro-seen', () => counts.introShown());
+  handle('counts:restore', () => {
+    counts.restore();
+    store.setSetting('counting', { ...(store.getAll().settings.counting || {}), on: true });
+    return counts.status();
+  });
+  handle('counts:code', () => counts.code());
+  handle('counts:copy', async () => {
+    await clipboard.writeText(counts.code().text);
+    return true;
+  });
+  handle('counts:show', () => {
+    if (fs.existsSync(counts.file)) shell.showItemInFolder(counts.file);
+    else shell.openPath(path.dirname(counts.file));
+  });
+  handle('counts:github', () => `${pkg.homepage}/blob/v${pkg.version}/src/counting/counting.js`);
+
   handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.
@@ -934,7 +1075,7 @@ function registerHandlers() {
       telegram: { ...all.settings.telegram, token: '' },
       google: { ...(all.settings.google || {}), refresh: '' },
     };
-    const { trash, ...rest } = all; // the Trash stays behind
+    const { trash, forgotten, ...rest } = all; // the Trash and sync's list of deletes stay behind
     fs.writeFileSync(filePath, JSON.stringify({ ...rest, settings }, null, 2));
     return filePath;
   });

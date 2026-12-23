@@ -65,7 +65,10 @@ for (const test of tests) {
       // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
       // SHELF_REPORT_URL off: no report service, so Report a problem uses GitHub's
       // form (report-test.js sets its own fake service).
-      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage, SHELF_REPORT_URL: 'off' },
+      // SHELF_COUNT_API off: no test ever sends counts anywhere; SHELF_COUNTS_LETTER
+      // off: the counting letter doesn't open over every test (counts-test.js turns
+      // both on with its own fake service).
+      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage, SHELF_REPORT_URL: 'off', SHELF_COUNT_API: 'off', SHELF_COUNTS_LETTER: 'off' },
       encoding: 'utf8',
       timeout: 300000,
     });

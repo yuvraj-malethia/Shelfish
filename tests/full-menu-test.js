@@ -131,6 +131,32 @@ start('full-menu', {
       await click(`${row(0)} .icon-pick[data-icon="${ic}"]`);
       return js(`categoryDraft[0].icon === '${ic}'`);
     });
+    await step('cats:icons', 'More icons: search finds the guitar once (the same picture is shown once), a group chip shows that group, Esc closes only the picker', async () => {
+      await click(`${row(2)} [data-cat-ed="icons"]`);
+      const opened = await until(`!!document.querySelector('.icon-picker') && document.activeElement === document.querySelector('.icon-picker input')`);
+      const popular = await js(`document.querySelectorAll('.icon-picker [data-ip-icon]').length`);
+      await type('guitar');
+      await until(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].some((b) => b.dataset.ipIcon === 'guitar')`);
+      const found = await js(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].map((b) => b.dataset.ipIcon)`);
+      await click('.icon-picker [data-ip-group="nature"]');
+      const nature = await js(`({ n: document.querySelectorAll('.icon-picker [data-ip-icon]').length, q: document.querySelector('.icon-picker input').value, on: document.querySelector('.icon-picker .chip.on')?.dataset.ipGroup })`);
+      await click('.icon-picker input');
+      await type('zzqx');
+      const none = await js(`!!document.querySelector('.icon-picker .ip-empty') && /0 icons/.test(document.querySelector('.icon-picker .ip-count').textContent)`);
+      await key('Escape');
+      const onlyPicker = !(await js(`!!document.querySelector('.icon-picker')`)) && (await open('categories'));
+      return [opened && popular === 29 && found.includes('guitar') && !found.includes('ph-guitar') && found.length >= 1 && nature.n > 50 && nature.q === '' && nature.on === 'nature' && none && onlyPicker,
+        JSON.stringify({ opened, popular, found: found.slice(0, 6), nature, none, onlyPicker })];
+    });
+    await step(null, 'More icons: picking one sets it on the row, and it shows there as chosen', async () => {
+      await click(`${row(2)} [data-cat-ed="icons"]`);
+      await until(`!!document.querySelector('.icon-picker')`);
+      await type('acorn');
+      await until(`!!document.querySelector('.icon-picker [data-ip-icon="ph-acorn"]')`);
+      await click('.icon-picker [data-ip-icon="ph-acorn"]');
+      const got = await js(`({ draft: categoryDraft[2].icon, gone: !document.querySelector('.icon-picker'), shown: !!document.querySelector('${row(2)} .icon-pick.on[data-icon="ph-acorn"] svg path'), badge: document.querySelector('${row(2)} .cat-badge svg').innerHTML.length > 20 })`);
+      return [got.draft === 'ph-acorn' && got.gone && got.shown && got.badge, JSON.stringify(got)];
+    });
     await step('cats:home', 'On Home / Shelf only', async () => {
       const before = await js(`categoryDraft[2].home !== false`);
       await click(`${row(2)} [data-cat-ed="home"]`);
@@ -150,9 +176,16 @@ start('full-menu', {
       await click('#cats-form button[type=submit]');
       const ok = await savedSoon((d) => {
         const c = d.categories;
-        return c[0].name === 'Explore more' && c[1].color === '#336699' && c[3].hidden === true && c.some((x) => x.name === 'Chess');
+        return c[0].name === 'Explore more' && c[1].color === '#336699' && c[2].icon === 'ph-acorn' && c[3].hidden === true && c.some((x) => x.name === 'Chess');
       });
       return [ok && !(await open('categories')), JSON.stringify(saved().categories.map((c) => [c.name, c.color, c.hidden || false]))];
+    });
+    await step(null, 'a category with a new icon draws it (the category chips in Edit)', async () => {
+      const id = saved().categories[2].id;
+      await js(`openEditor(null, {}); 1`);
+      const ok = await until(`[...document.querySelectorAll('#ed-cats [data-value="${id}"] svg')].some((s) => s.innerHTML === (() => { const d = document.createElement('div'); d.innerHTML = icon('ph-acorn'); return d.firstElementChild.innerHTML; })() && s.innerHTML.length > 20)`);
+      await t.closeDialogs();
+      return [ok, id];
     });
     await step('cats:remove', 'an empty category can be removed', async () => {
       await menu('categories');

@@ -110,6 +110,7 @@ function refreshSoon() {
 
 async function go(view) {
   if (view === 'log') await syncLog();
+  if (view !== state.view) countUse(view === 'reading' ? { reading: 'books' }[state.readingTab] || state.readingTab : view);
   state.view = view;
   render();
   window.scrollTo(0, 0);
@@ -179,23 +180,38 @@ async function markUndone(id) {
 
 // Later: not now, but on a day you pick. Until then Home leaves it alone; on
 // the day it's the first card (and your phone gets a message if the bot is here).
-function openLaterMenu(anchor, id) {
-  const item = findItem(id);
-  const choices = laterChoices().map(([label, day]) => ({ value: day, label: t('later.choice', { label, day: shortDate(day) }), icon: 'hourglass', on: item.later === day }));
-  choices.push({ value: 'pick', label: t('later.pick'), icon: 'pencil' });
-  if (item.later) choices.push({ value: '', label: t('later.remove'), icon: 'x' });
-  openPopover(anchor, choices, async ({ value }) => {
-    if (value === 'pick') {
-      openEditor(item);
-      return $('#editor [name=later]').focus();
-    }
-    const before = item.later || '';
-    const saved = await updateItem(id, { later: value });
-    toast(value ? t('later.comesBack', { day: laterLabel(value), title: saved.title }) : t('later.noLonger', { title: saved.title }),
-      { label: t('common.undo'), run: async () => { await updateItem(id, { later: before }); refresh(); } });
-    if (state.view === 'home' && id === state.current && value) drawNext();
-    else refresh();
+// ids: one id (Home's hourglass, L) or several (the Shelf's Select bar, 3.4.0,
+// like the phone). after() runs once a day was set (the Select bar empties).
+function openLaterMenu(anchor, ids, after = () => {}) {
+  const items = [].concat(ids).map(findItem).filter(Boolean);
+  if (!items.length) return;
+  const one = items.length === 1 ? items[0] : null;
+  const choices = laterChoices().map(([label, day]) => ({ value: day, label: t('later.choice', { label, day: shortDate(day) }), icon: 'hourglass', on: one ? one.later === day : undefined }));
+  choices.push({ value: 'pick', label: t('later.pick'), icon: 'log' });
+  if (items.some((item) => item.later)) choices.push({ value: '', label: t('later.remove'), icon: 'x' });
+  openPopover(anchor, choices, ({ value }) => {
+    if (value !== 'pick') return setLater(items, value, after);
+    openDayPicker(anchor, { current: one ? one.later : '', onPick: (day) => setLater(items, day, after) });
   });
+}
+
+// Finished things, References and Not now have nothing to come back to (store
+// clears their day), so only the others are counted.
+async function setLater(items, day, after = () => {}) {
+  const before = items.map((item) => ({ id: item.id, later: item.later || '' }));
+  const saved = [];
+  for (const item of await shelf.updateItems(items.map((item) => ({ id: item.id, later: day })))) {
+    upsertItem(item);
+    saved.push(item);
+  }
+  const took = day ? saved.filter((item) => item.later === day) : saved;
+  const message = !took.length ? t('later.nothing')
+    : saved.length === 1 ? (day ? t('later.comesBack', { day: laterLabel(day), title: took[0].title }) : t('later.noLonger', { title: took[0].title }))
+      : day ? t('later.manyBack', { count: took.length, day: laterLabel(day) }) : t('later.manyNow', { count: took.length });
+  after();
+  toast(message, took.length ? { label: t('common.undo'), run: async () => { for (const item of await shelf.updateItems(before)) upsertItem(item); refresh(); } } : undefined);
+  if (state.view === 'home' && day && items.some((item) => item.id === state.current)) drawNext();
+  else refresh();
 }
 
 // "Keep all": everything from the phone moves out of the inbox onto the shelf.
@@ -245,6 +261,7 @@ document.addEventListener('click', (event) => {
     case 'pick-all': return pickAll();
     case 'pick-move': return openPickMove(el);
     case 'pick-status': return openPickStatus(el);
+    case 'pick-later': return openPickLater(el);
     case 'pick-delete': return deletePicked();
     case 'add': return addNew();
     case 'menu': return toggleMenu(el);
@@ -269,6 +286,10 @@ document.addEventListener('click', (event) => {
       return render();
     case 'log-day': return setLogDay(el.dataset.day);
     case 'log-week': return moveLogWeek(Number(el.dataset.dir));
+    case 'log-step': {
+      moveLogDay(Number(el.dataset.dir));
+      return $(`#log-day [data-action="log-step"][data-dir="${el.dataset.dir}"]:not(:disabled)`)?.focus();
+    }
     case 'log-today': return setLogDay(dayKey(new Date()));
     case 'log-pick': return toggleLogPicker();
     case 'log-month': return moveLogMonth(Number(el.dataset.dir));
@@ -288,6 +309,7 @@ document.addEventListener('click', (event) => {
     case 'library-look': return setLibrary('libraryLook', el.dataset.look);
     case 'library-view': return openLibraryView(el);
     case 'reading-tab':
+      if (state.readingTab !== el.dataset.tab) countUse({ reading: 'books' }[el.dataset.tab] || el.dataset.tab);
       state.readingTab = el.dataset.tab;
       return render();
     case 'show-hidden':
@@ -336,6 +358,7 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('input', (event) => {
   if (event.target.id === 'search') {
+    if (!state.filter.query && event.target.value) countUse('search');
     state.filter.query = event.target.value;
     fillShelf();
   }
@@ -376,6 +399,11 @@ document.addEventListener('keydown', (event) => {
   else if (key === '2') go('reading');
   else if (key === '3') go('shelf');
   else if (key === '4') go('log');
+  else if ((key === 'arrowleft' || key === 'arrowright') && state.view === 'log' && !state.logMonth
+    && !target.closest('.heat-grid, .flags, .seg, .day-line, [role="tablist"]')) {
+    event.preventDefault();
+    moveLogDay(key === 'arrowleft' ? -1 : 1);
+  }
   else if (key === 'n') addNew();
   else if (key === '/') {
     event.preventDefault();
@@ -467,6 +495,7 @@ const MENU = [
   ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
   ['settings', 'vault', t('menu.settings')],
+  ['counts', 'tally', t('menu.counts')],
   ['export', 'download', t('menu.export')],
   ['import', 'upload', t('menu.import')],
   ['folder', 'folder', t('menu.folder')],
@@ -601,6 +630,8 @@ document.addEventListener('click', async (event) => {
         return openTrash();
       case 'settings':
         return openSettings();
+      case 'counts':
+        return openCounts();
       case 'categories':
         return openCategories();
       case 'refresh':
@@ -702,6 +733,7 @@ async function init() {
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();
   messagesSetup();
+  countsLetterSoon();
   // A shelf saved by a newer Shelfish is opened read-only (store.js): say so
   // until it's closed, so nobody thinks their changes are being kept.
   if ((await shelf.aboutGet()).readOnly) {

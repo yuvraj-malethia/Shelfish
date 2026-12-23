@@ -132,6 +132,23 @@ const check = (name, ok, detail = '') => {
   check('the off switch turns reports off', res.status === 503 && (await res.json()).error === 'off');
   delete env.REPORTS_OFF;
 
+  // A web page (the phone's web app) may send only from an address on the list.
+  const page = (method, origin, ip) => w.handle(new Request('https://reports.test/report', { method, headers: { 'Content-Type': 'application/json', Origin: origin, 'CF-Connecting-IP': ip }, ...(method === 'POST' ? { body: JSON.stringify(report({ title: 'From a page' })) } : {}) }), env, { fetch: fakeGitHub });
+  const allowed = (r) => r.headers.get('Access-Control-Allow-Origin');
+  res = await page('OPTIONS', 'https://phone.test', '9.9.9.1');
+  check('with no list, a web page is told no, as before', res.status === 404 && !allowed(res));
+  env.APP_ORIGINS = 'https://phone.test https://localhost';
+  res = await page('OPTIONS', 'https://phone.test', '9.9.9.1');
+  check('a page on the list may ask', res.status === 204 && allowed(res) === 'https://phone.test' && res.headers.get('Access-Control-Allow-Headers') === 'Content-Type');
+  res = await page('POST', 'https://phone.test', '9.9.9.1');
+  check('its message arrives and it can read the answer', res.status === 200 && allowed(res) === 'https://phone.test' && issues.at(-1).title === 'From a page');
+  for (let k = 0; k < 4; k += 1) await page('POST', 'https://phone.test', '9.9.9.1');
+  res = await page('POST', 'https://phone.test', '9.9.9.1');
+  check('the daily limit counts for pages too, and they can read it', res.status === 429 && allowed(res) === 'https://phone.test');
+  res = await page('OPTIONS', 'https://phone.test.evil.example', '9.9.9.2');
+  check('any other page is still told no', res.status === 404 && !allowed(res));
+  delete env.APP_ORIGINS;
+
   // 6. A wrong key gets nowhere.
   const { privateKey: other } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
   env.GITHUB_APP_KEY = other;

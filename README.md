@@ -61,8 +61,11 @@ or Google Drive, it offers to bring that shelf back.
 
 ## Why you can trust it
 
-- **Your shelf stays on your PC**: no account, no server, no tracking. It's
-  one folder, `%APPDATA%\Shelfish`, that you can export, back up or delete.
+- **Your shelf stays on your PC**: no account, no ads, and nothing you save is
+  ever sent to anyone. It's one folder, `%APPDATA%\Shelfish`, that you can
+  export, back up or delete. The only thing Shelfish sends by itself is a few
+  anonymous counts once a day, so its one developer knows what people use; you
+  can read that code, turn it off or delete it (see [Privacy](#privacy)).
 - **Open source** under the [GPL-3.0 license](LICENSE): every line is here to
   read. See [Privacy](#privacy) for exactly what goes out, and
   [SECURITY.md](SECURITY.md) for how it's locked down.
@@ -506,6 +509,30 @@ All in **Backups** (the ... menu).
 - **A new PC**: install Shelfish, and the welcome finds your shelf in OneDrive
   or a Google Drive folder and offers to restore it, or **Restore from Google
   Drive** signs in and brings back the newest copy there.
+- **Sync**: one shelf on all your computers (Windows and Linux, even two
+  systems on one PC). Sign in with Google on each, then turn on **Sync**. A
+  change goes up a few seconds after you make it and the others see it within
+  two minutes while they're open. Everything on your shelf syncs: items,
+  notes, characters, pictures, the Log, the Trash, categories, the Library's
+  look, your weekly goal, the hints you've seen. Each computer keeps its own
+  theme, language, window and backup folder. Shelves are merged item by item,
+  so working on two computers loses nothing: for the same field changed on
+  both, the newer change wins, and your page in a book never goes back
+  because of an older edit elsewhere. Deletions go to the other computers'
+  Trash (30 days to put back), and a sync that would move more than 10 things
+  to the Trash asks first. Your shelf as it was is kept as
+  `shelf.json.before-sync` before every change. A shelf from a newer
+  Shelfish is never changed: that computer is asked to update.
+- **Password lock** (optional, off at first): under Google Drive, **Lock with
+  a password** locks everything Shelfish keeps in your Drive (the synced
+  shelf, the daily copies, the pictures), so only your computers can read it,
+  not even Google. Each computer asks for the password once. You get a
+  **recovery code** once: keep it outside Shelfish. Forgot the password? Any
+  computer that is already unlocked can set a new one without the old one;
+  a new computer can use the recovery code. Without both, and with no
+  computer still unlocked, what's in Drive can't be opened by anyone (your
+  computers still have their own shelf). Standard methods only: PBKDF2-SHA256
+  (600,000 rounds) and AES-256-GCM ([`src/sync/lock.js`](src/sync/lock.js)).
 
 ## Small things worth knowing
 
@@ -655,12 +682,27 @@ version may come later.
 
 ## Privacy
 
-- No account, no tracking, no analytics. Your shelf is a file on your PC
-  (`%APPDATA%\Shelfish\shelf.json`).
+- No account and no ads. Your shelf is a file on your PC
+  (`%APPDATA%\Shelfish\shelf.json`), and nothing in it is ever sent to me.
+- **Anonymous counts** (on unless you turn them off; a letter says so the
+  first time): once a day Shelfish sends a random number made on your PC
+  (not linked to you), its version, Windows or Linux, how many times each
+  part was opened (Home, Books, Library, Shelf, Log, Add...) and roughly how
+  many things you saved (0, 1-10, 11-100, 100+). Never titles, links, notes,
+  pictures, files, your name, email, IP address or anything you typed. All
+  of it is one small file, [`src/counting/counting.js`](src/counting/counting.js),
+  which Shelfish runs in a closed box that can't read your shelf or files and
+  can only send those numbers to one address. In the ... menu, Anonymous
+  counts shows exactly what was sent, the code itself, and a switch. You can
+  also delete the file: Shelfish then sends nothing and remembers that you
+  deleted it. A changed file never runs. The service (`server/report`) keeps
+  one row per random number per day, for 90 days, and no addresses.
 - What goes out, and only when you use it: link previews and cover searches
   (the sites and Apple Books / AniList / Open Library are asked directly),
   the cloud folder you back up to, your
-  own Google Drive if you sign in (only files Shelfish made; see the
+  own Google Drive if you sign in, for backups and Sync (only files Shelfish
+  made, straight from your computer to your Drive, never through a server of
+  mine; lock them with a password and not even Google can read them; see the
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
   and GitHub for updates (every few hours, nothing about you is sent; Update
   now downloads the installer from GitHub).
@@ -850,9 +892,8 @@ ones I know about. If you find another, please
 - **The Windows installer isn't code-signed yet**, so Edge and Windows warn
   before it runs (see ["Run anyway"](#run-anyway-the-warnings-youll-see-and-why)).
 - **No Mac version and no phone app yet.**
-- **Two computers don't sync yet.** Windows and Linux on the same PC (or two
-  PCs) each keep their own shelf. You can move a shelf with a backup and
-  Restore. Sync is planned.
+- **Sync needs Google Drive.** OneDrive or a folder you choose isn't offered
+  for sync yet. Sync only runs while Shelfish is open.
 - **Ctrl+Alt+S only works while Shelfish is open**, and on Linux only on X11
   desktops (most Wayland desktops don't allow it).
 - **Update now is Windows only.** On Linux, download the new version the same

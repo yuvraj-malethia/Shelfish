@@ -39,6 +39,21 @@ start('manga-link', {
       return [/Found ch 293/.test(await note()), await note()];
     });
 
+    await step(null, 'M1: the chapter number is marked inside the Link box, lined up with the typed number', async () => {
+      const got = await js(`(() => {
+        const m = $('#ed-link-mirror mark'); const input = $('#editor-form [name=url]');
+        if (!m) return null;
+        const r = m.getBoundingClientRect(); const box = input.getBoundingClientRect();
+        // The marked text must sit where the input draws "293": measure with a canvas in the input's font.
+        const cs = getComputedStyle(input); const c = document.createElement('canvas').getContext('2d'); c.font = cs.font;
+        const before = input.value.slice(0, input.value.indexOf('293'));
+        const x = box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) + c.measureText(before).width - input.scrollLeft;
+        return { text: m.textContent, off: Math.abs(r.left - x), inside: r.top >= box.top && r.bottom <= box.bottom, bg: getComputedStyle(m).backgroundColor };
+      })()`);
+      await t.shot('m1-link-light');
+      return [!!got && got.text === '293' && got.off < 1.5 && got.inside && got.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(got)];
+    });
+
     await step(null, 'the page title loses the chapter and the site words', async () => {
       const ok = await until(`$('#editor-form [name=title]').value === 'Page haikyuu'`);
       return [ok, await field('title')];
@@ -116,6 +131,34 @@ start('manga-link', {
       await newFromLink('https://example.test/some-article-2026');
       await wait(900);
       return [!(await js('editor.item.kind')) && !(await js(`!!$('#ed-link-note') && !$('#ed-link-note').hidden`)), String(await js('editor.item.kind'))];
+    });
+
+    await step(null, 'a host number is never marked (w76.example... is not ch 76), and an ordinary link marks nothing', async () => {
+      const spots = await js(`[chapterSpot('https://w76.example.test/'), chapterSpot('https://ch12.example.test/comic/x-chapter-5/'), chapterSpot('example.test/read/chapter-12.5/')]`);
+      const none = await js(`!$('#ed-link-mirror mark')`);
+      return [spots[0] === null && JSON.stringify(spots[1]) === '[42,43]' && JSON.stringify(spots[2]) === '[26,30]' && none, JSON.stringify(spots) + ' ' + none];
+    });
+
+    await step(null, 'Add a book (opens as Book, pages) + a manga chapter link: it becomes a manga at that chapter', async () => {
+      await t.closeDialogs();
+      await js(`openEditor(null, { kind: 'book' }); 1`);
+      await until(`$('#editor').open`);
+      const before = `${await js('editor.item.kind')}/${await js('editor.item.unit')}`;
+      await click('#editor-form [name=url]');
+      await type('https://nopic.test/comic/tokyo-ghoul-chapter-57/');
+      const ok = await until(`$('#editor-form [name=at]')?.value === '57'`);
+      return [before === 'book/page' && ok && (await js('editor.item.kind')) === 'manga' && (await js('editor.item.unit')) === 'chapter', `${before} -> ${await js('editor.item.kind')}/${await js('editor.item.unit')} at ${await field('at')}`];
+    });
+
+    await step(null, 'Add a book where you picked Book yourself keeps it a book', async () => {
+      await t.closeDialogs();
+      await js(`openEditor(null, { kind: 'book' }); 1`);
+      await until(`$('#editor').open`);
+      await js(`editor.touched.add('kind'); 1`);
+      await click('#editor-form [name=url]');
+      await type('https://nopic.test/comic/some-novel-chapter-3/');
+      await wait(900);
+      return [(await js('editor.item.kind')) === 'book' && (await js('editor.item.unit')) === 'page', `${await js('editor.item.kind')}/${await js('editor.item.unit')}`];
     });
 
     await step('ed:link-chapter', 'a manga saved at 0 gets "Use ch 40 from the link", and it saves', async () => {

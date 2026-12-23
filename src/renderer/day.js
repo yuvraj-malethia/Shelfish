@@ -237,7 +237,12 @@ function dayView() {
       </span>
     </div>
     <div class="tabsheet day-sheet">
-      <div class="day-head"><h2 class="cond">${esc(day.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }) }))}</h2><span class="day-pills">${dayPills(rows)}</span></div>
+      <div class="day-head">
+        <span class="day-steps">
+          <button class="round-btn tiny" data-action="log-step" data-dir="-1" title="${esc(t('log.dayBefore'))}">${icon('caret-left')}</button>
+          <button class="round-btn tiny" data-action="log-step" data-dir="1" ${isToday ? 'disabled' : ''} title="${esc(t('log.dayAfter'))}">${icon('caret-right')}</button>
+        </span>
+        <h2 class="cond">${esc(day.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }) }))}</h2><span class="day-pills">${dayPills(rows)}</span></div>
       ${rows.length ? dayLine(rows) : empty}
     </div>
     ${state.logMonth ? monthPicker(day, today) : ''}
@@ -275,6 +280,16 @@ function setLogDay(key) {
   state.logMonth = null;
   state.logPile = null;
   render();
+}
+
+// One day back or on (3.4.0): the buttons by the date, and the left and right
+// arrow keys on the Log. The phone swipes the day sheet for this.
+function moveLogDay(dir) {
+  const day = shownDay();
+  day.setDate(day.getDate() + dir);
+  const today = startOfDay(new Date());
+  if (day > today) return;
+  setLogDay(dayKey(day));
 }
 
 function moveLogWeek(dir) {

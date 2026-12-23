@@ -14,7 +14,8 @@
     "keys": "Keyboard shortcuts",
     "dropHint": "Drop it to add it to your shelf",
     "more": "More",
-    "add": "Add (N)"
+    "add": "Add (N)",
+    "counts": "Anonymous counts"
   },
   "hints": {
     "ribbon": "Tap a ribbon to move your place on by one. Each step counts toward your week.",
@@ -61,6 +62,8 @@
     "recentlyOpened": "Recently opened",
     "today": "Today",
     "goToDate": "Go to a date",
+    "dayBefore": "Day before (Left arrow)",
+    "dayAfter": "Day after (Right arrow)",
     "weekBefore": "Week before",
     "weekAfter": "Week after",
     "monthBefore": "Month before",
@@ -131,7 +134,8 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "saved": "Saved.",
-    "no": "No"
+    "no": "No",
+    "ok": "OK"
   },
   "backups": {
     "title": "Backups",
@@ -166,7 +170,38 @@
     "signedIn": "Signed in. Your first copy is in {email}.",
     "uploaded": "Uploaded to Google Drive.",
     "signedOut": "Signed out of Google Drive. The copies already there stay in your Drive.",
-    "restored": "Restored {count} things from {day}."
+    "restored": "Restored {count} things from {day}.",
+    "lockOffLine": "Your copies in Drive aren't locked. Anyone who gets into your Google account, and Google itself, can read them.",
+    "lockStart": "Lock with a password",
+    "lockWhy": "Your shelf, backups and pictures in Drive are locked with this password, so only your devices can read them, not even Google. Each device asks for it once.",
+    "lockPassword": "Password",
+    "lockRepeat": "Same password again",
+    "lockGo": "Lock",
+    "lockSave": "Save the new password",
+    "lockShort": "Use at least 8 characters.",
+    "lockSame": "The two passwords are different.",
+    "lockWorking": "Locking your copies in Drive...",
+    "lockOn": "Locked with your password: only your devices can read your copies in Drive.",
+    "lockChange": "Change password",
+    "lockForgot": "Forgot it? Set a new one here: this PC already has your shelf, so the old password isn't needed. You get a new recovery code too.",
+    "lockRemove": "Remove the lock",
+    "lockRemoveAsk": "Remove the password lock?",
+    "lockRemoveDetail": "Your shelf, backups and pictures in Drive become readable again by anyone who gets into your Google account, and by Google.",
+    "lockRemoved": "The lock is removed.",
+    "lockNeeded": "Your copies in Drive are locked with a password. Enter it once on this PC, and it syncs and backs up again.",
+    "unlock": "Unlock",
+    "unlocking": "Unlocking...",
+    "useCode": "Use the recovery code",
+    "usePassword": "Use the password",
+    "codePlaceholder": "Recovery code",
+    "wrong": "That didn't unlock it. Check it and try again.",
+    "unlocked": "Unlocked. This PC syncs and backs up again.",
+    "codeTitle": "Your recovery code",
+    "codeWhy": "If you forget the password, this code unlocks your shelf on a new device. Keep it somewhere safe, outside Shelfish: on paper, or in a password manager. It is shown only now.",
+    "codeSaved": "I saved it",
+    "copy": "Copy",
+    "copied": "Copied",
+    "passwordChanged": "Password changed. Save the new recovery code too."
   },
   "import": {
     "sortTitle": "Sort your links",
@@ -320,7 +355,17 @@
     "pick": "Pick a day...",
     "remove": "Remove the day",
     "comesBack": "Comes back {day}: {title}",
-    "noLonger": "No longer put off: {title}"
+    "noLonger": "No longer put off: {title}",
+    "pickTitle": "Pick a day",
+    "manyBack": {
+      "one": "{count} thing comes back {day}",
+      "other": "{count} things come back {day}"
+    },
+    "manyNow": {
+      "one": "{count} thing is back now",
+      "other": "{count} things are back now"
+    },
+    "nothing": "Finished things, References and Not now don't need a day to come back."
   },
   "ago": {
     "justNow": "just now",
@@ -444,6 +489,8 @@
     "selectAll": "Select all {count}",
     "moveTo": "Move to",
     "status": "Status",
+    "later": "Later",
+    "laterTip": "Put them off until a day you pick: they leave Home until then",
     "deleteTip": "Move to the Trash (Delete)",
     "delete": "Delete",
     "stopTip": "Stop selecting (Esc)",
@@ -673,7 +720,8 @@
     "hideHidden": "Hide hidden categories",
     "showHidden": "Show hidden categories",
     "language": "Language: {name}",
-    "feedback": "Tell us what you think"
+    "feedback": "Tell us what you think",
+    "counts": "Anonymous counts"
   },
   "theme": {
     "system": "Auto",
@@ -831,7 +879,7 @@
     "unreachable": "Could not reach that page. You can still save it.",
     "found": "Found it.",
     "foundPut": "Found it. Put in {category}, going by the title.",
-    "linkChapterFound": "Found ch {n} in the link. The link moves with you as you read.",
+    "linkChapterFound": "Found ch {n}. This number moves as you read, so Read opens your next chapter.",
     "linkChapterUse": "Use ch {n} from the link",
     "linkNoChapter": "This link has no chapter number, so it can't keep your place. Paste the link of the chapter you're on.",
     "noTitle": "No title on that page. Add one yourself.",
@@ -901,7 +949,25 @@
     "puzzle": "puzzle",
     "brain": "brain",
     "atom": "atom",
-    "translate": "translate"
+    "translate": "translate",
+    "more": "More icons",
+    "search": "Search {count} icons",
+    "count": {
+      "one": "{count} icon",
+      "other": "{count} icons"
+    },
+    "none": "No icon has that name. Try another word, like guitar, plane or coffee.",
+    "groups": {
+      "popular": "Popular",
+      "hobbies": "Hobbies",
+      "nature": "Nature",
+      "travel": "Travel",
+      "health": "Health",
+      "people": "People",
+      "study": "Study & work",
+      "money": "Money & shopping",
+      "things": "Things"
+    }
   },
   "reading": {
     "inProgress": "In progress",
@@ -920,6 +986,11 @@
     "markFinished": "Mark as finished",
     "lastOne": "That was the last one.",
     "stepped": "{title}: {unit} {at}",
+    "rated": {
+      "one": "{title}: {count} star",
+      "other": "{title}: {count} stars"
+    },
+    "unrated": "{title}: no stars",
     "outOf": "{units} (out of {total})"
   },
   "look": {
@@ -1126,7 +1197,9 @@
     "driveAnswered": "Drive answered {status}",
     "offline": "No internet. Trying again within the hour.",
     "notBuilt": "This copy of Shelfish was built without Google sign-in.",
-    "noStay": "Google did not allow Shelfish to stay signed in. Try again."
+    "noStay": "Google did not allow Shelfish to stay signed in. Try again.",
+    "lockedHere": "Your copies in Google Drive are locked with a password. Open Backups (in the ... menu) and enter it there.",
+    "lockExists": "Your copies in Drive are already locked."
   },
   "trashPart": {
     "character": "A character",
@@ -1150,5 +1223,121 @@
   "language": {
     "name": "English",
     "auto": "Same as {system} ({name})"
+  },
+  "counts": {
+    "title": "Anonymous counts",
+    "letter": {
+      "p1": "Hi, I'm Yuvraj. I make Shelfish on my own, in my free time.",
+      "p2": "I can't see who uses it, so I don't know what to work on next. Once a day, Shelfish sends me a few numbers: which version you have, how many times you opened each part, and roughly how big your shelf is. That's all. I never see what's on your shelf.",
+      "p3": "If you'd rather not, turn it off. You can also read the code that does it, or delete it.",
+      "sign": "Thanks, Yuvraj"
+    },
+    "turnOff": "Turn it off",
+    "readCode": "Read the code",
+    "readAsIs": "Read the file as it is",
+    "why": "<b>Shelfish is made by one person.</b> These counts tell me how many people use it and which parts they really use, so I know what to make better.",
+    "switch": "Send anonymous counts",
+    "state": {
+      "on": "On.",
+      "off": "Off. Nothing is sent from this PC.",
+      "changed": "The counting file was changed, so Shelfish doesn't run it. Nothing is sent.",
+      "deleted": "The counting file is deleted. Shelfish can't send anything.",
+      "test": "This is Shelfish Test: it never counts or sends anything."
+    },
+    "lastSent": "Last sent {when}.",
+    "notYet": "Nothing sent yet: the first message goes the day after.",
+    "sentTitle": "What is sent",
+    "sends": {
+      "id": "A random number made on this PC",
+      "version": "Shelfish's version, and Windows or Linux",
+      "parts": "How many times each part was opened",
+      "size": "Roughly how many things you saved"
+    },
+    "neverTitle": "What is never sent",
+    "never": {
+      "things": "Titles, links, notes, pictures, files",
+      "you": "Your name, email or IP address",
+      "typed": "What you searched or typed"
+    },
+    "seeSent": "See what was sent",
+    "seeSentLast": "See what was sent last",
+    "showFile": "Show the file",
+    "restoreNow": "Put the official file back now",
+    "putBack": "Put the file back",
+    "onGithub": "Read the code on GitHub",
+    "small": {
+      "on": "Don't want even this? Turn it off, or delete the file counting.js in the folder that Show the file opens. Shelfish can't send anything without it.",
+      "off": "Your random number was erased from this PC. Counts sent before you turned it off stay with me; they're anonymous and can't be traced back to you.",
+      "changed": "Shelfish only runs the exact official file for this version. The next update puts the official file back, and counting starts again then. You can also put it back now.",
+      "deleted": "Shelfish remembers you deleted it: updates won't bring it back. If you ever change your mind, the button below puts the official file back and turns counting on."
+    },
+    "sentHead": "What was sent",
+    "nothingSent": "Nothing has been sent from this PC yet. The first message goes the day after you start using Shelfish with counting on.",
+    "when": "When",
+    "yourNumber": "Your random number",
+    "numberNote": "(made on this PC, not linked to you)",
+    "version": "Version",
+    "versionOn": "Shelfish {version} on {system}",
+    "shelfSize": "Shelf size",
+    "size": {
+      "none": "No things yet",
+      "few": "1 to 10 things",
+      "some": "11 to 100 things",
+      "many": "More than 100 things"
+    },
+    "used": "Opened",
+    "usedPart": "{part} {count}",
+    "usedNone": "Nothing opened",
+    "sentTo": "Sent to {host}, and nowhere else. Your IP address isn't saved.",
+    "parts": {
+      "home": "Home",
+      "books": "Books",
+      "library": "Library",
+      "gallery": "Gallery",
+      "shelf": "Shelf",
+      "log": "Log",
+      "book": "Book page",
+      "add": "Add",
+      "edit": "Edit",
+      "search": "Search",
+      "import": "Import bookmarks",
+      "backups": "Backups"
+    },
+    "codeHead": "The counting code",
+    "codeIntro": "This is all the code that counts. Read it yourself, or copy it and ask any AI: \"What does this send, and where?\" It's also on GitHub for every version.",
+    "codeChanged": "This is the file as it is now. It isn't the official one, so Shelfish doesn't run it.",
+    "codeDeleted": "The file is deleted from this PC; this is the official one for this version.",
+    "openGithub": "Open on GitHub",
+    "copy": "Copy the code",
+    "copied": "Copied",
+    "restored": "The official counting file is back, and counting is on.",
+    "offToast": "Counting is off. Nothing is sent from this PC."
+  },
+  "sync": {
+    "title": "Sync",
+    "switch": "Sync this PC",
+    "needsGoogle": "Keep one shelf on all your devices. Sign in with Google above first: sync goes through your own Google Drive.",
+    "off": "Off. Turn it on to keep one shelf on all your devices.",
+    "onFirst": "On.",
+    "onSince": "On. Last synced {when}.",
+    "syncing": "Syncing...",
+    "now": "Sync now",
+    "done": "Synced.",
+    "turnedOn": "Sync is on. Turn it on on your other devices too.",
+    "what": "Everything on your shelf syncs: books, links, notes, pictures, the Log, the Trash, your categories, the Library's look and your goal. Each device keeps its own theme, language, window and backup folder. A copy of this shelf is kept before every change.",
+    "failed": "Couldn't sync: {error}",
+    "error": {
+      "offline": "Offline. It syncs again when you're back online.",
+      "newer": "Another device has a newer Shelfish. Update Shelfish on this PC to keep syncing.",
+      "stopped": "Sync stopped here, because it would have moved many things to the Trash. Turn it on again to look once more.",
+      "locked": "Your shelf in Drive is locked with a password. Unlock it under Google Drive above."
+    },
+    "manyAsk": {
+      "one": "This sync would move {count} thing to the Trash.",
+      "other": "This sync would move {count} things to the Trash."
+    },
+    "manyDetail": "They were deleted on another device. They stay in the Trash for 30 days, so they can be put back. Stop here if this looks wrong.",
+    "goAhead": "Go ahead",
+    "stopHere": "Stop syncing"
   }
 }

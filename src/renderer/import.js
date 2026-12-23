@@ -17,6 +17,7 @@ const imp = { step: 'source', browsers: [], entries: [], folders: [], queue: [],
   folder: null, plan: new Map(), chosen: new Set(), ticked: new Set(), lastTick: null };
 
 async function openImport() {
+  countUse('import');
   Object.assign(imp, { step: 'source', entries: [], folders: [], queue: [], skipped: new Set(), from: '', folder: null });
   imp.browsers = await shelf.browserBookmarks();
   drawImport();

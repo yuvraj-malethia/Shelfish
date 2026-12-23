@@ -103,11 +103,15 @@ start('full-home', {
       await key('l');
       return until(`document.querySelectorAll('.popover [data-i]').length >= 3`);
     });
-    await step('pop:later-pick', '"Pick a day..." opens Edit at the date', async () => {
+    await step('pop:later-pick', '"Pick a day..." opens the app\'s own calendar (3.4.0), and a day picked there puts it off', async () => {
       await pick('Pick a day');
-      const ok = await until(`$('#editor').open && document.activeElement && document.activeElement.name === 'later'`);
-      await t.closeDialogs();
-      return ok;
+      const opened = await until(`!!document.querySelector('.day-pick') && !$('#editor').open`);
+      const day = await js(`(() => { const d = new Date(); d.setDate(d.getDate() + 2); return dayKey(d); })()`);
+      if (!(await js(`!!document.querySelector('.day-pick [data-pick-day="${day}"]')`))) await click('.day-pick [data-pick-month="1"]');
+      await click(`.day-pick [data-pick-day="${day}"]`);
+      const ok = await savedSoon((d) => d.items.find((i) => i.id === 'h-link').later === day);
+      await js(`(async () => { await updateItem('h-link', { later: '' }); refresh(); })()`);
+      return [opened && ok, day];
     });
     // A card whose day has come is dealt first, and its hourglass offers "Remove the day".
     await js(`(async () => { await updateItem('h-link', { later: dayKey(new Date()) }); })()`);
