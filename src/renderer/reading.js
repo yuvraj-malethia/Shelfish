@@ -189,26 +189,16 @@ function librarySort() {
 const EARLIER = 'Earlier'; // text-ok
 
 function finishedYear(item) {
-  if (item.doneYear > 0) return item.doneYear;
-  if (item.doneYear === -1 || !item.doneAt) return EARLIER;
-  return new Date(item.doneAt).getFullYear();
+  const year = ShelfRules.finishedYear(item);
+  return year === -1 ? EARLIER : year;
 }
 
 // "The Housemaid" sorts under H.
-const sortTitle = (item) => item.title.replace(/^(the|a|an)\s+/i, '');
+const sortTitle = (item) => ShelfRules.sortTitle(item);
 
+// The orders themselves are in rules.js, shared with the phone.
 function sortLibrary(list, sort) {
-  const byTitle = (a, b) => sortTitle(a).localeCompare(sortTitle(b));
-  const year = (item) => { if (item.status !== 'done') return -1; const y = finishedYear(item); return y === EARLIER ? 0 : y; }; // unfinished last
-  const compare = {
-    mine: byLibraryOrder,
-    size: (a, b) => bookBox(b).h - bookBox(a).h || bookBox(b).w - bookBox(a).w || byTitle(a, b),
-    title: byTitle,
-    author: (a, b) => (a.author ? 0 : 1) - (b.author ? 0 : 1) || (a.author || '').localeCompare(b.author || '') || byTitle(a, b),
-    rating: (a, b) => (b.rating || 0) - (a.rating || 0) || byTitle(a, b),
-    finished: (a, b) => year(b) - year(a) || byDoneDate(a, b),
-  }[sort];
-  return [...list].sort(compare);
+  return ShelfRules.sortLibrary(list, sort, { boxOf: bookBox });
 }
 
 // Which books the Library shows. It holds every book: finished, being read,
@@ -296,7 +286,7 @@ function libraryView(items) {
 
 // Books you dragged keep their place; new ones (0) come first, latest finished first.
 function byLibraryOrder(a, b) {
-  return (a.libraryOrder || 0) - (b.libraryOrder || 0) || byDoneDate(a, b);
+  return ShelfRules.byLibraryOrder(a, b);
 }
 
 // A finished book standing face-out on its piece of shelf, its label
@@ -320,7 +310,10 @@ function bookTip(item, draggable) {
 
 // The line under a face-out book: its stars, or where it stands.
 function libraryLabel(item) {
-  if (item.status === 'done') return item.rating ? stars(item.rating) : `<span class="muted">${t('library.rateIt')}</span>`;
+  // "Rate it" opens the stars right there (like the phone). It's a span with a
+  // button's role: the book itself is already a button.
+  if (item.status === 'done') return item.rating ? stars(item.rating)
+    : `<span class="lib-rate" role="button" tabindex="0" data-action="lib-rate" data-id="${esc(item.id)}">${icon('star')}${t('library.rateIt')}</span>`;
   if (item.status === 'doing') return `<span class="muted">${t('library.readingAt', { place: esc(placeText(item)) })}</span>`;
   if (item.status === 'owned') return `<span class="muted">${item.at ? t('library.notNowAt', { place: esc(placeText(item)) }) : t('library.notNow')}</span>`;
   return `<span class="muted">${t('library.upNext')}</span>`;
@@ -513,6 +506,12 @@ function ratingPicker(item) {
   return `${out}</div>`;
 }
 
+// The Library's "Rate it": five choices, from 5 stars down.
+function openLibraryRate(anchor, id) {
+  const choices = [5, 4, 3, 2, 1].map((n) => ({ value: n, label: t('step.outOf5', { n }), icon: 'star' }));
+  openPopover(anchor, choices, ({ value }) => rateItem(id, value));
+}
+
 async function rateItem(id, rating) {
   const item = findItem(id);
   const before = item.rating || 0;
@@ -527,12 +526,7 @@ async function rateItem(id, rating) {
 // A link with your chapter in it ("...chapter-216/") follows you as you read:
 // store.saveItem swaps the number when you move. This says whether it will.
 function linkFollows(item) {
-  try {
-    const u = new URL(item.url);
-    return item.at > 0 && [...(u.pathname + u.search + u.hash).matchAll(/\d+(?:\.\d+)?/g)].some((m) => Number(m[0]) === item.at);
-  } catch {
-    return false;
-  }
+  return ShelfRules.linkFollows(item);
 }
 
 // Is `url` this book's or manga's link at another chapter? The saved link
@@ -540,20 +534,7 @@ function linkFollows(item) {
 // no longer matches it letter for letter. Only the number that is your place
 // may differ; the site and the rest of the address must be the same.
 function sameSeriesLink(item, url) {
-  if (!item.kind || !item.url || !url || !linkFollows(item)) return false;
-  try {
-    const u = new URL(item.url);
-    const tail = u.pathname + u.search + u.hash;
-    let last = null;
-    for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === item.at) last = m;
-    if (!last) return false;
-    const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const head = u.href.slice(0, u.href.length - tail.length);
-    const pattern = new RegExp(`^${escape(head + tail.slice(0, last.index))}\\d+(?:\\.\\d+)?${escape(tail.slice(last.index + last[0].length))}$`, 'i');
-    return pattern.test(new URL(url).href);
-  } catch {
-    return false;
-  }
+  return ShelfRules.sameSeriesLink(item, url);
 }
 
 function readLabel(item) {
@@ -811,33 +792,7 @@ async function saveLibraryOrder(shownIds) {
 // One per line, e.g. "Berserk - 120", "Vagabond ch 180 / 327", "Atomic Habits p. 45".
 // The last number is where you are; "/ 327" or "of 327" is the total.
 function parseReadingLine(line) {
-  let text = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
-  if (!text) return null;
-  let at = 0;
-  let total = 0;
-  let unit = '';
-  const withTotal = text.match(/(\d+(?:\.\d+)?)\s*(?:\/|of)\s*(\d+)\s*$/i);
-  const last = text.match(/(\d+(?:\.\d+)?)\s*$/);
-  if (withTotal) {
-    at = Number(withTotal[1]);
-    total = Number(withTotal[2]);
-    text = text.slice(0, withTotal.index);
-  } else if (last && last.index > 0) {
-    at = Number(last[1]);
-    text = text.slice(0, last.index);
-  }
-  const unitWord = text.match(/\b(pages?|p\.?|chapters?|chap\.?|ch\.?|volumes?|vol\.?)\s*$/i);
-  if (unitWord) {
-    const word = unitWord[1].toLowerCase();
-    unit = word.startsWith('p') ? 'page' : word.startsWith('v') ? 'volume' : 'chapter';
-    text = text.slice(0, unitWord.index);
-  }
-  text = text.replace(/\s*(?:vol\.?|volume)\s*\d+\s*$/i, ''); // "Vagabond vol 20 ch 180" -> "Vagabond"
-  const full = text.replace(/[\s\-–—:|,.]+$/, '').trim();
-  // "Animal Farm — George Orwell": the part after a spaced dash is the author.
-  const byline = full.match(/^(.+?)\s+[—–-]\s+(\D+)$/);
-  const title = byline ? byline[1].trim() : full;
-  return title ? { title, author: byline ? byline[2].trim() : '', at, total, unit } : null;
+  return ShelfRules.parseReadingLine(line);
 }
 
 // The example in the box is the input format, which parseReadingLine reads in English (ch, p., vol).

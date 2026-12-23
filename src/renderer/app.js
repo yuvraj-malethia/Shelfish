@@ -161,9 +161,21 @@ async function updateItem(id, changes) {
 }
 
 async function markDone(id) {
+  const was = findItem(id);
+  const before = { status: was.status, at: was.at, later: was.later || '' };
   const saved = await updateItem(id, { status: 'done' });
   await syncLog();
-  toast(t('app.done', { title: saved.title }), { label: t('app.rateIt'), run: () => openEditor(findItem(id)) });
+  // Undo puts back exactly what Done changed (store.undoDone), like the phone.
+  toast(t('app.done', { title: saved.title }), [
+    { label: t('common.undo'), run: async () => {
+      const back = await shelf.undoDone(id, before);
+      if (back) upsertItem(back);
+      await syncLog();
+      if (back && state.view === 'home') { setCurrent(back); render(); } // it comes back on Home's big card
+      else refresh();
+    } },
+    { label: t('app.rateIt'), run: () => openEditor(findItem(id)) },
+  ]);
   if (state.view === 'home' && id === state.current) drawNext();
   else refresh();
 }
@@ -297,6 +309,7 @@ document.addEventListener('click', (event) => {
     case 'log-pile': return openLogPile(el.dataset.pile);
     case 'set-at': return editProgressInline(el);
     case 'rate': return rateItem(id, Number(el.dataset.rating));
+    case 'lib-rate': return openLibraryRate(el, id);
     case 'add-link': return addReadingLink(id);
     case 'bulk': return openBulk();
     case 'change-cover': return changeCover(id);
@@ -336,6 +349,7 @@ document.addEventListener('click', (event) => {
       for (const btn of el.parentElement.children) btn.classList.toggle('on', btn === el);
       return shelf.setTheme(el.dataset.theme);
     case 'cat-filter':
+      delete state.filter.beforeSearch; // a tab picked while searching stays picked
       showCategory(el.dataset.tab || el.dataset.cat);
       if (state.view !== 'shelf') return go('shelf');
       fillShelf();
@@ -345,6 +359,7 @@ document.addEventListener('click', (event) => {
       state.filter.statusBy[state.filter.category] = el.dataset.status;
       return fillShelf();
     case 'clear-search':
+      searchChanged(state.filter.query.trim(), '');
       state.filter.query = '';
       return render();
     case 'clear-reading-search':
@@ -356,9 +371,22 @@ document.addEventListener('click', (event) => {
   }
 });
 
+// A finished book's one line on its page, saved when you leave the box or
+// press Enter (like the phone), with Undo.
+document.addEventListener('change', async (event) => {
+  if (event.target.id !== 'bp-take') return;
+  const id = event.target.dataset.id;
+  const before = findItem(id).takeaway || '';
+  const text = event.target.value.trim();
+  if (text === before) return;
+  const saved = await updateItem(id, { takeaway: text });
+  toast(t('book.takeawaySaved', { title: saved.title }), { label: t('common.undo'), run: async () => { await updateItem(id, { takeaway: before }); render(); } });
+});
+
 document.addEventListener('input', (event) => {
   if (event.target.id === 'search') {
     if (!state.filter.query && event.target.value) countUse('search');
+    searchChanged(state.filter.query.trim(), event.target.value.trim());
     state.filter.query = event.target.value;
     fillShelf();
   }

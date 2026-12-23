@@ -64,6 +64,8 @@ function renderBook(root) {
             ${ribbon(item, 'big')}
           </div>
           ${bookControls(item)}
+          ${item.status === 'done' ? `<label class="field bp-take"><span>${t('editor.takeaway')}</span>
+            <input id="bp-take" data-id="${id}" value="${esc(item.takeaway)}" placeholder="${t('editor.takeawayHint')}" maxlength="300" spellcheck="true"></label>` : ''}
           ${readButton(item)}
           <button class="pill-btn small flat bp-look-btn" data-action="bp-look" title="${t('book.lookTip')}">${icon('palette')}${t('book.look')}</button>
         </aside>
@@ -344,15 +346,14 @@ function galleryTab(item) {
       : emptyTab(t('book.noPictures'))}`;
 }
 
-// The chapter (or page) number in "ch 162", "p. 40"; none sorts last.
+// The chapter a picture is from: after "ch", else the first number, none last (rules.js).
 function chapterOf(where) {
-  const m = String(where || '').match(/\d+(?:\.\d+)?/);
-  return m ? Number(m[0]) : Infinity;
+  return ShelfRules.chapterOf(where);
 }
 
 // A book's pictures in chapter order (same chapter: the order you saved them).
 function panelsOf(item) {
-  return item.notes.filter((n) => n.photo).sort((a, b) => chapterOf(a.where) - chapterOf(b.where) || a.at.localeCompare(b.at));
+  return ShelfRules.panelsOf(item);
 }
 
 // Pictures (already in chapter order) cut into one group per chapter.

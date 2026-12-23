@@ -54,12 +54,18 @@ function renderShelf(root) {
 function fillShelf() {
   const body = $('#shelf-body');
   if (!body) return;
-  const { category, status } = state.filter;
   const query = state.filter.query.trim();
+  // Searching looks everywhere: every category and every status (Done, Not now
+  // too), each result in its category's drawer with its status chip. The tab
+  // and filter you had come back when the search box is cleared.
+  const searching = Boolean(query);
+  const category = state.filter.category; // a search starts on All (searchStarted); a tab picked then narrows it
+  const status = searching ? 'all' : state.filter.status;
   const cats = visibleCategories();
   const pool = state.data.items.filter((item) => visible(item) && matchesStatus(item, status) && matchesQuery(item));
-  // One pass over everything for all the tab numbers (each category on its own default filter).
-  const defaults = Object.fromEntries(['all', ...cats.map((c) => c.id)].map((id) => [id, defaultStatus(id)]));
+  // One pass over everything for all the tab numbers (each category on its own
+  // default filter; while searching, every match).
+  const defaults = Object.fromEntries(['all', ...cats.map((c) => c.id)].map((id) => [id, searching ? 'all' : defaultStatus(id)]));
   const counts = Object.fromEntries(Object.keys(defaults).map((id) => [id, 0]));
   for (const item of state.data.items) {
     if (!visible(item) || !matchesQuery(item)) continue;
@@ -99,6 +105,7 @@ function fillShelf() {
   markOverflow();
   $('#status-seg').innerHTML = STATUS_FILTERS.map(([value, label]) =>
     `<button class="${status === value ? 'on' : ''}" data-action="status-filter" data-status="${value}">${label}</button>`).join('');
+  $('#status-seg').hidden = searching; // a search looks at every status
   const toSort = waitingToSort().length;
   $('#sort-links').hidden = !toSort;
   $('#sort-links span').textContent = t('shelf.sortN', { count: toSort });
@@ -290,8 +297,8 @@ function listRow(item) {
 // Wraps the searched words in <mark> inside titles and site names.
 function highlight(html) {
   const query = state.filter.query.trim().toLowerCase();
-  if (!query || query.startsWith('#')) return html;
-  const words = query.split(/\s+/).filter((w) => w.length > 1).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!query) return html;
+  const words = query.split(/\s+/).filter((w) => w.length > 1 && !w.startsWith('#')).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (!words.length) return html;
   const re = new RegExp(`(${words.join('|')})`, 'gi');
   return html.replace(/(<(h3|b|small)[^>]*>)([^<]*)(<\/\2>)/g, (m, open, tag, text, close) => open + text.replace(re, '<mark>$1</mark>') + close);
@@ -307,34 +314,39 @@ function setShelfView(categoryId, view) {
   fillShelf();
 }
 
+// A search starts on All, so it finds things in every category; clearing it
+// brings back the tab you were on (unless you picked another while searching).
+function searchChanged(before, now) {
+  if (!before && now) {
+    state.filter.beforeSearch = state.filter.category;
+    state.filter.category = 'all';
+  } else if (before && !now && state.filter.beforeSearch !== undefined) {
+    const back = state.filter.beforeSearch;
+    delete state.filter.beforeSearch;
+    if (back === 'all' || state.data.categories.some((c) => c.id === back)) showCategory(back);
+  }
+}
+
 // Switches the Shelf to a category (or 'all') with that category's own filter.
 function showCategory(id) {
   state.filter.category = id;
   state.filter.status = state.filter.statusBy[id] || defaultStatus(id);
 }
 
-// Not done, unless everything in the category is a Reference (e.g. coding docs).
+// Not done while anything is to do; otherwise what's there: References,
+// then Done, then All (rules.js, shared with the phone).
 function defaultStatus(id) {
-  const items = state.data.items.filter((item) => id === 'all' || item.category === id);
-  return items.length && items.every((item) => item.status === 'ref' || item.status === 'done') && items.some((item) => item.status === 'ref')
-    ? 'ref' : 'active';
+  return ShelfRules.defaultStatus(state.data.items.filter((item) => id === 'all' || item.category === id));
 }
 
 function matchesStatus(item, status) {
-  if (status === 'all') return true;
-  if (status === 'active') return item.status === 'want' || item.status === 'doing'; // References are kept, not to do
-  return item.status === status;
+  return ShelfRules.matchesStatus(item, status);
 }
 
+// Every word must match: "#maps" a tag, a plain word anything (rules.js).
 function matchesQuery(item) {
-  const query = state.filter.query.trim().toLowerCase();
-  if (!query) return true;
-  if (query.startsWith('#')) {
-    const tag = query.slice(1);
-    return item.tags.some((t) => t.startsWith(tag));
-  }
-  const haystack = searchText(item);
-  return query.split(/\s+/).every((word) => haystack.includes(word));
+  const query = state.filter.query.trim();
+  return !query || ShelfRules.matchesWords(item, query, searchText(item));
 }
 
 // The words search looks in, kept per item until it changes (a saved item
@@ -353,10 +365,7 @@ function searchText(item) {
 // Cards you dragged keep their place; new ones (0) come first. Otherwise
 // things in progress first, then newest first.
 function byShelfOrder(a, b) {
-  const order = (a.shelfOrder || 0) - (b.shelfOrder || 0);
-  if (order) return order;
-  if ((a.status === 'doing') !== (b.status === 'doing')) return a.status === 'doing' ? -1 : 1;
-  return b.createdAt.localeCompare(a.createdAt);
+  return ShelfRules.byShelfOrder(a, b);
 }
 
 // A drawer shows only its first few cards: dragging among them moves them to
@@ -370,7 +379,7 @@ function mergeShelfOrder(categoryId, ids) {
 }
 
 function byDoneDate(a, b) {
-  return (b.doneAt || '').localeCompare(a.doneAt || '');
+  return ShelfRules.byDoneDate(a, b);
 }
 
 function emptyShelf() {

@@ -821,6 +821,9 @@ function registerHandlers() {
     return item;
   });
 
+  // Undo right after Done (before = { status, at, later } from just before it).
+  handle('item:undo-done', (_e, id, before) => store.undoDone(String(id), before && typeof before === 'object' ? before : {}));
+
   // A cover's colour without saving anything (Edit shows it as soon as you pick a cover).
   handle('covers:color', async (_e, image) => {
     const bytes = await coverBytes(String(image || ''));

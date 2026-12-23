@@ -160,7 +160,7 @@ function editorHtml() {
               ${seg('time', Object.entries(TIME_LABELS).map(([value, label]) => [value, `${icon(value)}${label}`]))}</div>
             <div class="field prop only-todo"><span>${t('editor.comeBack')}</span>
               <div class="later-row">
-                ${seg('later', [['', t('editor.anyTime')], ...laterChoices().filter(([, , id]) => id !== 'days3').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
+                ${seg('later', [['', t('editor.anyTime')], ...laterChoices().map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
                 <input name="later" type="hidden" value="${esc(it.later)}">
                 <button type="button" class="pill-btn small later-day" data-ed="later-day" title="${t('editor.pickDay')}">${laterDayLabel(it.later)}</button>
               </div></div>
@@ -409,7 +409,7 @@ function askNewCategory(button) {
 // "Come back to it": the chips are the usual days; the button picks any other
 // one and then shows it.
 function laterDayLabel(day) {
-  const chip = laterChoices().some(([, d, id]) => d === day && id !== 'days3');
+  const chip = laterChoices().some(([, d]) => d === day);
   return `${icon('log')}<span>${day && !chip ? esc(shortDate(day)) : t('later.pick')}</span>`;
 }
 
@@ -418,7 +418,7 @@ function drawLaterDay() {
   if (!button) return;
   const day = editor.item.later;
   button.innerHTML = laterDayLabel(day);
-  button.classList.toggle('on', Boolean(day) && !laterChoices().some(([, d, id]) => d === day && id !== 'days3'));
+  button.classList.toggle('on', Boolean(day) && !laterChoices().some(([, d]) => d === day));
 }
 
 function setDraftField(field, value) {

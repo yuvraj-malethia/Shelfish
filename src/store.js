@@ -10,6 +10,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, VERSION: FORMAT } = require('./seed');
 const { t } = require('./renderer/i18n.js');
+const rules = require('./renderer/rules.js'); // the rules every app shares
 const { SHARED_SETTINGS, logKey } = require('./sync/merge.js');
 
 // Fields the UI is allowed to set on an item. Everything else (dates, counts)
@@ -299,13 +300,16 @@ function openStore(dir, { appVersion = '' } = {}) {
     addNote(itemId, input) {
       const item = find(itemId);
       const text = String(input.text || '').trim().slice(0, 5000);
-      if (!item || (!text && !input.photo)) return null;
+      const kind = NOTE_KINDS.includes(input.kind) ? input.kind : 'note';
+      const where = String(input.where || '').trim().slice(0, 60);
+      // A favourite chapter can be just the chapter ("ch 120"), like on the phone.
+      if (!item || (!text && !input.photo && !(kind === 'favorite' && where))) return null;
       item.notes.push({
         id: crypto.randomUUID(),
         at: new Date().toISOString(),
-        kind: NOTE_KINDS.includes(input.kind) ? input.kind : 'note',
+        kind,
         text,
-        where: String(input.where || '').trim().slice(0, 60),
+        where,
         photo: input.photo ? path.basename(String(input.photo)) : '',
       });
       touch(item);
@@ -453,6 +457,35 @@ function openStore(dir, { appVersion = '' } = {}) {
         item.doneAt = null;
       }
       if (isNew && !input.createdAt) addLog('add', item.id);
+      save();
+      return item;
+    },
+
+    // Undo right after Done: everything Done changed goes back (status, your
+    // place and the link that followed it, the Later day) and the Log forgets
+    // it, so a mis-click leaves no trace: no finish, no pages read.
+    // `before` = { status, at, later } as they were just before Done.
+    undoDone(itemId, before = {}) {
+      const item = find(itemId);
+      if (!item || item.status !== 'done') return null;
+      const status = STATUSES.includes(before.status) && before.status !== 'done' ? before.status : 'want';
+      const at = Number.isFinite(Number(before.at)) ? Number(before.at) : item.at;
+      const atDone = item.at;
+      batching = true;
+      try {
+        this.saveItem({ id: item.id, status, ...(item.kind ? { at } : {}), later: String(before.later || '') });
+      } finally {
+        batching = false;
+      }
+      // The place filled to the end by Done (+) and moved back now (-) cancel
+      // out: both Log lines go (saveItem has just written the second one last).
+      const back = data.log.length - 1;
+      if (item.kind && item.at !== atDone && back >= 0 && data.log[back].type === 'progress' && data.log[back].itemId === item.id) {
+        const fill = data.log.findLastIndex((e, i) => i < back && e.type === 'progress' && e.itemId === item.id);
+        if (fill >= 0 && data.log[fill].delta === -data.log[back].delta) {
+          for (const i of [back, fill]) forget(`log:${logKey(data.log.splice(i, 1)[0])}`);
+        }
+      }
       save();
       return item;
     },
@@ -713,18 +746,7 @@ function normalise(raw) {
 // The site's name is left alone (w76.onepiece-... must not become w77). Returns
 // '' when the number isn't in the link, so the link stays as it was.
 function followChapter(url, from, to) {
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    return '';
-  }
-  const tail = u.pathname + u.search + u.hash;
-  let last = null;
-  for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === from) last = m;
-  if (!last) return '';
-  const start = u.href.length - tail.length;
-  return u.href.slice(0, start) + tail.slice(0, last.index) + String(to) + tail.slice(last.index + last[0].length);
+  return rules.followChapter(url, from, to);
 }
 
 // A category colour: one of the named colours, or any #rrggbb from the picker.
@@ -764,12 +786,11 @@ function clean(fields) {
   }
   if ('file' in out) out.file = out.file ? path.basename(String(out.file)) : '';
   if ('tags' in out) {
-    const list = Array.isArray(out.tags) ? out.tags : String(out.tags || '').split(',');
-    out.tags = [...new Set(list.map((t) => String(t).trim().toLowerCase()).filter(Boolean))];
+    out.tags = rules.cleanTags(out.tags); // lower case, no leading #, no repeats
   }
   if ('status' in out && !STATUSES.includes(out.status)) out.status = 'want';
   if ('time' in out && !['quick', 'medium', 'long'].includes(out.time)) out.time = 'quick';
-  if ('rating' in out) out.rating = Math.max(0, Math.min(5, Number(out.rating) || 0));
+  if ('rating' in out) out.rating = rules.cleanRating(out.rating); // whole stars, 0-5
   if ('inbox' in out) out.inbox = Boolean(out.inbox);
   if ('ongoing' in out) out.ongoing = out.ongoing === true; // the cover search knows the series is still coming out
   if ('kind' in out && !KINDS.includes(out.kind)) out.kind = '';

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('shelf', {
   words: ipcRenderer.sendSync('i18n:words'),
   getData: call('data:get'),
   saveItem: call('item:save'),
+  undoDone: call('item:undo-done'),
   deleteItems: call('items:delete'),
   restoreItems: call('items:restore'),
   getTrash: call('trash:get'),

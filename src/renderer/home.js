@@ -26,10 +26,9 @@ function findItem(id) {
 // progress, Home doesn't deal them (Keep going has your books then). Things
 // put off with Later stay away until their day, and then come, even from a
 // category that's off Home (you asked for them back).
+// (The rules are in rules.js, shared with the phone.)
 function homeItems() {
-  const reading = readingSomething();
-  return state.data.items.filter((item) => !['done', 'ref', 'owned'].includes(item.status) && !item.toSort && (onHome(item) || (isDue(item) && visible(item)))
-    && !(reading && item.kind && item.status === 'want') && !isParked(item));
+  return ShelfRules.homeItems(state.data.items, { onHome, visible });
 }
 
 function readingSomething() {
@@ -37,35 +36,17 @@ function readingSomething() {
 }
 
 function fitsTime(item) {
-  if (state.time === 'any' || state.time === 'long') return true;
-  if (state.time === 'medium') return item.time !== 'long';
-  return item.time === 'quick';
+  return ShelfRules.fitsTime(item, state.time);
 }
 
 // Older and never-opened things weigh more, so they surface instead of sinking.
 function weight(item) {
-  let w = 1 + Math.min(daysSince(item.openedAt || item.createdAt) / 7, 4);
-  if (!item.openedAt) w += 2;
-  if (item.status === 'doing') w += 1.5;
-  if (state.time !== 'any' && item.time === state.time) w *= 2;
-  return w;
+  return ShelfRules.weight(item, state.time);
 }
 
+// What's due comes first, then a draw weighted by weight() (rules.js pickNext).
 function pickNext() {
-  const pool = homeItems().filter(fitsTime);
-  if (!pool.length) return null;
-  const fresh = pool.filter((item) => !state.recent.includes(item.id));
-  const choices = fresh.length ? fresh : pool.filter((item) => item.id !== state.current);
-  const list = choices.length ? choices : pool;
-  // What you saved for today (or a day already past) comes first, oldest day first.
-  const due = list.filter(isDue).sort((a, b) => a.later.localeCompare(b.later));
-  if (due.length) return due[0];
-  let roll = Math.random() * list.reduce((sum, item) => sum + weight(item), 0);
-  for (const item of list) {
-    roll -= weight(item);
-    if (roll <= 0) return item;
-  }
-  return list[list.length - 1];
+  return ShelfRules.pickNext(homeItems().filter(fitsTime), { recent: state.recent, current: state.current, time: state.time });
 }
 
 function setCurrent(item) {
@@ -163,8 +144,8 @@ function timeTile([value, label]) {
 function primaryAction(item) {
   const id = esc(item.id);
   if (item.kind && item.url) {
-    const next = item.status === 'want' ? 1 : item.at + (item.total && item.at >= item.total ? 0 : 1);
-    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="${t('home.openEnter')}">${icon('play')}<span>${linkFollows(item) ? t('home.read', { unit: UNIT_SHORT[item.unit], at: next }) : t('home.open')}</span></button>`;
+    // The link holds your place, so the button names that chapter (it opens it).
+    return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="${t('home.openEnter')}">${icon('play')}<span>${linkFollows(item) ? t('home.read', { unit: UNIT_SHORT[item.unit], at: ShelfRules.readPlace(item) }) : t('home.open')}</span></button>`;
   }
   if (item.kind) return `<button class="pill-btn primary" data-action="book" data-id="${id}" title="${t('home.openPageEnter')}">${icon('book')}<span>${t('home.open')}</span></button>`;
   if (item.url || item.file) return `<button class="pill-btn primary" data-action="open" data-id="${id}" title="${item.url ? t('home.openSite', { site: esc(item.siteName || hostOf(item.url)) }) : t('home.openEnter')}">${icon('play')}<span>${t('home.open')}</span></button>`;

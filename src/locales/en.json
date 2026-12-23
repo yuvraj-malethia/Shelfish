@@ -342,9 +342,9 @@
   },
   "later": {
     "tomorrow": "Tomorrow",
-    "days3": "In 3 days",
     "weekend": "This weekend",
     "nextWeek": "Next week",
+    "month": "In a month",
     "today": "today",
     "tomorrowLower": "tomorrow",
     "savedFor": "You saved this for {day}",
@@ -770,6 +770,7 @@
     "momentMeta": "{kind}, {ago}",
     "quoteSaved": "Quote saved.",
     "favSaved": "Favourite chapter saved.",
+    "takeawaySaved": "Saved your line for {title}",
     "thoughtSaved": "Thought saved.",
     "name": "Name",
     "firstSeenHint": "First seen: ch 3, p. 20",

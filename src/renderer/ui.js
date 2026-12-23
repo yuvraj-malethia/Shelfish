@@ -85,21 +85,19 @@ const DAY = 86_400_000;
 
 // Later: something put off until a day ('YYYY-MM-DD'). Before it, it's parked
 // (Home leaves it alone); from that day on it's due (Home deals it first).
+// (The rules themselves are in rules.js, shared with the phone.)
 function isParked(item) {
-  return Boolean(item.later) && item.later > dayKey(new Date());
+  return ShelfRules.isParked(item);
 }
 
 function isDue(item) {
-  return Boolean(item.later) && item.later <= dayKey(new Date()) && item.status !== 'done' && item.status !== 'ref';
+  return ShelfRules.isDue(item);
 }
 
-// The quick choices: [label, 'YYYY-MM-DD', id]. The weekend is the coming
-// Saturday (Sunday if it's Saturday today); next week is next Monday.
+// The quick choices: [label, 'YYYY-MM-DD', id]: Tomorrow, This weekend, Next
+// week, In a month (rules.js laterChoices, the same days on the phone).
 function laterChoices() {
-  const from = (days) => dayKey(Date.now() + days * DAY);
-  const weekday = new Date().getDay(); // 0 = Sunday
-  const toSaturday = weekday === 6 ? 1 : 6 - weekday;
-  return [[t('later.tomorrow'), from(1), 'tomorrow'], [t('later.days3'), from(3), 'days3'], [t('later.weekend'), from(toSaturday), 'weekend'], [t('later.nextWeek'), from(((8 - weekday) % 7) || 7), 'nextWeek']];
+  return ShelfRules.laterChoices().map(([id, day]) => [t(`later.${id}`), day, id]);
 }
 
 // "today", "tomorrow", "Sat 31 Oct"
@@ -121,12 +119,11 @@ function laterTag(item) {
 }
 
 function dayKey(date) {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return ShelfRules.dayKey(date);
 }
 
 function daysSince(iso) {
-  return iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / DAY) : 0;
+  return ShelfRules.daysSince(iso);
 }
 
 function timeAgo(iso) {
@@ -595,15 +592,18 @@ function toast(message, action) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = `<span>${esc(message)}</span>`;
-  if (action) {
+  // One button, or several: [{ label, run }, ...] (Done: Undo and Rate it).
+  const actions = Array.isArray(action) ? action : action ? [action] : [];
+  for (const one of actions) {
     const btn = document.createElement('button');
-    btn.textContent = action.label;
+    btn.textContent = one.label;
     btn.onclick = () => {
       el.remove();
-      action.run();
+      one.run();
     };
     el.append(btn);
   }
+  action = actions[0];
   box.append(el);
   // stay: kept until you press its button or the x (an update must not be missed).
   if (action && action.stay) {
