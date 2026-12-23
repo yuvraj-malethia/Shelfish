@@ -220,8 +220,14 @@ function cover(item, cls = '') {
   if (item.kind) kind = 'bookcover';
   else if (/^https?:/i.test(item.image)) kind = 'site';
   else kind = 'shot';
-  return `<div class="cover ${kind} ${cls}"><img src="${esc(pictureSrc(item.image))}" alt="" loading="lazy" draggable="false" data-cover="${esc(item.id || '')}"></div>`;
+  const src = pictureSrc(item.image);
+  // A picture already seen is drawn at once, already shaped (logo or not):
+  // when a tab is drawn again it must not flash big and then shrink.
+  const seen = PICTURES_SEEN.get(src);
+  if (seen === 'logo') kind += ' is-logo';
+  return `<div class="cover ${kind} ${cls}"><img src="${esc(src)}" alt=""${seen ? '' : ' loading="lazy"'} draggable="false" data-cover="${esc(item.id || '')}"></div>`;
 }
+const PICTURES_SEEN = new Map(); // picture address -> 'logo' | 'picture', once it has loaded
 
 // A picture that fails to load becomes the category icon; small ones (site
 // logos) are shown like an app icon instead of being stretched.
@@ -243,6 +249,9 @@ document.addEventListener('load', (event) => {
   if (img.tagName === 'IMG' && img.dataset.cover !== undefined
     && !img.parentElement.classList.contains('bookcover') && img.naturalWidth < 320 && ratio > 0.7 && ratio < 1.45) {
     img.parentElement.classList.add('is-logo');
+  }
+  if (img.tagName === 'IMG' && img.dataset.cover !== undefined) {
+    PICTURES_SEEN.set(img.getAttribute('src'), img.parentElement.classList.contains('is-logo') ? 'logo' : 'picture');
   }
 }, true);
 

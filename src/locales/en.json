@@ -966,6 +966,7 @@
     },
     "none": "No icon has that name. Try another word, like guitar, plane or coffee.",
     "groups": {
+      "all": "All",
       "popular": "Popular",
       "hobbies": "Hobbies",
       "nature": "Nature",

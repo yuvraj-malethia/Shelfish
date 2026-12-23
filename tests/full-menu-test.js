@@ -134,7 +134,10 @@ start('full-menu', {
     await step('cats:icons', 'More icons: search finds the guitar once (the same picture is shown once), a group chip shows that group, Esc closes only the picker', async () => {
       await click(`${row(2)} [data-cat-ed="icons"]`);
       const opened = await until(`!!document.querySelector('.icon-picker') && document.activeElement === document.querySelector('.icon-picker input')`);
+      const all = await js(`({ n: document.querySelectorAll('.icon-picker [data-ip-icon]').length, heads: document.querySelectorAll('.icon-picker .ip-head').length, count: document.querySelector('.icon-picker .ip-count').textContent, on: document.querySelector('.icon-picker .chip.on')?.dataset.ipGroup })`);
+      await click('.icon-picker [data-ip-group="popular"]');
       const popular = await js(`document.querySelectorAll('.icon-picker [data-ip-icon]').length`);
+      await click('.icon-picker input');
       await type('guitar');
       await until(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].some((b) => b.dataset.ipIcon === 'guitar')`);
       const found = await js(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].map((b) => b.dataset.ipIcon)`);
@@ -145,8 +148,8 @@ start('full-menu', {
       const none = await js(`!!document.querySelector('.icon-picker .ip-empty') && /0 icons/.test(document.querySelector('.icon-picker .ip-count').textContent)`);
       await key('Escape');
       const onlyPicker = !(await js(`!!document.querySelector('.icon-picker')`)) && (await open('categories'));
-      return [opened && popular === 29 && found.includes('guitar') && !found.includes('ph-guitar') && found.length >= 1 && nature.n > 50 && nature.q === '' && nature.on === 'nature' && none && onlyPicker,
-        JSON.stringify({ opened, popular, found: found.slice(0, 6), nature, none, onlyPicker })];
+      return [opened && all.on === 'all' && all.n > 800 && all.heads >= 8 && new RegExp(`${all.n} icons`).test(all.count) && popular === 29 && found.includes('guitar') && !found.includes('ph-guitar') && found.length >= 1 && nature.n > 50 && nature.q === '' && nature.on === 'nature' && none && onlyPicker,
+        JSON.stringify({ opened, all, popular, found: found.slice(0, 6), nature, none, onlyPicker })];
     });
     await step(null, 'More icons: picking one sets it on the row, and it shows there as chosen', async () => {
       await click(`${row(2)} [data-cat-ed="icons"]`);

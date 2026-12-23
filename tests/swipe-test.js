@@ -46,8 +46,29 @@ app.on('browser-window-created', (_e, win) => {
         await wait(260);
         check(`${label}: the glide after it doesn't open another`, (await open()) === tabs[1], await open());
 
+        // Swipe, and swipe again while its glide is still going (fingers down
+        // again = a short pause): both work, no waiting.
         await swipeBy(-30);
         check(`${label}: a swipe left goes back one`, (await open()) === tabs[0], await open());
+        for (let i = 0; i < 4; i++) { wheel(30); await wait(16); }
+        for (let v = 30; v > 12; v *= 0.85) { wheel(v); await wait(16); } // glide, cut short
+        await wait(150); // fingers down again
+        const t1 = Date.now();
+        for (let i = 0; i < 4; i++) { wheel(30); await wait(16); }
+        check(`${label}: a second swipe right after the first works at once`, (await open()) === (tabs[2] || tabs[1]), `${await open()} after ${Date.now() - t1} ms`);
+        for (let v = 30; v > 1; v *= 0.85) { wheel(v); await wait(16); }
+        await wait(200);
+        // A big tab keeping the window busy while the glide goes on: still one step.
+        await js(`document.querySelector('#view .flag[data-tab="${tabs[0]}"]').click(); 1`);
+        await wait(300);
+        await js(`window.__real = window.__real || stepFlag; window.stepFlag = (d) => { const r = window.__real(d); const end = performance.now() + 300; while (performance.now() < end) {} return r; }; 1`);
+        for (let i = 0; i < 4; i++) { wheel(30); await wait(16); }
+        for (let v = 30; v > 1; v *= 0.9) { wheel(v); await wait(16); }
+        await wait(400);
+        await js(`window.stepFlag = window.__real; 1`);
+        check(`${label}: a busy moment during the glide never adds a second step`, (await open()) === tabs[1], await open());
+        await js(`document.querySelector('#view .flag[data-tab="${tabs[0]}"]').click(); 1`);
+        await wait(300);
         await swipeBy(-30);
         check(`${label}: past the first tab nothing happens`, (await open()) === tabs[0], await open());
         await swipeBy(40, 20);
@@ -64,6 +85,26 @@ app.on('browser-window-created', (_e, win) => {
         check(`${label}: up and down still scroll, the tab stays`, (await open()) === tabs[0] && (await js('window.scrollY')) > before, `${before} -> ${await js('window.scrollY')}`);
         await js('window.scrollTo(0, 0); 1');
       }
+      // A card whose picture is a small logo: once seen, a redrawn tab draws it
+      // as a logo at once (it used to flash big, then shrink: a flicker).
+      await js(`go('shelf'); 1`); await wait(400);
+      const logoId = await js(`(() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 64, 64);
+        const it = state.data.items.find((x) => !x.kind && x.status !== 'done');
+        it.image = c.toDataURL('image/png');
+        document.querySelector('#view .flag[data-tab="all"]').click();
+        return it.id;
+      })()`);
+      await wait(800);
+      check('a small logo picture is drawn as a logo', await js(`!!document.querySelector('.card [data-cover="${logoId}"]')?.parentElement.classList.contains('is-logo')`));
+      const sameFrame = await js(`(() => {
+        document.querySelector('#view .flag[data-tab="all"]').click();
+        const img = document.querySelector('.card [data-cover="${logoId}"]');
+        return img ? img.parentElement.classList.contains('is-logo') && !img.hasAttribute('loading') : 'no card';
+      })()`);
+      check('drawn again: already a logo the moment it appears, no flash', sameFrame === true, String(sameFrame));
+
       // Typing: the arrows move the caret, never the tab.
       await js(`go('shelf'); 1`); await wait(400);
       const tab = await open();

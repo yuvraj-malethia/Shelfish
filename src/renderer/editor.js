@@ -1040,9 +1040,10 @@ function openCategories(startNew = false) {
 }
 
 // --- More icons (3.4.0): search ~800 Phosphor icons by name and words, or
-// browse them by group; your 29 usual ones come first as Popular.
-// i18n: icons.groups.popular icons.groups.hobbies icons.groups.nature icons.groups.travel icons.groups.health icons.groups.people icons.groups.study icons.groups.money icons.groups.things
-const ICON_GROUPS = ['popular', 'hobbies', 'nature', 'travel', 'health', 'people', 'study', 'money', 'things'];
+// browse them by group. All (the first view) shows every icon under its
+// group's heading; your 29 usual ones come first as Popular.
+// i18n: icons.groups.all icons.groups.popular icons.groups.hobbies icons.groups.nature icons.groups.travel icons.groups.health icons.groups.people icons.groups.study icons.groups.money icons.groups.things
+const ICON_GROUPS = ['all', 'popular', 'hobbies', 'nature', 'travel', 'health', 'people', 'study', 'money', 'things'];
 
 function iconName(key) {
   if (CATEGORY_ICONS.includes(key)) return t(`icons.${key}`);
@@ -1064,6 +1065,10 @@ function iconChoices(group, query) {
       return true;
     });
   }
+  if (group === 'all') { // every icon once, in group order
+    const seen = new Set();
+    return ICON_GROUPS.slice(1).flatMap((g) => all.filter(([key, , ig]) => ig === g && !seen.has(key) && seen.add(key)));
+  }
   return all.filter(([, , g]) => g === group);
 }
 
@@ -1075,10 +1080,10 @@ function openIconPicker(button, index) {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', t('icons.more'));
   panel.dataset.i = index;
-  panel.dataset.group = 'popular';
+  panel.dataset.group = 'all';
   panel.innerHTML = `
-    <label class="ip-search">${icon('search')}<input type="text" spellcheck="false" placeholder="${esc(t('icons.search', { count: MORE_ICONS.length }))}"></label>
-    <div class="ip-chips">${ICON_GROUPS.map((g) => `<button type="button" class="chip ${g === 'popular' ? 'on' : ''}" data-ip-group="${g}">${t(`icons.groups.${g}`)}</button>`).join('')}</div>
+    <label class="ip-search">${icon('search')}<input type="text" spellcheck="false" placeholder="${esc(t('icons.search', { count: iconChoices('all').length }))}"></label>
+    <div class="ip-chips">${ICON_GROUPS.map((g) => `<button type="button" class="chip ${g === 'all' ? 'on' : ''}" data-ip-group="${g}">${t(`icons.groups.${g}`)}${g === 'all' ? ` <span class="n">${iconChoices('all').length}</span>` : ''}</button>`).join('')}</div>
     <div class="ip-grid" role="listbox"></div>
     <div class="ip-count" aria-live="polite"></div>`;
   dlg.append(panel);
@@ -1086,9 +1091,13 @@ function openIconPicker(button, index) {
     const query = $('input', panel).value;
     const list = iconChoices(panel.dataset.group, query);
     const current = categoryDraft[index] && categoryDraft[index].icon;
-    $('.ip-grid', panel).innerHTML = list.length
-      ? list.map(([key]) => `<button type="button" class="icon-pick ${key === current ? 'on' : ''}" data-ip-icon="${esc(key)}" title="${esc(iconName(key))}">${icon(key)}</button>`).join('')
-      : `<p class="ip-empty">${t('icons.none')}</p>`;
+    const pickBtn = ([key]) => `<button type="button" class="icon-pick ${key === current ? 'on' : ''}" data-ip-icon="${esc(key)}" title="${esc(iconName(key))}">${icon(key)}</button>`;
+    let last = '';
+    $('.ip-grid', panel).innerHTML = !list.length ? `<p class="ip-empty">${t('icons.none')}</p>`
+      : panel.dataset.group === 'all' && !query.trim()
+        ? list.map((entry) => (entry[2] !== last ? `<h4 class="ip-head">${t(`icons.groups.${(last = entry[2])}`)}</h4>` : '') + pickBtn(entry)).join('')
+        : list.map(pickBtn).join('');
+    $('.ip-grid', panel).scrollTop = 0;
     $('.ip-count', panel).textContent = t('icons.count', { count: list.length });
     for (const chip of panel.querySelectorAll('[data-ip-group]')) chip.classList.toggle('on', !query.trim() && chip.dataset.ipGroup === panel.dataset.group);
   };
