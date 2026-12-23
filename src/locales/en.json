@@ -527,8 +527,10 @@
   },
   "whatsNew": {
     "3.4.0": [
-      "Click a day in the Log's calendar to see that day: what you read, saved, opened and finished hangs on a line at the time you did it. Go to a date opens any day.",
-      "Report a problem, Suggest an idea and Tell us what you think now send straight from inside Shelfish, privately. No GitHub account needed."
+      "Sync: one shelf on all your computers through your own Google Drive. Lock it with a password so not even Google can read it.",
+      "Click a day in the Log's calendar to see what you read, saved, opened and finished that day.",
+      "Send a problem, an idea or what you think from inside Shelfish, privately.",
+      "Anonymous counts show me how many people use Shelfish. The ... menu shows exactly what's sent and can turn it off."
     ],
     "3.3.0": [
       "Shelfish is ready to speak other languages. When a translation arrives it follows your system's language, and you can pick another one in the ... menu.",
