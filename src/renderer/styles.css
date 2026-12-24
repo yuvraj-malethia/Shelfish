@@ -1014,6 +1014,9 @@ dialog[open], dialog[open]::backdrop { animation: pop 0.18s cubic-bezier(0.2, 0.
 .field input.invalid { border-color: var(--red); }
 #cat-rows input.invalid { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
 .ed-status { min-height: 18px; font-size: 13px; color: var(--ink-3); }
+.ed-looking { margin-left: 8px; font-weight: 400; color: var(--ink-3); }
+.ed-looking:empty { display: none; }
+.sync-load:empty { display: none; }
 .ed-status.ok { color: var(--teal); }
 .ed-status.warn { color: var(--accent-text); }
 /* The Link box with its chapter number marked (editor.js drawLinkMark): the

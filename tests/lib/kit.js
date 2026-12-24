@@ -81,6 +81,8 @@ globalThis.fetch = async (input, init = {}) => {
   // A fake server the test started itself on this PC (sync-test's fake Google)
   // is reached for real; everything else is the fake internet above.
   if (/^http:\/\/127\.0\.0\.1:\d+\//.test(url)) return realFetch(input, init);
+  // slow.*.test pages take 1.5 s, so a test can see what shows while a link loads.
+  if (/^https?:\/\/slow\./.test(url)) await new Promise((r) => setTimeout(r, 1500));
   return answer(url, init);
 };
 

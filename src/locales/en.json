@@ -910,8 +910,7 @@
     "already": "Already on your shelf as \"{title}\".",
     "looking": "Looking at the page...",
     "unreachable": "Could not reach that page. You can still save it.",
-    "found": "Found it.",
-    "foundPut": "Found it. Put in {category}, going by the title.",
+    "putIn": "Put in {category}, going by the title.",
     "linkChapterFound": "Found ch {n}. This number moves as you read, so Read opens your next chapter.",
     "linkChapterUse": "Use ch {n} from the link",
     "linkNoChapter": "This link has no chapter number, so it can't keep your place. Paste the link of the chapter you're on.",
@@ -1290,7 +1289,7 @@
     "neverTitle": "It can never hold",
     "never": {
       "things": "Anything on your shelf: titles, links, notes, pictures, files.",
-      "you": "Who you are: name, email, Google account. Your IP address reaches the server as with any website, but it isn't saved.",
+      "you": "Who you are: your name, email or Google account. Like any website, the server sees your IP address, but doesn't save it.",
       "typed": "What you search or type."
     },
     "seeSent": "See what was sent",
@@ -1355,6 +1354,8 @@
     "onFirst": "On.",
     "onSince": "On. Last synced {when}.",
     "syncing": "Syncing...",
+    "ofMB": "{done} of {total} MB",
+    "picturesMoving": "Pictures and files on their way",
     "now": "Sync now",
     "done": "Synced.",
     "turnedOn": "Sync is on. Turn it on on your other devices too.",

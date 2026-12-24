@@ -252,10 +252,26 @@ function drawSync(status) {
     <h3>${icon('devices')}${t('sync.title')}</h3>
     <div class="set-state sync-state ${on ? 'ok' : ''}">${icon(on ? 'check-circle' : 'devices')}<span>${state}</span>
       <button type="button" class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${t('sync.switch')}" data-set="sync-switch" ${signedIn ? '' : 'disabled'}></button></div>
+    <div class="sync-load">${on ? loadBar(syncLoad) : ''}</div>
     ${on ? `<div class="set-row"><button type="button" class="pill-btn" data-set="sync-now" ${status.busy ? 'disabled' : ''}>${icon('refresh')}${t('sync.now')}</button></div>` : ''}
     ${status.error && signedIn ? `<div class="ed-status warn trouble"><p>${known ? t(`sync.error.${status.error}`) : t('sync.failed', { error: esc(status.error) })}</p>${known ? '' : reportItButton(TROUBLE.sync, status.error)}</div>` : ''}
     <p class="set-note">${t('sync.what')}</p>`;
 }
+
+// How much of the pictures is up or down while syncing: "3.2 of 12 MB" (gdrive.js tells).
+let syncLoad = null;
+const inMB = (bytes) => { const mb = bytes / 1048576; return (mb < 10 ? Math.round(mb * 10) / 10 : Math.round(mb)).toLocaleString(dateLocale()); };
+function loadBar(load) {
+  if (!load) return '';
+  const total = Math.max(load.total, 104858); // never "0 of 0 MB"
+  const part = Math.min(100, Math.round((load.done / total) * 100));
+  return `<div class="lock-bar" role="progressbar" aria-label="${t('sync.picturesMoving')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${part}"><span style="width:${part}%"></span></div><p class="set-note">${t('sync.ofMB', { done: inMB(load.done), total: inMB(total) })}</p>`;
+}
+shelf.onSyncLoad((load) => {
+  syncLoad = load;
+  const box = $('#set-sync .sync-load');
+  if (box && $('#settings').open) box.innerHTML = loadBar(load); // only the bar changes, nothing else moves
+});
 
 function lastCopy(iso) {
   return iso ? new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';

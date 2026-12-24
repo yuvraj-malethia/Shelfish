@@ -1,6 +1,7 @@
 // Sync: this device's shelf and the shared copy in your Google Drive become one
-// ("Shelfish backups/shelf-sync.json"). It runs a few seconds after each
-// change, every two minutes while Shelfish is open, and before it closes.
+// ("Shelfish backups/shelf-sync.json"). It runs right after a change, asks every
+// ten seconds while Shelfish is in front whether another device changed
+// something (two minutes when it isn't), and runs before it closes.
 // The rules are in merge.js; this file only decides when, and moves things.
 //
 // Before a merge changes this shelf, shelf.json is copied aside as
@@ -19,17 +20,20 @@ const path = require('path');
 const crypto = require('crypto');
 const { merge, sharedPart, filesOf, looksLikeShelf } = require('./merge');
 const { followChapter } = require('../store');
-const { isUntouched } = require('../seed');
+const { isUntouched, defaultSettings } = require('../seed');
 
-const SOON_MS = 4000;
-const EVERY_MS = 2 * 60 * 1000;
+const SOON_MS = 1500;
+const EVERY_MS = 10 * 1000; // one small question to Drive
+const AWAY_MS = 2 * 60 * 1000; // the same, while Shelfish isn't in front
 const DEFAULTS = { on: false, device: '', lastSync: '', version: '', sent: '', lastAt: '', error: '' };
 
-function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => {}, ask = async () => true, log = () => {}, soonMs = SOON_MS, everyMs = EVERY_MS }) {
+function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => {}, ask = async () => true, log = () => {}, inFront = () => true, soonMs = SOON_MS, everyMs = EVERY_MS }) {
   const file = path.join(dir, 'sync.json');
   let st = read();
   let running = null;
+  let moving = false; // something really goes up or comes down (not only the look every few seconds)
   let again = false;
+  let lookedAt = 0;
   let paused = false; // while the password lock changes every file in Drive
   let soonTimer = null;
   let every = null;
@@ -53,9 +57,17 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
 
   const iso = () => new Date().toISOString();
   const fingerprint = (shelf) => crypto.createHash('sha256').update(JSON.stringify(sharedPart(shelf))).digest('hex');
+  // The same for this device's shelf, worked out again only when it changed.
+  let known = null;
+  let started = false;
+  function here() {
+    const shelf = store.getAll();
+    if (!known || known.shelf !== shelf) known = { shelf, print: fingerprint(shelf) };
+    return known.print;
+  }
 
   function status() {
-    return { on: st.on, signedIn: drive.signedIn(), lastAt: st.lastAt, error: st.error, busy: Boolean(running) };
+    return { on: st.on, signedIn: drive.signedIn(), lastAt: st.lastAt, error: st.error, busy: moving };
   }
   function setError(error) {
     st.error = error;
@@ -81,23 +93,27 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
         settings: { ...local.settings, welcome: false, welcomeSeen: true },
       };
     }
-    const result = merge(base, remote || null, { lastSync: st.lastSync, now: Date.now(), follow: followChapter });
+    const result = merge(base, remote || null, { lastSync: st.lastSync, now: Date.now(), follow: followChapter, defaults: defaultSettings() });
     return { local, base, result };
   }
 
   async function once() {
     if (!st.on || !drive.signedIn() || store.readOnly) return;
     // Nothing changed here and nobody else synced: nothing to do (one small question to Drive).
-    if (fingerprint(store.getAll()) === st.sent && st.version) {
+    lookedAt = Date.now();
+    if (here() === st.sent && st.version) {
       const version = await drive.syncVersion();
       if (version === st.version) {
         st.lastAt = iso();
-        if (st.error) st.error = '';
-        save();
+        if (st.error) setError('');
         return;
       }
     }
+    moving = true;
+    onStatus(status());
     const remoteFile = await drive.syncGet();
+    // Drive answered and could be read: "offline" or "locked" from before is over.
+    if (st.error && st.error !== 'newer') setError('');
     let remote = null;
     if (remoteFile) {
       try {
@@ -128,7 +144,7 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
     // sees nothing new), taken right away.
     const after = store.getAll();
     const text = JSON.stringify(sharedPart(after));
-    const sent = fingerprint(after);
+    const sent = here();
 
     await drive.syncFiles(filesOf(after));
     // Another device wrote the shared copy while this one was merging: start
@@ -177,31 +193,45 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
       })
       .finally(() => {
         running = null;
+        moving = false;
         onStatus(status());
         if (again) {
           again = false;
           run();
         }
       });
-    onStatus(status());
     return running;
   }
+
+  // Right after a change (many quick changes = one sync).
+  function soon() {
+    if (!st.on) return;
+    clearTimeout(soonTimer);
+    soonTimer = setTimeout(() => run(), soonMs);
+  }
+  store.onWrite(() => {
+    known = null;
+    if (started) soon();
+  });
 
   return {
     status,
     run,
+    soon,
 
     start() {
-      store.onWrite(() => this.soon());
-      if (st.on) setTimeout(() => run(), 3000);
-      every = setInterval(() => { if (st.on) run(); }, everyMs);
+      started = true;
+      if (st.on) setTimeout(() => run(), 1000);
+      every = setInterval(() => {
+        const often = inFront() && (!st.error || st.error === 'offline'); // what needs you isn't asked again and again
+        if (st.on && !running && (often || Date.now() - lookedAt >= AWAY_MS)) run();
+      }, everyMs);
     },
 
-    // A few seconds after a change (many quick changes = one sync).
-    soon() {
-      if (!st.on) return;
-      clearTimeout(soonTimer);
-      soonTimer = setTimeout(() => run(), soonMs);
+    // The password was given: "locked" is over, and what waited goes now.
+    unlocked() {
+      if (st.error === 'locked') setError('');
+      return st.on ? run() : Promise.resolve();
     },
 
     async setOn(on) {
@@ -218,7 +248,7 @@ function createSync({ dir, store, drive, onApplied = () => {}, onStatus = () => 
     async flush(ms = 8000) {
       clearTimeout(soonTimer);
       clearInterval(every);
-      if (!st.on || !drive.signedIn() || fingerprint(store.getAll()) === st.sent) return;
+      if (!st.on || !drive.signedIn() || here() === st.sent) return;
       await Promise.race([run(), new Promise((resolve) => setTimeout(resolve, ms))]);
     },
 

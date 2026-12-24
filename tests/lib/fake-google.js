@@ -56,7 +56,7 @@ function fakeGoogle() {
     if (url.pathname === '/drive/v3/files' && req.method === 'GET') {
       calls.lists++;
       const q = url.searchParams.get('q');
-      return json({ files: [...files.values()].filter((f) => matches(f, q)).map((f) => ({ id: f.id, name: f.name, version: String(f.version), ...(f.appProperties ? { appProperties: f.appProperties } : {}) })) });
+      return json({ files: [...files.values()].filter((f) => matches(f, q)).map((f) => ({ id: f.id, name: f.name, size: String(f.body.length), version: String(f.version), ...(f.appProperties ? { appProperties: f.appProperties } : {}) })) });
     }
     if (url.pathname === '/drive/v3/files' && req.method === 'POST') {
       const meta = JSON.parse(body.toString());

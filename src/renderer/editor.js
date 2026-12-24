@@ -146,7 +146,7 @@ function editorHtml() {
       </header>
       <div class="sheet-body ed-grid">
         <div class="ed-fields">
-          <label class="field"><span>${t('editor.link')}</span>
+          <label class="field"><span>${t('editor.link')}<span class="ed-looking" id="ed-looking" role="status"></span></span>
             <span class="link-box"><span class="link-mirror" id="ed-link-mirror" aria-hidden="true"></span><input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}"></span>
             <small class="ed-status" id="ed-status"></small>
             <span class="ed-link-note" id="ed-link-note" hidden></span>
@@ -664,6 +664,12 @@ function isBareLink(text) {
   return /^(https?:\/\/|www\.)\S+$/i.test(value);
 }
 
+// "Looking..." stands beside the word Link, so nothing under the box jumps.
+function setLooking(text) {
+  const el = $('#ed-looking');
+  if (el) el.textContent = text;
+}
+
 function setEditorStatus(text, kind = '') {
   const el = $('#ed-status');
   if (!el) return;
@@ -685,12 +691,14 @@ async function loadPreview(raw) {
 
   const twin = state.data.items.find((item) => item.id !== editor.item.id && (item.url === url || sameSeriesLink(item, url)));
   if (twin) setEditorStatus(t('editor.already', { title: twin.title }), 'warn');
-  else setEditorStatus(t('editor.looking'));
+  else setEditorStatus('');
+  setLooking(t('editor.looking'));
   guessFromUrl(url);
   readLinkChapter(url);
 
   const preview = await shelf.fetchPreview(url);
   if (seq !== editor.seq || !$('#editor').open) return;
+  setLooking('');
   if (!preview) {
     if (!twin) setEditorStatus(t('editor.unreachable'), 'warn');
     return;
@@ -710,7 +718,8 @@ async function loadPreview(raw) {
   if (preview.description) $('[name=note]').placeholder = preview.description;
   const guessed = useTitleGuess();
   if (!twin) {
-    setEditorStatus(preview.title ? (guessed ? t('editor.foundPut', { category: guessed.name }) : t('editor.found')) : t('editor.noTitle'), preview.title ? 'ok' : '');
+    // Only what you have to know stands under the link: when it worked, the title and picture show it.
+    setEditorStatus(preview.title ? (guessed ? t('editor.putIn', { category: guessed.name }) : '') : t('editor.noTitle'));
   }
   updateEditorPreview();
   autoCover();

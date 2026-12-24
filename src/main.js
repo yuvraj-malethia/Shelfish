@@ -198,6 +198,7 @@ function start() {
   backup.schedule();
   drive = createDrive(store);
   drive.onWork((work) => { if (win && !win.isDestroyed()) win.webContents.send('google:work', work); });
+  drive.onLoad((load) => { if (win && !win.isDestroyed()) win.webContents.send('sync:load', load); });
   drive.schedule();
   // Sync: this shelf and the shared copy in Google Drive become one (merge.js).
   sync = createSync({
@@ -221,6 +222,8 @@ function start() {
       detail: t('sync.manyDetail'),
     })).response === 0,
     log: (message) => log.error('sync', message),
+    // In front = the window is open and not minimised: then sync looks every 10 s, else every 2 min.
+    inFront: () => Boolean(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()),
     ...(process.env.SHELF_SYNC_SOON ? { soonMs: Number(process.env.SHELF_SYNC_SOON), everyMs: Number(process.env.SHELF_SYNC_EVERY) || 120000 } : {}),
   });
   sync.start();
@@ -713,7 +716,7 @@ function registerHandlers() {
   handle('google:unlock', async (_e, secret) => {
     if (!lockWords(secret)) return { ok: false, ...drive.status() };
     const result = await drive.unlock(secret).catch((err) => ({ ok: false, ...drive.status(), error: err.message }));
-    if (result.ok) sync.soon();
+    if (result.ok) sync.unlocked(); // "locked" goes away at once, and what waited is sent
     return result;
   });
   handle('google:lock-off', async () => {

@@ -65,6 +65,28 @@ function createDrive(store) {
   let work = null;
   let onWork = () => {};
   const tell = (next) => { work = next; try { onWork(work); } catch { /* the window may be gone */ } };
+  // Pictures moving while syncing: five at a time, the window hears how many bytes
+  // are done. jobs = [{ size, run }]; the first that fails stops the rest.
+  let onLoad = () => {};
+  const tellLoad = (load) => { try { onLoad(load); } catch { /* the window may be gone */ } };
+  async function moveAll(jobs) {
+    if (!jobs.length) return;
+    const total = jobs.reduce((n, j) => n + j.size, 0);
+    const waiting = [...jobs];
+    let done = 0;
+    let failed = null;
+    const worker = async () => {
+      while (waiting.length && !failed) {
+        const job = waiting.shift();
+        try { await job.run(); } catch (err) { failed = failed || err; return; }
+        done += job.size;
+        tellLoad({ done, total });
+      }
+    };
+    tellLoad({ done, total });
+    try { await Promise.all(Array.from({ length: 5 }, worker)); } finally { tellLoad(null); }
+    if (failed) throw failed;
+  }
   let syncFile = null; // the shared copy as syncGet last saw it (syncPut needs it)
   const settings = () => ({ ...EMPTY, ...(store.getAll().settings.google || {}) });
   const update = (changes) => store.setSetting('google', { ...settings(), ...changes });
@@ -184,8 +206,14 @@ function createDrive(store) {
     });
   }
 
-  async function accessToken() {
-    if (access.token && Date.now() < access.expires) return access.token;
+  // Several calls at once (pictures go five at a time) share one new token.
+  let gettingToken = null;
+  function accessToken() {
+    if (access.token && Date.now() < access.expires) return Promise.resolve(access.token);
+    if (!gettingToken) gettingToken = newToken().finally(() => { gettingToken = null; });
+    return gettingToken;
+  }
+  async function newToken() {
     const s = settings();
     if (!s.refresh) throw new Error(t('google.notSignedIn'));
     const tokens = await postForm(TOKEN, {
@@ -545,34 +573,48 @@ function createDrive(store) {
     async syncFiles(names) {
       const root = await folder(ROOT_NAME);
       const filesFolder = await folder('files', root);
-      const there = new Map((await list(`'${filesFolder}' in parents and trashed = false`)).map((f) => [f.name, f.id])); // text-ok: Drive's search language
+      const there = new Map((await list(`'${filesFolder}' in parents and trashed = false`, 'files(id,name,size)')).map((f) => [f.name, { id: f.id, size: Number(f.size) || 0 }])); // text-ok: Drive's search language
       const uploaded = new Set(settings().uploaded);
       const key = await lockKey();
       let up = 0;
       let down = 0;
+      // What has to move, with its size (a picture coming down: Drive's size).
+      const jobs = [];
       for (const name of names) {
         if (!name || name.startsWith('.') || path.basename(name) !== name) continue; // only plain names, inside files/
         const here = path.join(store.filesDir, name);
         if (fs.existsSync(here) && !there.has(name)) {
-          const data = fs.readFileSync(here);
-          if (key) await upload(name, lock.sealBytes(data, key), OCTET, filesFolder, false, { lock: lock.keyId(key) });
-          else await upload(name, data, TYPES[path.extname(name).toLowerCase()] || OCTET, filesFolder, false);
-          up++;
+          jobs.push({ size: fs.statSync(here).size, run: async () => {
+            const data = fs.readFileSync(here);
+            if (key) await upload(name, lock.sealBytes(data, key), OCTET, filesFolder, false, { lock: lock.keyId(key) });
+            else await upload(name, data, TYPES[path.extname(name).toLowerCase()] || OCTET, filesFolder, false);
+            up++;
+            uploaded.add(name);
+          } });
         } else if (!fs.existsSync(here) && there.has(name)) {
-          let data;
-          try {
-            data = await readable(await download(there.get(name)));
-          } catch {
-            continue; // locked with a key this PC hasn't: never save scrambled bytes
-          }
-          fs.writeFileSync(here, data);
-          down++;
-        } else continue;
-        uploaded.add(name);
+          const file = there.get(name);
+          jobs.push({ size: file.size, run: async () => {
+            let data;
+            try {
+              data = await readable(await download(file.id));
+            } catch {
+              return; // locked with a key this PC hasn't: never save scrambled bytes
+            }
+            fs.writeFileSync(here, data);
+            down++;
+            uploaded.add(name);
+          } });
+        }
       }
-      if (up || down) update({ uploaded: [...uploaded] });
+      try {
+        await moveAll(jobs);
+      } finally {
+        if (up || down) update({ uploaded: [...uploaded] });
+      }
       return { up, down };
     },
+    // Pictures on their way while syncing, by size: { done, total } in bytes, or null.
+    onLoad(fn) { onLoad = fn; },
 
     // --- The password lock -------------------------------------------------------
     // The window hears how far a lock or unlock has got (Backups shows it).

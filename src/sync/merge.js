@@ -44,6 +44,10 @@ const DAY = 24 * 60 * 60 * 1000;
 // one changes; the newer wins.
 const SHARED_SETTINGS = ['weeklyGoal', 'shelfViews', 'libraryLook', 'librarySort', 'libraryShow', 'libraryPiles',
   'librarySpines', 'bookcaseSeed', 'feedback', 'counting', 'firstWeek'];
+// Chosen before Shelfish stamped them, a setting has no date. Then a choice (not
+// what every shelf starts with) wins over the start value, and of two choices the
+// shared one, so every device ends up with the same.
+const UNDATED = ['weeklyGoal', 'shelfViews', 'libraryLook', 'librarySort', 'libraryShow', 'libraryPiles', 'librarySpines', 'bookcaseSeed'];
 const PLACE = ['at', 'progress', 'total', 'unit'];
 
 const time = (iso) => { const t = Date.parse(iso || ''); return Number.isNaN(t) ? 0 : t; };
@@ -86,6 +90,7 @@ function logKey(e) {
 function merge(local, remote, opts = {}) {
   const lastSync = time(opts.lastSync);
   const now = opts.now || Date.now();
+  const defaults = opts.defaults || null; // what every shelf starts with
   const report = { added: [], updated: [], trashed: [], restored: [], conflicts: [], remoteBroken: false };
 
   if (!looksLikeShelf(local)) throw new Error('merge: this device\'s shelf is not a shelf');
@@ -238,6 +243,8 @@ function merge(local, remote, opts = {}) {
     // Counting: only an "off" newer than this device's own choice comes over.
     if (k === 'counting' && !(rs.counting && rs.counting.on === false)) continue;
     if (rs[k] !== undefined && time(rs[`${k}At`]) > time(ls[`${k}At`])) { settings[k] = rs[k]; settings[`${k}At`] = rs[`${k}At`]; }
+    if (defaults && UNDATED.includes(k) && rs[k] !== undefined && !time(rs[`${k}At`]) && !time(ls[`${k}At`])
+      && JSON.stringify(rs[k]) !== JSON.stringify(defaults[k])) settings[k] = rs[k];
   }
   // Hints seen anywhere are seen; the welcome answered anywhere is answered.
   const hints = [...new Set([...(ls.hints || []), ...(rs.hints || [])])];

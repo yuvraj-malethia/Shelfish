@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('shelf', {
   syncNow: call('sync:now'),
   onGoogleWork: (fn) => ipcRenderer.on('google:work', (_e, work) => fn(work)),
   onSyncStatus: (fn) => ipcRenderer.on('sync:status', (_e, status) => fn(status)),
+  onSyncLoad: (fn) => ipcRenderer.on('sync:load', (_e, load) => fn(load)),
   browserBookmarks: call('bookmarks:browsers'),
   readBookmarks: call('bookmarks:read'),
   bookmarksFile: call('bookmarks:file'),
