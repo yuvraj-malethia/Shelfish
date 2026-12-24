@@ -188,6 +188,7 @@ async function lockSubmit(event) {
   if (lockCode && !$('#settings').open) {
     toast(t('backups.codeWaiting'), { label: t('backups.codeShow'), run: () => openSettings(), stay: true });
   }
+  if (status.notAll) toast(t('backups.lockNotAll'), { stay: true });
   if (kind === 'unlock') toast(t('backups.unlocked'));
   if (kind === 'change') toast(t('backups.passwordChanged'));
   drawSync(await shelf.syncStatus());

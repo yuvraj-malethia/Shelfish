@@ -42,7 +42,6 @@ const GOOGLE_APP = FAKE ? { clientId: 'test.apps.googleusercontent.com', clientS
 })();
 const AUTH = FAKE ? `${FAKE}/auth` : 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = FAKE ? `${FAKE}/token` : 'https://oauth2.googleapis.com/token';
-const REVOKE = FAKE ? `${FAKE}/revoke` : 'https://oauth2.googleapis.com/revoke';
 const API = FAKE ? `${FAKE}/drive/v3` : 'https://www.googleapis.com/drive/v3';
 const UPLOAD = FAKE ? `${FAKE}/upload/drive/v3` : 'https://www.googleapis.com/upload/drive/v3';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -52,7 +51,10 @@ const KEEP_DAYS = 30;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf' };
-const BACKUP_NAME = /^shelf-(\d{4}-\d{2}-\d{2})\.json$/;
+// shelf-YYYY-MM-DD-<device>.json since 3.4.0 (each device its own copy, so two
+// shelves on one Google account never write over each other); older copies
+// have no device part.
+const BACKUP_NAME = /^shelf-(\d{4}-\d{2}-\d{2})(?:-([a-z0-9]{8}))?\.json$/;
 const SYNC_NAME = 'shelf-sync.json'; // text-ok: the shared copy's file name (sync.js)
 const LOCK_NAME = 'shelf-lock.json'; // text-ok: the password lock's file name (sync/lock.js)
 const OCTET = 'application/octet-stream';
@@ -367,10 +369,10 @@ function createDrive(store) {
 
   // The copies in Drive, newest first: [{ id, name, day }].
   async function backups(root) {
-    const files = await list(`'${root}' in parents and name contains 'shelf-' and trashed = false`); // text-ok: Drive's search language
+    const files = await list(`'${root}' in parents and name contains 'shelf-' and trashed = false`, 'files(id,name,modifiedTime)'); // text-ok: Drive's search language
     return files.filter((f) => BACKUP_NAME.test(f.name))
-      .map((f) => ({ ...f, day: f.name.match(BACKUP_NAME)[1] }))
-      .sort((a, b) => b.day.localeCompare(a.day));
+      .map((f) => ({ ...f, day: f.name.match(BACKUP_NAME)[1], device: f.name.match(BACKUP_NAME)[2] || '' }))
+      .sort((a, b) => b.day.localeCompare(a.day) || String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
   }
 
   const offline = (err) => /fetch failed|ENOTFOUND|ECONN|timeout|aborted|network/i.test(err.message);
@@ -387,7 +389,9 @@ function createDrive(store) {
       const key = await lockKey();
       if (lockDoc && !key) throw lockedError(); // locked, and this PC hasn't the key: upload nothing
       const filesFolder = await folder('files', root);
-      const name = `shelf-${today()}.json`;
+      let tag = settings().copyTag;
+      if (!/^[a-z0-9]{8}$/.test(String(tag || ''))) update({ copyTag: (tag = crypto.randomBytes(4).toString('hex')) });
+      const name = `shelf-${today()}-${tag}.json`;
       const bytes = fs.readFileSync(store.file);
       if (key) {
         // Locked: today's copy is made new, never overwritten (see the top).
@@ -408,7 +412,13 @@ function createDrive(store) {
       }
       // Anything a cut-off locking left readable is locked now.
       if (key) await lockEverything(root, key);
-      for (const old of (await backups(root)).slice(KEEP_DAYS)) await api('DELETE', `${API}/files/${old.id}`);
+      // The newest 30 of each device's copies are kept (a device never deletes another's newest).
+      const perDevice = new Map();
+      for (const copy of await backups(root)) {
+        const kept = perDevice.get(copy.device) || 0;
+        perDevice.set(copy.device, kept + 1);
+        if (kept >= KEEP_DAYS) await api('DELETE', `${API}/files/${copy.id}`);
+      }
       update({ last: today(), lastAt: new Date().toISOString(), error: '' });
     } catch (err) {
       update({ error: offline(err) ? t('google.offline') : err.message });
@@ -467,8 +477,9 @@ function createDrive(store) {
     },
 
     async disconnect() {
-      const s = settings();
-      if (s.refresh) await postForm(REVOKE, { token: await unseal(s.refresh) }).catch(() => {});
+      // Only this device forgets its sign-in. Telling Google to end the permission
+      // would also sign out your phone and other PCs (Google ends it for the whole
+      // app). To end it everywhere: your Google Account, Security, Third-party access.
       access = { token: '', expires: 0 };
       update({ ...EMPTY });
       forgetKey(); // the lock's key belongs to that Drive
@@ -636,7 +647,13 @@ function createDrive(store) {
       const recovery = lock.newRecoveryCode();
       await saveKey(key); // first, so this PC can always open what it locks
       await writeLock(root, await lock.makeLock(key, password, recovery), null);
-      await lockEverything(root, key);
+      // From here the lock is on: the code must be shown, even if locking every
+      // file stops halfway (no internet). The next backup locks the rest.
+      try {
+        await lockEverything(root, key);
+      } catch {
+        return { recovery, notAll: true, ...status() };
+      }
       return { recovery, ...status() };
     }),
 

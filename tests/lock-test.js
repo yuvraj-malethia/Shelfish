@@ -123,8 +123,8 @@ start('lock').then(async (t) => {
     // --- Backups and restore while locked ---------------------------------------------
     const today = new Date().toISOString().slice(0, 10);
     await pc2.drive.backup(true);
-    const todays = driveFiles().filter((f) => /^shelf-\d{4}-\d{2}-\d{2}\.json$/.test(f.name));
-    check('the daily copy in Drive is locked, one per day', todays.length >= 1 && todays.every((f) => lock.isSealed(f.body)) && new Set(todays.map((f) => f.name)).size === todays.length, today);
+    const todays = driveFiles().filter((f) => /^shelf-\d{4}-\d{2}-\d{2}(-[a-z0-9]{8})?\.json$/.test(f.name));
+    check('the daily copy in Drive is locked, one per day and device', todays.length >= 1 && todays.every((f) => lock.isSealed(f.body)) && new Set(todays.map((f) => f.name)).size === todays.length, today);
     const found = await pc2.drive.newest();
     check('Restore from Drive opens a locked copy on a PC with the key', found && found.parsed.items.some((x) => x.id === 'a'));
     let restoreErr = '';

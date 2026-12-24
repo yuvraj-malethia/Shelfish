@@ -10,8 +10,11 @@ function fakeGoogle() {
   const calls = { media: 0, uploads: 0, patches: 0, lists: 0 };
   const opts = { down: false };
   let nextId = 1;
+  // Drive's modifiedTime, always moving on (two changes in one millisecond still differ).
+  let clock = 0;
+  const stamp = () => new Date((clock = Math.max(clock + 1, Date.now()))).toISOString();
   const add = (name, parent, mimeType, body = Buffer.alloc(0)) => {
-    const file = { id: `f${nextId++}`, name, parents: [parent], mimeType, body, trashed: false, version: 1 };
+    const file = { id: `f${nextId++}`, name, parents: [parent], mimeType, body, trashed: false, version: 1, modifiedTime: stamp() };
     files.set(file.id, file);
     return file;
   };
@@ -56,7 +59,7 @@ function fakeGoogle() {
     if (url.pathname === '/drive/v3/files' && req.method === 'GET') {
       calls.lists++;
       const q = url.searchParams.get('q');
-      return json({ files: [...files.values()].filter((f) => matches(f, q)).map((f) => ({ id: f.id, name: f.name, size: String(f.body.length), version: String(f.version), ...(f.appProperties ? { appProperties: f.appProperties } : {}) })) });
+      return json({ files: [...files.values()].filter((f) => matches(f, q)).map((f) => ({ id: f.id, name: f.name, size: String(f.body.length), version: String(f.version), modifiedTime: f.modifiedTime, ...(f.appProperties ? { appProperties: f.appProperties } : {}) })) });
     }
     if (url.pathname === '/drive/v3/files' && req.method === 'POST') {
       const meta = JSON.parse(body.toString());
@@ -83,6 +86,7 @@ function fakeGoogle() {
       const meta = JSON.parse(metaPart.split('\r\n\r\n')[1]);
       const data = Buffer.from(dataPart.slice(dataPart.indexOf('\r\n\r\n') + 4, -2), 'latin1');
       const file = add(meta.name, meta.parents[0], 'file', data);
+      if (opts.downAfter && opts.downAfter === meta.name) opts.down = true; // the internet goes right after this file
       if (meta.appProperties) file.appProperties = meta.appProperties;
       return json({ id: file.id });
     }
@@ -92,6 +96,7 @@ function fakeGoogle() {
       const file = files.get(m[1]);
       file.body = body;
       file.version += 1;
+      file.modifiedTime = stamp();
       return json({ id: m[1] });
     }
     json({ error: { message: `fake Google has no ${req.method} ${url.pathname}` } }, 404);

@@ -615,7 +615,7 @@ function registerHandlers() {
     const found = backup.findInClouds();
     return found ? { day: found.day, count: found.count, cloud: found.cloud.name } : null;
   });
-  handle('backup:restore-found', () => {
+  handle('backup:restore-found', async () => {
     if (!store.getAll().settings.welcome) return { restored: false };
     const found = backup.findInClouds();
     if (!found) return { restored: false, error: t('main.backupGone') };
@@ -630,7 +630,7 @@ function registerHandlers() {
     s.backup = { ...(s.backup || {}), folder: found.cloud.path, last: '', lastAt: '', error: '' };
     Object.assign(s, { welcome: false, welcomeSeen: true });
     parsed.settings = s;
-    restoreShelf(found.file, parsed);
+    await restoreAlone(found.file, parsed);
     return { restored: true, count: parsed.items.length, day: found.day, cloud: found.cloud.name };
   });
   // Puts a backup in place of the shelf: the current shelf is kept aside first,
@@ -647,6 +647,16 @@ function registerHandlers() {
     fs.writeFileSync(store.file, JSON.stringify(parsed, null, 2));
     store.reload();
   }
+  // With no sync going on, and Sync turned off after: syncing now would bring back
+  // everything newer that the backup doesn't have, and the restore would be undone.
+  function restoreAlone(from, parsed) {
+    return sync.alone(async () => {
+      restoreShelf(from, parsed);
+      sync.reset();
+    });
+  }
+  // The restore question says so when Sync is on here.
+  const syncOffWords = () => (sync.status().on ? ` ${t('main.syncOffHere')}` : '');
   // Restore: pick a backup's shelf.json yourself (Settings).
   handle('backup:restore', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -671,10 +681,10 @@ function registerHandlers() {
       defaultId: 1,
       cancelId: 1,
       message: t('main.replaceAsk'),
-      detail: t('main.replaceDetail', { count: parsed.items.length, day }),
+      detail: t('main.replaceDetail', { count: parsed.items.length, day }) + syncOffWords(),
     });
     if (response !== 0) return { restored: false };
-    restoreShelf(from, parsed);
+    await restoreAlone(from, parsed);
     return { restored: true, count: parsed.items.length, day };
   });
   // The welcome's "Start empty" and the menu's "Remove the examples".
@@ -767,7 +777,7 @@ function registerHandlers() {
         defaultId: 1,
         cancelId: 1,
         message: t('main.replaceDriveAsk'),
-        detail: t('main.replaceDetail', { count: parsed.items.length, day }),
+        detail: t('main.replaceDetail', { count: parsed.items.length, day }) + syncOffWords(),
       });
       if (response !== 0) return { restored: false };
     }
@@ -789,7 +799,7 @@ function registerHandlers() {
     s.google = { ...mine, uploaded: sameAccount ? (s.google.uploaded || []) : (mine.uploaded || []), last: '', lastAt: mine.lastAt || '', error: '' };
     Object.assign(s, { welcome: false, welcomeSeen: true, seenVersion: now.seenVersion });
     parsed.settings = s;
-    restoreShelf(null, parsed);
+    await restoreAlone(null, parsed);
     return { restored: true, count: parsed.items.length, day };
   });
   handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
@@ -1114,10 +1124,37 @@ function registerHandlers() {
     } catch {
       throw new Error(t('main.notJson'));
     }
+    picturesToFiles(parsed);
     const added = store.importData(parsed);
     queueMissingPreviews();
     return { added };
   });
+}
+
+// The phone's "Save a copy" carries its pictures inside, as data: text. Here a
+// picture is a file in files\, so each one becomes a file before the import
+// (else shelf.json would hold every picture as text). Anything that isn't a
+// picture is dropped.
+const PICTURE_TEXT = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/;
+const PICTURE_EXT = { png: '.png', jpeg: '.jpg', webp: '.webp', gif: '.gif' };
+function pictureFile(value) {
+  const m = PICTURE_TEXT.exec(String(value || ''));
+  if (!m) return '';
+  return store.addCover(Buffer.from(m[2], 'base64'), PICTURE_EXT[m[1]]).file;
+}
+function picturesToFiles(parsed) {
+  const isText = (v) => String(v || '').startsWith('data:');
+  for (const item of Array.isArray(parsed && parsed.items) ? parsed.items : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (isText(item.image)) {
+      const name = pictureFile(item.image);
+      item.image = name ? `shelf-file://files/${encodeURIComponent(name)}` : '';
+    }
+    for (const entry of [...(Array.isArray(item.notes) ? item.notes : []), ...(Array.isArray(item.characters) ? item.characters : [])]) {
+      if (entry && isText(entry.photo)) entry.photo = pictureFile(entry.photo);
+    }
+  }
+  return parsed;
 }
 
 // --- Link previews -------------------------------------------------------

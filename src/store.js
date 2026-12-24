@@ -56,6 +56,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     fs.mkdirSync(filesDir, { recursive: true });
     let loaded = null;
     let source = '';
+    let broken = false;
     for (const candidate of [file, backup]) {
       try {
         loaded = normalise(JSON.parse(fs.readFileSync(candidate, 'utf8')));
@@ -65,11 +66,15 @@ function openStore(dir, { appVersion = '' } = {}) {
         if (err.code === 'ENOENT') continue;
         // Unreadable file: keep it aside instead of overwriting it, then try the backup.
         fs.copyFileSync(candidate, `${candidate}.broken-${Date.now()}`);
+        broken = true;
       }
     }
     readOnly = Boolean(loaded) && loaded.version > FORMAT;
     if (readOnly) return loaded; // no upgrade, no clean-up, no writes
     const next = loaded || makeSeed();
+    // Started over because the shelf couldn't be read: the pictures in files\ are
+    // the old shelf's, not unused. They stay until a restore brings that shelf back.
+    if (broken && !loaded) next.settings.keepFiles = true;
     // First start of a new app version: keep the shelf as it was, before
     // anything below (an upgrade) or later (a bug) changes it.
     let newVersion = false;
@@ -141,6 +146,7 @@ function openStore(dir, { appVersion = '' } = {}) {
   // Files no item uses any more (deleted item, replaced picture). Only ones
   // older than a day, so Undo and half-finished adds never lose a file.
   function removeOrphanFiles(next) {
+    if (next.settings.keepFiles) return; // see load(): an unreadable shelf's pictures
     const used = new Set();
     for (const item of [...next.items, ...next.trash]) { // the Trash keeps its files until it's emptied
       if (item.part) { // a deleted picture, moment or character
@@ -175,12 +181,15 @@ function openStore(dir, { appVersion = '' } = {}) {
   }
   function forget(id) {
     const at = now();
-    data.forgotten = (data.forgotten || []).filter((f) => f.id !== String(id) && Date.now() - Date.parse(f.at) < FORGET_MS);
+    data.forgotten = (data.forgotten || []).filter((f) => f.id !== String(id) && Date.now() - Math.max(Date.parse(f.at) || 0, Date.parse(f.back) || 0) < FORGET_MS);
     data.forgotten.push({ id: String(id), at });
   }
+  // Undo: the entry stays, marked `back`, so a device that already deleted it
+  // learns it's back (merge.js: the newer of `at` and `back` wins).
   function unforget(ids) {
     const back = new Set(ids.map(String));
-    data.forgotten = (data.forgotten || []).filter((f) => !back.has(f.id));
+    const at = now();
+    data.forgotten = (data.forgotten || []).map((f) => (back.has(f.id) ? { id: f.id, at: f.at, back: at } : f));
   }
 
   // "Frankenstein.pdf" -> "m3k9x2-frankenstein.pdf": unique, safe to use in a URL.
@@ -737,8 +746,8 @@ function normalise(raw) {
   delete settings.gdrive; // the old Google Drive sign-in (removed in 2.5.0): its sealed key goes too
   // Deleted for good (sync): [{ id, at }], a year.
   const forgotten = (Array.isArray(raw && raw.forgotten) ? raw.forgotten : [])
-    .filter((f) => f && f.id != null && Date.now() - Date.parse(f.at) < FORGET_MS)
-    .map((f) => ({ id: String(f.id), at: f.at }));
+    .filter((f) => f && f.id != null && Date.now() - Math.max(Date.parse(f.at) || 0, Date.parse(f.back) || 0) < FORGET_MS)
+    .map((f) => (typeof f.back === 'string' ? { id: String(f.id), at: f.at, back: f.back } : { id: String(f.id), at: f.at }));
   return { version: (raw && raw.version) || 1, categories, items, log, settings, trash, forgotten };
 }
 

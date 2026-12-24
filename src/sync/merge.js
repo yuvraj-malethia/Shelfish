@@ -68,14 +68,14 @@ function byId(list) {
 // Notes or characters of one item, combined from both sides. The same one on
 // both sides: the newer edit wins (the winner item's on a tie). `deleted` =
 // id -> when it went to the Trash; one put back later (restoredAt) stays.
-function combineEntries(winnerList, loserList, deleted, forgotten) {
+function combineEntries(winnerList, loserList, deleted, gone) {
   const out = byId(loserList);
   for (const [id, e] of byId(winnerList)) {
     const other = out.get(id);
     if (!other || entryTime(e) >= entryTime(other)) out.set(id, e);
   }
   return [...out.values()]
-    .filter((e) => !forgotten.has(String(e.id)))
+    .filter((e) => !gone(e.id))
     .filter((e) => !deleted.has(String(e.id)) || time(e.restoredAt) > deleted.get(String(e.id)))
     .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
 }
@@ -105,9 +105,15 @@ function merge(local, remote, opts = {}) {
   }
 
   // Gone for good on either side (a year), plus Trash entries past 30 days.
+  // An Undo keeps the entry with `back` (when it was undone): of two devices the
+  // newest event wins, so an Undo after the delete reached the other device sticks.
   const forgotten = new Map();
+  const latest = (f) => Math.max(time(f.at), time(f.back));
   const forget = (f) => {
-    if (f && f.id != null && now - time(f.at) < FORGET_DAYS * DAY && time(f.at) >= time((forgotten.get(String(f.id)) || {}).at)) forgotten.set(String(f.id), { id: String(f.id), at: f.at });
+    if (!f || f.id == null || now - latest(f) >= FORGET_DAYS * DAY) return;
+    const had = forgotten.get(String(f.id));
+    if (had && latest(had) > latest(f)) return;
+    forgotten.set(String(f.id), f.back ? { id: String(f.id), at: f.at, back: f.back } : { id: String(f.id), at: f.at });
   };
   for (const f of [...(local.forgotten || []), ...(remote.forgotten || [])]) forget(f);
   const fresh = (t) => now - time(t.deletedAt) < TRASH_DAYS * DAY;
@@ -118,7 +124,10 @@ function merge(local, remote, opts = {}) {
       else forget({ id: t.id, at: new Date(now).toISOString() });
     }
   }
-  const gone = (id) => forgotten.has(String(id));
+  const gone = (id) => {
+    const f = forgotten.get(String(id));
+    return Boolean(f) && !(f.back && time(f.back) >= time(f.at));
+  };
 
   const deletedParts = new Map(); // "note:<id>" -> trash part entry
   for (const t of [...trashL, ...trashR]) {
@@ -150,8 +159,8 @@ function merge(local, remote, opts = {}) {
       const win = aNew ? a : b, lose = aNew ? b : a;
       live = {
         ...win,
-        notes: combineEntries(win.notes, lose.notes, deletedNotes, forgotten),
-        characters: combineEntries(win.characters, lose.characters, deletedChars, forgotten),
+        notes: combineEntries(win.notes, lose.notes, deletedNotes, gone),
+        characters: combineEntries(win.characters, lose.characters, deletedChars, gone),
       };
       // Opened on each device adds up (only set when a side has them, so a
       // second merge of the same copies changes nothing).
@@ -178,7 +187,7 @@ function merge(local, remote, opts = {}) {
       }
     } else if (a || b) {
       const one = a || b;
-      live = { ...one, notes: combineEntries(one.notes, [], deletedNotes, forgotten), characters: combineEntries(one.characters, [], deletedChars, forgotten) };
+      live = { ...one, notes: combineEntries(one.notes, [], deletedNotes, gone), characters: combineEntries(one.characters, [], deletedChars, gone) };
       if (!a) report.added.push(id);
     }
 
