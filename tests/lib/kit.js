@@ -23,8 +23,9 @@ const http = require('http');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 // --- The fake internet -------------------------------------------------------------
-// Pages on *.test answer with a title, a picture (none on nopic.*) and a site name; Apple Books,
-// AniList and Open Library answer cover searches; pictures are a small PNG.
+// Pages on *.test answer with a title, a picture (none on nopic.*) and a site name; AniList and
+// Open Library answer cover searches (books: three of a title, the most-read in the middle, and
+// its editions); pictures are a small PNG.
 // Anything else is "offline".
 const asked = [];
 function page(url) {
@@ -39,15 +40,8 @@ function page(url) {
 function answer(url, init = {}) {
   const u = new URL(url);
   const json = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
-  if (u.hostname === 'img.test' || u.hostname.endsWith('.mzstatic.com') || u.hostname === 's4.anilist.co' || u.hostname === 'covers.openlibrary.org') {
+  if (u.hostname === 'img.test' || u.hostname === 's4.anilist.co' || u.hostname === 'covers.openlibrary.org') {
     return new Response(PNG, { status: 200, headers: { 'content-type': 'image/png' } });
-  }
-  if (u.hostname === 'itunes.apple.com') {
-    const term = u.searchParams.get('term') || 'book';
-    return json({ results: [1, 2, 3].map((n) => ({
-      trackName: `${term} (book ${n})`, artistName: 'Fake Author', releaseDate: '2001-01-01T00:00:00Z',
-      artworkUrl100: `https://img.test/apple-${n}-100x100bb.png`,
-    })) });
   }
   if (u.hostname === 'graphql.anilist.co') {
     const search = (() => { try { return JSON.parse(init.body).variables.search; } catch { return 'manga'; } })();
@@ -67,7 +61,23 @@ function answer(url, init = {}) {
       chapters: 100 + n, volumes: null, startDate: { year: 2010 }, staff: { nodes: [{ name: { full: 'Fake Mangaka' } }] },
     })) } } });
   }
-  if (u.hostname === 'openlibrary.org') return json({ docs: [{ title: u.searchParams.get('q'), author_name: ['Fake Author'], first_publish_year: 1999, cover_i: 7, number_of_pages_median: 321 }] });
+  if (u.hostname === 'openlibrary.org') {
+    // A book's other editions: two English ones with covers, one French, one without a cover.
+    const works = /^\/works\/(OL\d+W)\/editions\.json$/.exec(u.pathname);
+    if (works) {
+      const n = Number(works[1].slice(2, -1));
+      return json({ entries: [
+        { publish_date: '2015', covers: [n * 10 + 1], languages: [{ key: '/languages/eng' }], number_of_pages: 330 },
+        { publish_date: '2021', covers: [n * 10 + 2], languages: [{ key: '/languages/eng' }] },
+        { publish_date: '2019', covers: [n * 10 + 3], languages: [{ key: '/languages/fre' }] },
+        { publish_date: '2023', languages: [{ key: '/languages/eng' }] },
+      ] });
+    }
+    // Three books share the title; the one most people read (OL2W) is second here.
+    const q = u.searchParams.get('q');
+    const book = (n, reads) => ({ key: `/works/OL${n}W`, title: q, author_name: ['Fake Author'], first_publish_year: 1990 + n, cover_i: n, number_of_pages_median: 320 + n, readinglog_count: reads });
+    return json({ docs: [book(1, 5), book(2, 900), book(3, 40)] });
+  }
   if (/youtube\.com$|vimeo\.com$/.test(u.hostname) && u.pathname.includes('oembed')) return json({ title: 'A fake video', author_name: 'Fake Channel', thumbnail_url: 'https://img.test/video.png', provider_name: 'YouTube' });
   if (u.hostname.endsWith('.test') || u.hostname === 'example.com' || u.hostname === 'www.example.com') {
     return new Response(page(url), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });

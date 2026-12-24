@@ -127,6 +127,7 @@ function lookFields(item, where, covers = []) {
         <button type="button" class="round-btn small" ${act('find-cover')} title="${t('look.find')}">${icon('search')}</button>
       </div>
       <div class="cover-results" id="${where}-cover-results">${coverPicks(covers, where)}</div>
+      ${coverTip(where, act)}
     </div>
     <div class="look-sec">
       <span class="look-label">${t('look.size')}</span>
@@ -142,6 +143,36 @@ function lookFields(item, where, covers = []) {
         ? `<button type="button" class="pill-btn small flat" ${act('color-auto')} title="${t('look.autoTip')}">${icon('undo')}${t('look.auto')}</button>`
         : `<span class="muted">${t('look.fromCover')}</span>`}
     </div>`;
+}
+
+// Under the cover results: paste a picture you copied (a sharper cover, your
+// own edition). The steps stay folded until you ask, or until Paste finds
+// nothing copied. Ctrl+V doesn't paste a picture while a dialog is open, so
+// the words don't mention it.
+function coverTip(where, act) {
+  return `
+    <div class="cover-tip" id="${where}-cover-tip">
+      <div class="cover-tip-line"><p id="${where}-tip-text">${t('cover.tip')}</p>
+        <button type="button" class="pill-btn small" ${where === 'ed' ? 'data-ed="paste-image"' : 'data-action="bp-paste-cover"'} title="${t('editor.pasteTip')}">${icon('clipboard')}${t('cover.paste')}</button></div>
+      <button type="button" class="cover-tip-how" id="${where}-tip-how" ${act('tip-how')} aria-expanded="false" aria-controls="${where}-tip-steps">${t('cover.tipHow')}</button>
+      <ol class="cover-tip-steps" id="${where}-tip-steps" hidden><li>${t('cover.tipFind')}</li><li>${t('cover.tipCopy')}</li><li>${t('cover.tipBack')}</li></ol>
+    </div>`;
+}
+
+// After a search: the line says what fits (covers found, or none).
+function tipFound(where, found) {
+  const text = $(`#${where}-tip-text`);
+  if (text) text.textContent = found ? t('cover.tip') : t('cover.tipNone');
+}
+
+// Opens or closes the steps in place: only this box grows, nothing is drawn again.
+function openTip(where, on) {
+  const how = $(`#${where}-tip-how`);
+  const steps = $(`#${where}-tip-steps`);
+  if (!how || !steps) return;
+  const open = on ?? how.getAttribute('aria-expanded') !== 'true';
+  how.setAttribute('aria-expanded', String(open));
+  steps.hidden = !open;
 }
 
 function coverPicks(list, where) {
@@ -967,7 +998,8 @@ async function keepCover(url) {
 async function findCoversFor(items) {
   let missed = 0;
   for (const item of items) {
-    const match = (await shelf.searchCovers(item.title, item.kind)).find((r) => r.image);
+    // quick: only the first match is used, so a book's other editions aren't asked for.
+    const match = (await shelf.searchCovers(item.title, item.kind, true)).find((r) => r.image);
     if (!match) {
       missed += 1;
       continue;

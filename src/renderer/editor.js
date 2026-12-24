@@ -270,7 +270,10 @@ function bindEditor(dlg) {
     if (action === 'pick-image' || action === 'paste-image') {
       const info = await (action === 'pick-image' ? shelf.pickImage() : shelf.pasteImage());
       if (info) setPicture(fileUrl(info.file));
-      else if (action === 'paste-image') toast(t('editor.noPicClip'));
+      else if (action === 'paste-image') {
+        toast(t('editor.noPicClip'));
+        openTip('ed', true); // nothing copied: the cover tip shows how
+      }
     }
     if (action === 'reset-image') setPicture('');
     if (action === 'trim-image') trimPicture();
@@ -281,6 +284,7 @@ function bindEditor(dlg) {
       drawLookField();
     }
     if (action === 'find-cover') findCover();
+    if (action === 'tip-how') openTip('ed');
     if (action === 'link-chapter') useLinkChapter();
     if (action === 'later-day') {
       const button = event.target.closest('[data-ed]');
@@ -563,8 +567,9 @@ function finishedYearOptions(selected) {
   return options.map(([value, label]) => `<option value="${value}" ${Number(selected) === value ? 'selected' : ''}>${label}</option>`).join('');
 }
 
-// Shows the fast results (Apple Books / AniList) at once, then the full set
-// with page counts from Open Library when it answers.
+// One search, shown once: AniList and Open Library for manga, Open Library for
+// books with the same book's other editions (src/covers.js). Showing a quick set
+// first made the row jump when the editions arrived in the middle.
 async function findCover() {
   const it = editor.item;
   const query = ($('#ed-cover-q')?.value || it.title).trim();
@@ -577,11 +582,8 @@ async function findCover() {
     if (seq !== editor.coverSeq || !$('#ed-cover-results')) return;
     editor.covers = list;
     results.innerHTML = list.length ? coverPicks(list, 'ed') : `<p class="ed-status warn">${t('cover.noneEditor')}</p>`;
+    tipFound('ed', list.length > 0);
   };
-  if (it.kind === 'book') {
-    const quick = await shelf.searchCovers(query, it.kind, true);
-    if (quick.length) show(quick);
-  }
   show(await shelf.searchCovers(query, it.kind));
 }
 

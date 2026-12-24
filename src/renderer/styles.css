@@ -1268,6 +1268,20 @@ body.update-ready [data-action="menu"]::after {
 .look-sec input:not([type=color]):focus { border-color: var(--ink); background: var(--surface); }
 .look-sec .cover-results { grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .look-sec .cover-results:empty { display: none; }
+/* The cover tip under the results (reading.js coverTip): one line + Paste, the steps folded. */
+.cover-tip { margin-top: 10px; border: var(--bw) solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.cover-tip-line { display: flex; align-items: center; gap: 10px; padding: 10px 10px 2px 12px; }
+.cover-tip-line p { flex: 1; margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+.cover-tip-line .pill-btn { flex: none; }
+.cover-tip-how { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.cover-tip-how::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+.cover-tip-how[aria-expanded="true"]::after { rotate: 225deg; margin-top: 3px; }
+.cover-tip-steps { display: grid; gap: 6px; margin: 0; padding: 0 12px 12px; list-style: none; counter-reset: n; color: var(--ink-2); font-size: 13px; animation: tip-steps .16s ease-out; }
+.cover-tip-steps[hidden] { display: none; }
+.cover-tip-steps li { display: flex; align-items: center; gap: 8px; counter-increment: n; }
+.cover-tip-steps li::before { content: counter(n); flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 11px; font-weight: 800; }
+@keyframes tip-steps { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cover-tip-steps { animation: none; } }
 .look-sec input[type=color] { width: 44px; height: 32px; padding: 2px; border: var(--bw) solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; }
 /* Book page: the card beside the cover */
 .bp-look-btn { justify-self: center; }

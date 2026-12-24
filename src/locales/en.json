@@ -858,7 +858,14 @@
     "looking": "Looking for \"{query}\"...",
     "noneBook": "No covers found. Try fewer words, or pick a colour below.",
     "new": "New cover.",
-    "noneEditor": "No covers found. Try fewer words, use Change picture, or pick a colour."
+    "noneEditor": "No covers found. Try fewer words, use Change picture, or pick a colour.",
+    "tip": "Want a sharper cover, or your own edition? Copy a picture and paste it here.",
+    "tipNone": "Copy a picture of your cover, then paste it here.",
+    "paste": "Paste",
+    "tipHow": "How to copy one",
+    "tipFind": "Find your edition in your browser",
+    "tipCopy": "Right-click the picture and choose Copy image",
+    "tipBack": "Come back and click Paste."
   },
   "editor": {
     "addTitle": "Add to your shelf",

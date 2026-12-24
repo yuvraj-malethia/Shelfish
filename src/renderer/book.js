@@ -155,7 +155,7 @@ document.addEventListener('scroll', (event) => {
 }, true);
 window.addEventListener('resize', () => placeLookCard());
 
-// Cover search on the Book page: quick results first (books), then the full set.
+// Cover search on the Book page: one search, shown once (see editor.js findCover).
 async function bookFindCover() {
   const item = findItem(state.bookId);
   const query = ($('#bp-cover-q')?.value || item.title).trim();
@@ -167,12 +167,9 @@ async function bookFindCover() {
     if (!$('#bp-cover-results')) return;
     bookDraft.covers = list;
     $('#bp-cover-results').innerHTML = list.length ? coverPicks(list, 'bp') : `<p class="ed-status warn">${t('cover.noneBook')}</p>`;
+    tipFound('bp', list.length > 0);
     placeLookCard();
   };
-  if (item.kind === 'book') {
-    const quick = await shelf.searchCovers(query, item.kind, true);
-    if (quick.length) show(quick);
-  }
   show(await shelf.searchCovers(query, item.kind));
 }
 
@@ -556,6 +553,21 @@ async function bookAction(action, el) {
       return openLookCard(el);
     case 'bp-look-close':
       return closeLookCard();
+    case 'bp-tip-how':
+      openTip('bp');
+      return placeLookCard();
+    case 'bp-paste-cover': {
+      // Like Edit's Paste picture: a picture you copied becomes the cover.
+      const info = await shelf.pasteImage();
+      if (!info) {
+        toast(t('editor.noPicClip'));
+        openTip('bp', true);
+        return placeLookCard();
+      }
+      await updateItem(item.id, { image: fileUrl(info.file) });
+      toast(t('cover.new'));
+      return render();
+    }
     case 'bp-size': {
       const preset = SIZES[el.dataset.size];
       $('#bp-size').value = sizeText(preset);

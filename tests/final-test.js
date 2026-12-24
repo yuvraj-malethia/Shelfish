@@ -167,9 +167,11 @@ start('final', {
       const ok = await until(`editor.autoGave && /Dune Wind/.test(editor.autoGave.result.title) && !!editor.item.image`, 8000);
       return [ok, await js(`editor.autoGave ? editor.autoGave.result.title : 'none'`)];
     });
+    // (AniList or an Open Library volume: the title match picks whichever fits best.)
     await step(null, 'Book changed to Manga: the cover and author come again, from the manga search', async () => {
+      const bookImage = await js('editor.item.image');
       await click('#editor .seg[data-field="kind"] [data-value="manga"]');
-      const ok = await until(`editor.item.kind === 'manga' && !!editor.item.image && editor.item.author === 'Fake Mangaka'`, 8000);
+      const ok = await until(`editor.item.kind === 'manga' && !!editor.item.image && editor.item.image !== ${JSON.stringify(bookImage)} && !!editor.item.author && editor.covers.some((c) => c.source === 'AniList')`, 8000);
       return [ok, await js(`JSON.stringify({ kind: editor.item.kind, image: editor.item.image, author: editor.item.author })`)];
     });
     await step(null, 'a cover you pick yourself replaces the author the automatic one filled in', async () => {

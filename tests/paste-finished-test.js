@@ -21,11 +21,11 @@ start('paste-finished').then(async (t) => {
       await click('#bulk-text');
       await type('Finished Long Book');
       await click('#bulk-save');
-      const got = await t.savedSoon((d) => { const i = d.items.find((x) => x.title === 'Finished Long Book'); return i && i.image && i.total === 321; }, 15000);
+      const got = await t.savedSoon((d) => { const i = d.items.find((x) => x.title === 'Finished Long Book'); return i && i.image && i.total === 322; }, 15000); // the most-read of the fake's three books
       const d = saved();
       const it = d.items.find((x) => x.title === 'Finished Long Book');
       const counted = d.log.slice(logBefore).filter((e) => e.itemId === it.id && (e.type === 'progress' || e.type === 'done') && new Date(e.at).toDateString() === today());
-      return [got && it.status === 'done' && it.at === 321 && counted.length === 0, JSON.stringify({ at: it && it.at, total: it && it.total, counted })];
+      return [got && it.status === 'done' && it.at === 322 && counted.length === 0, JSON.stringify({ at: it && it.at, total: it && it.total, counted })];
     });
 
     await step(null, 'finishing a book you are reading still counts its pages', async () => {

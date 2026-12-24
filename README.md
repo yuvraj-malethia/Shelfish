@@ -281,10 +281,11 @@ right.
   chapter number in its links, the Book page says the link won't follow.
 - **Drag covers** to arrange Reading now and Up next.
 - Hover a cover for **Edit** and **Choose a different cover**.
-- **Covers are found for you** (no keys needed): Apple Books first (forgiving:
-  "harry potter 3" finds Prisoner of Azkaban), AniList for manga series, Open
-  Library for page counts. Covers are downloaded into your shelf, so they work
-  offline.
+- **Covers are found for you** (no keys needed): Open Library for books (the
+  most-read book of that title first, then its other English editions, with
+  page counts), AniList for manga series. Want a sharper cover or your own
+  edition? Copy a picture in your browser and press Paste under the covers.
+  Covers are downloaded into your shelf, so they work offline.
 - Monthly stats in one line: pages and chapters read this month, days you read.
 
 **Paste your list** adds many at once, one per line:
@@ -724,7 +725,7 @@ version may come later.
   computer you're on). The service (`server/report`) keeps
   one row per random number per day, for 90 days, and no addresses.
 - What goes out, and only when you use it: link previews and cover searches
-  (the sites and Apple Books / AniList / Open Library are asked directly),
+  (the sites and AniList / Open Library are asked directly),
   the cloud folder you back up to, your
   own Google Drive if you sign in, for backups and Sync (only files Shelfish
   made, straight from your computer to your Drive, never through a server of
@@ -767,7 +768,7 @@ src/store.js          shelf.json + files/: load/normalise, saveItem rules, notes
                       reorder, spines, settings, watch for outside changes
 src/seed.js           item defaults (makeItem), starter categories, default settings, upgrades
 src/preview.js        a page's title and picture (<meta> tags; oEmbed for YouTube/Vimeo)
-src/covers.js         cover search (Apple Books, AniList, Open Library) and download
+src/covers.js         cover search (AniList, Open Library) and download
 src/cover-tools.js    trim a cover's white margin; a cover's colours for its spine and its page glow
 src/bookmarks.js      read bookmarks from browsers on this PC (Chromium family, Firefox family)
 src/edition.js        "Shelfish Test", a separate copy for trying things as a new user

@@ -88,7 +88,9 @@ start('seven').then(async (t) => {
     check('3. the store\'s Undo marks the delete as undone instead of erasing it', !!rec && !!rec.back && Date.parse(rec.back) >= Date.parse(rec.at));
 
     // --- 6. Two devices with Sync off keep their own daily copy ----------------------
-    const today = new Date().toISOString().slice(0, 10);
+    // The local day, as gdrive.js names copies (the UTC day differs around midnight).
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const dev = async (name, title) => {
       const dir = tempDir(name);
       fs.writeFileSync(path.join(dir, 'shelf.json'), JSON.stringify(shelfOf([item(name, title)])));
