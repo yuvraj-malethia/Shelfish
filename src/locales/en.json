@@ -1289,7 +1289,7 @@
     "neverTitle": "It can never hold",
     "never": {
       "things": "Anything on your shelf: titles, links, notes, pictures, files.",
-      "you": "Who you are: your name, email or Google account. Like any website, the server sees your IP address, but doesn't save it.",
+      "you": "Who you are: your name, email or Google account. Your IP address isn't saved either.",
       "typed": "What you search or type."
     },
     "seeSent": "See what was sent",

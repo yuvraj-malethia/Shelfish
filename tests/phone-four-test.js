@@ -128,7 +128,7 @@ start('phone-four').then(async (t) => {
     });
     const en = require('../src/locales/en.json');
     check('no "Found it" words left', !JSON.stringify(en.editor).includes('Found it'));
-    check('the counts say the server sees the IP address but doesn\'t save it', /server sees your IP address, but doesn't save it/.test(JSON.stringify(en)));
+    check('the counts say the IP address isn\'t saved, in the phone\'s words', en.counts.never.you === "Who you are: your name, email or Google account. Your IP address isn't saved either.");
   } finally {
     for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
     await t.finish();
