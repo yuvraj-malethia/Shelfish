@@ -27,7 +27,8 @@ rights are needed, and puts Shelfish on your desktop and in the Start menu.
 distribution (Arch, Fedora, Ubuntu...), or use
 [shelfish.deb](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb) on Debian, Ubuntu and Mint. See
 [Linux](#linux) for how to start it. On **Arch / EndeavourOS / Manjaro**,
-[shelfish.pacman](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman) installs it like any app.
+[shelfish.pacman](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman) installs it like any app, and on
+**Fedora** [shelfish.rpm](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.rpm) does.
 
 ### "Run anyway": the warnings you'll see, and why
 
@@ -655,6 +656,9 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Arch, EndeavourOS, Manjaro**: download `shelfish.pacman`, then
   `sudo pacman -U ~/Downloads/shelfish.pacman`. Shelfish is then in your app
   menu with its icon, like any other app; `sudo pacman -R shelfish` removes it.
+- **Fedora**: download `shelfish.rpm`, then
+  `sudo dnf install ~/Downloads/shelfish.rpm`. Shelfish is then in your app
+  menu; `sudo dnf remove shelfish` removes it.
 - **AppImage** (any distribution): download `Shelfish.AppImage`, make it
   runnable (`chmod +x Shelfish.AppImage`, or Properties > Allow executing as
   a program), then open it from your file manager. To have it in your app
@@ -677,7 +681,7 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Ctrl+Alt+S** from other apps works on X11 desktops; most Wayland
   desktops don't let apps listen for keys outside their window.
 - Updates: Shelfish tells you when a new version is out; download the new
-  AppImage, .deb or .pacman the same way (Update now is Windows only).
+  AppImage, .deb, .pacman or .rpm the same way (Update now is Windows only).
 
 The Linux builds aren't code-signed (Linux doesn't ask for it). A Mac
 version may come later.

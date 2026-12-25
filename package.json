@@ -47,7 +47,8 @@
       "target": [
         "AppImage",
         "deb",
-        "pacman"
+        "pacman",
+        "rpm"
       ],
       "icon": "build/linux/icon.png",
       "category": "Office",
@@ -75,6 +76,20 @@
         "alsa-lib",
         "libxss",
         "libxtst",
+        "libnotify",
+        "xdg-utils",
+        "at-spi2-core",
+        "libsecret"
+      ]
+    },
+    "rpm": {
+      "artifactName": "shelfish.rpm",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libXScrnSaver",
+        "libXtst",
         "libnotify",
         "xdg-utils",
         "at-spi2-core",

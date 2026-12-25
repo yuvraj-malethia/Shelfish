@@ -44,9 +44,9 @@ jobs:
         env:
           ELECTRON_DISABLE_SANDBOX: 1
       # The Linux packages still build (the release makes them only on a tag).
-      - run: sudo apt-get install -y libarchive-tools
+      - run: sudo apt-get install -y libarchive-tools rpm
       - run: node node_modules/electron/install.js
-      - run: npx electron-builder --linux AppImage deb pacman --publish never
+      - run: npx electron-builder --linux AppImage deb pacman rpm --publish never
       # The update check inside the built Linux app (see the Windows job).
       - run: xvfb-run -a npx electron tests/updates-test.js
         env:
