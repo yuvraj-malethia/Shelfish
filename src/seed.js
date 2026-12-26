@@ -155,7 +155,9 @@ function defaultSettings() {
     libraryLook: 'years', // the Library: 'years' (face-out by year), 'shelf' (one shelf), 'spines'
     librarySort: 'mine', // order on one shelf / spines: mine, size, title, author, rating, finished
     libraryShow: 'all', // which books: all, read (finished), reading (now), unread (Up next + On my shelf)
-    libraryPiles: true, // Spines: a few books lie flat in a pile
+    libraryPiles: true, // Spines before 3.4.0: a few books lie flat (false = all standing); kept in step with librarySpines
+    librarySpines: '', // Spines: 'fall' (books lean and fall), 'stand' (all standing), 'flat' (stacks); '' = from libraryPiles
+    bookcaseSeed: '', // made once: what makes this bookcase's falls and stacks its own (bookcase.js)
     welcome: false, // true on a brand-new shelf: the window shows the welcome cards once
     welcomeSeen: false, // the welcome was answered once; an untouched shelf without it gets the welcome
     appMenuAsked: false, // Linux AppImage, 3.1.1-3.3.0: whether it asked about the app menu (no longer asks)
