@@ -991,7 +991,7 @@ open an issue first, and on your first pull request a bot asks you to sign the
   finished. **Send a problem, an idea or what you think** from inside
   Shelfish, privately. **Anonymous counts**, with exactly what's sent shown in
   Settings and a switch. A short ... menu with everything else in **Settings**
-  (with the language choice). **Library Spines** works like the phone: Let
+  (with the language choice). **Library Spines**: Let
   books fall, All standing or Stacked, and books slide aside while you drag.
   A **Fedora package** (shelfish.rpm). Also: Undo and Rate it after Done; search looks
   everywhere; Later has In a month and works on many cards at once; a typed
