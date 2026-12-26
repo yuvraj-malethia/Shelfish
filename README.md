@@ -137,7 +137,7 @@ long lists that make you feel behind. Shelfish does the opposite:
 
 The dock at the bottom switches screens (keys **1 2 3 4**). Every screen has
 the same header: a big condensed title, the **...** menu and the **+** (Add)
-button. Light and dark follow your system, or can be fixed in the menu. Each
+button. Light and dark follow your system, or can be fixed in the menu or in Settings. Each
 place has a soft glow in its own colour: orange on Home, the category's colour
 on the Shelf, and on a book's page a colour taken from its cover.
 
@@ -191,7 +191,7 @@ come up on Home.
   empty and says so.
 - **Ctrl+Alt+S from any app** while Shelfish is open: adds the copied link, or a
   screenshot you just took with Win+Shift+S. It can be turned off in Keyboard
-  shortcuts (the ... menu), since it works inside other programs too.
+  shortcuts (Settings, Help), since it works inside other programs too.
 - **Ctrl+V** in Shelfish: a copied screenshot becomes an item; a copied link opens
   Add. A copied chapter link of a manga you already track counts as saved.
 - **Drop** a file (PDF, picture) or a link from the browser onto the window.
@@ -213,7 +213,7 @@ come up on Home.
     category, whatever the link looks like.
 - **Paste your list** (Books screen) adds many books or manga at once, one
   per line. See [Books](#books).
-- **Import bookmarks** (... menu): from Chrome, Edge, Brave, Vivaldi, Opera,
+- **Import bookmarks** (Settings, Your data): from Chrome, Edge, Brave, Vivaldi, Opera,
   Yandex, Firefox and its cousins on this PC, or a bookmarks .html file. Tick
   the folders to bring in (links already on your shelf are left out), then
   sort them a folder at a time: every link shows where it will go (a guess
@@ -318,9 +318,9 @@ read, pages, chapters, and how many you haven't read yet.
   "Up next", "Not now" or "Not now, p. 180 of 456". A finished book with no
   stars yet shows **Rate it**: click it for the stars.
 - **One shelf**: everything together.
-- **Spines**: books standing spine-out, like a real bookcase.
+- **Spines**: books spine-out on real shelves, like a bookcase at home.
 
-![Spines with a cover shown on hover](docs/screenshots/dark-library-spine-hover.jpg)
+![Spines](docs/screenshots/dark-library-spines.jpg)
 
 **Spines**, in detail:
 
@@ -331,11 +331,14 @@ read, pages, chapters, and how many you haven't read yet.
   contrast with that colour (measured, not guessed).
 - Height and thickness come from the book's real size; thickness is drawn a
   little wider than life so the title fits.
-- **Hover any book** (standing or lying) and it lifts, with its cover shown
-  beside it.
-- **Piles**: now and then two books lie flat in a small pile, as on a real
-  shelf (you can switch this off).
-- The shelf board runs the full width of every row.
+- **Point at any book** and it rises, with its cover shown on it.
+- **On the shelves** (View menu): **Let books fall** (books settle as real
+  books do: some lean, some lie flat in a pile), **All standing**, or
+  **Stacked**. Books settle once and then stay where they are.
+- **Drag a book** (in Your order) and the others slide aside while you drag.
+- One board runs the full width of every shelf.
+
+![Spines with a cover shown on hover](docs/screenshots/dark-library-spine-hover.jpg)
 
 **The View menu** holds the choices you set once, in three columns that never
 need scrolling:
@@ -347,7 +350,7 @@ need scrolling:
   ("The Housemaid" sorts under H), Author, Rating, Date finished. While
   sorted, **Make this my order** turns that order into Your order, so you can
   fine-tune it by dragging.
-- **Piles** (Spines): A few books lying flat, or All standing.
+- **On the shelves** (Spines): Let books fall, All standing, or Stacked.
 
 **Real book sizes**: every book is drawn at the same scale (1 cm = 10 px), so a
 pocket book really stands smaller than a hardback.
@@ -472,6 +475,8 @@ Everything you saved, in a drawer per category.
   what you saved, opened, read (pages per book), noted and finished, and when.
   Arrows (or the arrow keys) step a day or a week; **Go to a date** jumps
   anywhere. Many links saved together hang as one pile you can open.
+
+  ![A day in the Log](docs/screenshots/dark-log-day.jpg)
 - **Finished**: everything you finished, with rating and one line to remember
   it by. **Recently opened** below.
 
@@ -514,7 +519,9 @@ A link's Edit looks the same without the book parts:
 
 ![Backups](docs/screenshots/dark-backups.jpg)
 
-All in **Backups** (the ... menu).
+All in **Settings** (the ... menu), under **Sync** and **Backups**.
+
+![Sync in Settings](docs/screenshots/dark-settings-sync.jpg)
 
 - **Backups**, on with no setup: a dated copy every day, even offline; the
   last 30 days kept; attached files copied once. When the PC has **OneDrive**,
@@ -579,8 +586,15 @@ All in **Backups** (the ... menu).
   window quits the app, so Ctrl+Alt+S works only while it's open.
 - **Hints**: a few small bubbles point at things the first time you meet
   them. Each one shows once, ever.
-- **The ... menu** in three groups: your shelf, your data, and help, with
-  **Report a problem** in orange and **Tell us what you think** under it. If
+- **The ... menu** stays short, in three groups: your shelf (Edit categories,
+  Trash), Sync, Settings and About, and help, with **Report a problem** in
+  orange and **Tell us what you think** under it.
+- **Settings** has six parts: Look and language (theme, language), Sync,
+  Backups, Your data (import bookmarks or a file, export, the data file,
+  refresh link previews), Anonymous counts, and Help (how Shelfish works,
+  keyboard shortcuts).
+
+  ![Settings](docs/screenshots/dark-settings-look.jpg) If
   something goes wrong in the app, Shelfish offers to report it (once per
   start).
 - **Messages to the developer**: Report a problem, Suggest an idea (in About)
@@ -595,7 +609,7 @@ All in **Backups** (the ... menu).
 - **First launch**: a few welcome cards explain the app, and the last one asks
   **Start empty** or **Keep the examples** (a few example links and a book).
   Every empty screen shows what will go there and how to start ("Copy a link,
-  then press + or Ctrl+V"). "How Shelfish works" in the ... menu shows the
+  then press + or Ctrl+V"). "How Shelfish works" in Settings (Help) shows the
   cards again. A new shelf starts in dark mode.
 - **Updating never resets your shelf**: your data lives in
   `%APPDATA%\Shelfish`, outside the app, so installing a newer version
@@ -699,7 +713,7 @@ version may come later.
   opens **read-only**: you can look, but nothing is written until you update.
 - Writes go to a temporary file first, then replace the old one; an unreadable
   file is set aside as `.broken-<time>` and the backup is used.
-- The ... menu has **Export**, **Import** and **Show data file**. Exports hold
+- Settings (Your data) has **Export**, **Import** and **Show data file**. Exports hold
   your items (not attached files) and never include the bot key.
 - Files nothing uses any more are deleted at startup, and only when they're
   more than a day old (so Undo still works). Things in the Trash keep theirs.
@@ -721,7 +735,7 @@ version may come later.
   pictures, files, your name, email, IP address or anything you typed. All
   of it is one small file, [`src/counting/counting.js`](src/counting/counting.js),
   which Shelfish runs in a closed box that can't read your shelf or files and
-  can only send those numbers to one address. In the ... menu, Anonymous
+  can only send those numbers to one address. In Settings, Anonymous
   counts shows exactly what was sent, the code itself, and a switch. You can
   also delete the file: Shelfish then sends nothing and remembers that you
   deleted it. A changed file never runs. With Sync, turning counts off on one
@@ -805,7 +819,7 @@ src/renderer/
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
-  settings.js         the Backups window: backup folder, Google Drive, Sync, the lock
+  settings.js         the Settings window: look and language, Sync, Backups, your data, counts, help
   counts.js           the Anonymous counts window
   about.js            About, What's new, updates
   report.js           Report a problem, Suggest an idea, Tell us what you think
@@ -976,11 +990,15 @@ open an issue first, and on your first pull request a bot asks you to sign the
   **Click a day** in the Log's calendar to see what you read, saved, opened and
   finished. **Send a problem, an idea or what you think** from inside
   Shelfish, privately. **Anonymous counts**, with exactly what's sent shown in
-  the ... menu and a switch. Also: Undo and Rate it after Done; search looks
+  Settings and a switch. A short ... menu with everything else in **Settings**
+  (with the language choice). **Library Spines**: Let
+  books fall, All standing or Stacked, and books slide aside while you drag.
+  A **Fedora package** (shelfish.rpm). Also: Undo and Rate it after Done; search looks
   everywhere; Later has In a month and works on many cards at once; a typed
   book title finds its cover; manga links show the chapter they're at; more
   category icons with search; the welcome asks for a locked Drive copy's
-  password itself; the AppImage no longer asks about the app menu.
+  password itself; the AppImage no longer asks about the app menu; Edit offers Keep my place
+  (book or manga) in every category.
 - **3.3.0**: Shelfish is ready for other languages (it follows your system's
   language once a translation exists, and the ... menu can pick another).
   The dock's names always fit on one line; Backups has its own icon. The
