@@ -479,13 +479,13 @@ function markSeg(field, value) {
 }
 
 // --- Books and manga ------------------------------------------------------------
-// Shown for the Read category (or anything already tracked): book or manga,
-// what you count, where you are, and a cover search.
+// Shown in every category, like the phone: book or manga, what you count, where
+// you are, and a cover search. (It used to show only in the built-in Read
+// category, so a shelf without Read could never keep a place for a new link.)
 function drawReadingField() {
   const it = editor.item;
   const box = $('#ed-reading');
-  box.hidden = !(it.kind || it.category === 'read');
-  if (box.hidden) return;
+  box.hidden = false;
   const choice = (field, value, label) =>
     `<button type="button" data-value="${value}" class="${(it[field] || '') === value ? 'on' : ''}">${label}</button>`;
   box.innerHTML = `
