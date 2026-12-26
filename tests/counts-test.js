@@ -115,7 +115,7 @@ fake.once('listening', () => {
         await click('#counts [data-counts="code"]');
         await until(`!!document.querySelector('#counts .counts-code')`);
         const code = await js(`document.querySelector('#counts .counts-code').textContent`);
-        return [code === OFFICIAL, code.slice(0, 60)];
+        return [code === OFFICIAL.replace(/\r\n/g, '\n'), code.slice(0, 60)]; // a <pre> turns Windows line ends into \n (GitHub's Windows checkout has them)
       });
       await wait(500);
       await t.shot('counts-code');
