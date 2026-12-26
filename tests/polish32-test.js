@@ -66,17 +66,17 @@ app.once('browser-window-created', (_e, win) => win.webContents.once('did-finish
       openSettings();
     })`);
     check('Backups is already filled in when it appears', filled);
-    check('the Backups window is titled Backups', await js(`$('#settings .sheet-head h2').textContent === 'Backups'`));
+    check('Settings opens on its Backups part', await js(`$('#settings .sheet-head h2').textContent === 'Settings' && !!document.querySelector('#settings [data-part="backups"].on')`));
     check('a status line flows as one line (not split into columns)', await js(`getComputedStyle($('#settings .set-state')).display === 'block'`));
     const sizes = await js(`[$('#settings .round-btn.flat').getBoundingClientRect().height, ($('#settings .pill-btn.flat') || $('#settings .pill-btn')).getBoundingClientRect().height]`);
     check('the X button keeps its full size', sizes[0] >= 36, `${sizes[0]}px`);
     check('flat pill buttons keep their full size', sizes[1] >= 32, `${sizes[1]}px`);
     await js(`$('#settings').close()`);
 
-    // Lying books in the Library still have their own look.
-    await js(`setLibrary('libraryLook', 'spines'); setLibrary('libraryPiles', true); state.readingTab = 'library'; go('reading')`);
-    const lying = await until(`!!document.querySelector('.spines .lying')`);
-    check('books lying flat in the Library are still drawn', !lying || (await js(`document.querySelector('.spines .lying').getBoundingClientRect().height > 8`)), lying ? '' : '(no pile with this many books)');
+    // The Library's bookcase draws every book with a real size.
+    await js(`setLibrary('libraryLook', 'spines'); setSpineLook('flat'); state.readingTab = 'library'; go('reading')`);
+    await until(`document.querySelector('.bookcase') && 'ready' in document.querySelector('.bookcase').dataset`, 20000);
+    check('books in the bookcase are still drawn', await js(`[...document.querySelectorAll('.bookcase .bk')].every((b) => b.getBoundingClientRect().height > 8)`));
 
     // --- The new look ------------------------------------------------------------------
     const css = (name) => js(`getComputedStyle(document.documentElement).getPropertyValue('${name}').trim()`);

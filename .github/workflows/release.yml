@@ -1,4 +1,4 @@
-# Builds the Windows installer, then the Linux AppImage, .deb and .pacman, when a version tag is pushed (git tag v3.1.0,
+# Builds the Windows installer, then the Linux AppImage, .deb, .pacman and .rpm, when a version tag is pushed (git tag v3.1.0,
 # git push origin v3.1.0) and puts them on one draft GitHub release. Check the
 # draft, then press Publish: the app's "Check for updates" only sees
 # published releases.
@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Linux (AppImage + .deb), added to the same draft release. It runs after
+  # Linux (AppImage, .deb, .pacman, .rpm), added to the same draft release. It runs after
   # the Windows job, so the two never race to create the release, and a
   # Linux problem can't stop the Windows installer.
   linux:
@@ -74,9 +74,10 @@ jobs:
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      # bsdtar, which the Arch package (.pacman) is made with.
-      - run: sudo apt-get install -y libarchive-tools
-      - name: Build and upload the AppImage, .deb and .pacman
+      # bsdtar, which the Arch package (.pacman) is made with, and rpmbuild for
+      # the Fedora package (.rpm).
+      - run: sudo apt-get install -y libarchive-tools rpm
+      - name: Build and upload the AppImage, .deb, .pacman and .rpm
         run: npx electron-builder --linux --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -17,7 +17,7 @@ const check = (label, ok, extra = '') => { ok ? pass++ : fail++; console.log(ok 
 // Every file with words for people: the screens, and the PC side that sends
 // messages to them (dialogs, toasts, errors).
 const RENDERER = path.join(root, 'src', 'renderer');
-const SCREEN_FILES = fs.readdirSync(RENDERER).filter((f) => f.endsWith('.js') && !['icons.js', 'i18n.js'].includes(f)).map((f) => path.join(RENDERER, f));
+const SCREEN_FILES = fs.readdirSync(RENDERER).filter((f) => f.endsWith('.js') && !['icons.js', 'category-icons.js', 'i18n.js'].includes(f)).map((f) => path.join(RENDERER, f));
 const MAIN_FILES = ['main.js', 'updates.js', 'backup.js', 'gdrive.js', 'store.js', 'bookmarks.js', 'preview.js', 'covers.js'].map((f) => path.join(root, 'src', f));
 const ALL = [...SCREEN_FILES, ...MAIN_FILES, path.join(RENDERER, 'index.html')];
 

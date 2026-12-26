@@ -10,12 +10,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { makeSeed, makeItem, upgrade, defaultSettings, isStarter, isUntouched, CATEGORIES, VERSION: FORMAT } = require('./seed');
 const { t } = require('./renderer/i18n.js');
+const rules = require('./renderer/rules.js'); // the rules every app shares
+const { SHARED_SETTINGS, logKey } = require('./sync/merge.js');
 
 // Fields the UI is allowed to set on an item. Everything else (dates, counts)
 // is managed here.
 const EDITABLE = ['title', 'url', 'note', 'category', 'status', 'time', 'tags', 'progress', 'rating',
   'takeaway', 'image', 'icon', 'siteName', 'description', 'file', 'fileName', 'kind', 'unit', 'at', 'total', 'inbox',
-  'author', 'doneYear', 'later', 'size', 'color', 'toSort'];
+  'author', 'doneYear', 'later', 'size', 'color', 'toSort', 'ongoing'];
 const NOTE_KINDS = ['quote', 'favorite', 'note', 'panel'];
 // ref = Reference: a bookmark you keep, nothing to do; owned = On my shelf:
 // a book you have and haven't read (it only shows in the Library)
@@ -30,6 +32,9 @@ const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
 // Deleted things wait in the Trash this long, then go for good.
 const TRASH_DAYS = 30;
 const TRASH_MS = TRASH_DAYS * 24 * 60 * 60 * 1000;
+// Sync (sync/merge.js): things deleted for good are remembered a year, so a
+// device that was away can't bring them back.
+const FORGET_MS = 365 * 24 * 60 * 60 * 1000;
 // Copies kept from before each new version of the app first opened the shelf.
 const VERSION_COPIES = 3;
 
@@ -41,6 +46,7 @@ function openStore(dir, { appVersion = '' } = {}) {
   const backup = file + '.bak';
   const filesDir = path.join(dir, 'files');
   let lastWrite = 0; // mtime of our own last save, to tell it apart from someone else's
+  let afterWrite = null; // sync.js: told after every save, to sync a few seconds later
   // A shelf saved by a newer Shelfish (a higher format number) is opened but
   // never written: this version doesn't know its new fields and would drop them.
   let readOnly = false;
@@ -50,6 +56,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     fs.mkdirSync(filesDir, { recursive: true });
     let loaded = null;
     let source = '';
+    let broken = false;
     for (const candidate of [file, backup]) {
       try {
         loaded = normalise(JSON.parse(fs.readFileSync(candidate, 'utf8')));
@@ -59,11 +66,15 @@ function openStore(dir, { appVersion = '' } = {}) {
         if (err.code === 'ENOENT') continue;
         // Unreadable file: keep it aside instead of overwriting it, then try the backup.
         fs.copyFileSync(candidate, `${candidate}.broken-${Date.now()}`);
+        broken = true;
       }
     }
     readOnly = Boolean(loaded) && loaded.version > FORMAT;
     if (readOnly) return loaded; // no upgrade, no clean-up, no writes
     const next = loaded || makeSeed();
+    // Started over because the shelf couldn't be read: the pictures in files\ are
+    // the old shelf's, not unused. They stay until a restore brings that shelf back.
+    if (broken && !loaded) next.settings.keepFiles = true;
     // First start of a new app version: keep the shelf as it was, before
     // anything below (an upgrade) or later (a bug) changes it.
     let newVersion = false;
@@ -81,8 +92,14 @@ function openStore(dir, { appVersion = '' } = {}) {
       for (const item of next.items) item.example = true; // older starters weren't marked
     }
     if (!Array.isArray(next.trash)) next.trash = []; // a brand-new shelf (makeSeed) has none yet
+    if (!Array.isArray(next.forgotten)) next.forgotten = [];
     const before = next.trash.length;
-    next.trash = next.trash.filter((item) => Date.now() - Date.parse(item.deletedAt) < TRASH_MS);
+    const purgedAt = new Date().toISOString();
+    next.trash = next.trash.filter((item) => {
+      if (Date.now() - Date.parse(item.deletedAt) < TRASH_MS) return true;
+      next.forgotten.push({ id: String(item.id), at: purgedAt }); // gone for good, on every device
+      return false;
+    });
     if (!loaded || upgraded || welcome || newVersion || next.trash.length !== before) write(next);
     removeOrphanFiles(next);
     return next;
@@ -106,6 +123,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     if (fs.existsSync(file)) fs.copyFileSync(file, backup);
     fs.renameSync(tmp, file);
     lastWrite = fs.statSync(file).mtimeMs;
+    if (afterWrite) afterWrite();
   }
 
   // A part of a book in the Trash: { id (the part's own), part: 'note' |
@@ -128,6 +146,7 @@ function openStore(dir, { appVersion = '' } = {}) {
   // Files no item uses any more (deleted item, replaced picture). Only ones
   // older than a day, so Undo and half-finished adds never lose a file.
   function removeOrphanFiles(next) {
+    if (next.settings.keepFiles) return; // see load(): an unreadable shelf's pictures
     const used = new Set();
     for (const item of [...next.items, ...next.trash]) { // the Trash keeps its files until it's emptied
       if (item.part) { // a deleted picture, moment or character
@@ -151,6 +170,26 @@ function openStore(dir, { appVersion = '' } = {}) {
 
   function find(id) {
     return data.items.find((item) => item.id === id);
+  }
+
+  // Sync: every change to an item moves its time on (the newer copy wins), and
+  // what is deleted for good is remembered (data.forgotten).
+  let device = 'here'; // this device's own name for its open counts (sync.js sets it)
+  const now = () => new Date().toISOString();
+  function touch(item) {
+    item.updatedAt = now();
+  }
+  function forget(id) {
+    const at = now();
+    data.forgotten = (data.forgotten || []).filter((f) => f.id !== String(id) && Date.now() - Math.max(Date.parse(f.at) || 0, Date.parse(f.back) || 0) < FORGET_MS);
+    data.forgotten.push({ id: String(id), at });
+  }
+  // Undo: the entry stays, marked `back`, so a device that already deleted it
+  // learns it's back (merge.js: the newer of `at` and `back` wins).
+  function unforget(ids) {
+    const back = new Set(ids.map(String));
+    const at = now();
+    data.forgotten = (data.forgotten || []).map((f) => (back.has(f.id) ? { id: f.id, at: f.at, back: at } : f));
   }
 
   // "Frankenstein.pdf" -> "m3k9x2-frankenstein.pdf": unique, safe to use in a URL.
@@ -185,6 +224,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     removeExamples() {
       const removed = data.items.filter(isStarter);
       data.items = data.items.filter((item) => !isStarter(item));
+      for (const item of removed) forget(item.id); // never back from another device
       const ids = new Set(data.items.map((item) => item.id));
       const removedLog = data.log.filter((entry) => entry.itemId && !ids.has(entry.itemId));
       data.log = data.log.filter((entry) => !entry.itemId || ids.has(entry.itemId));
@@ -195,7 +235,8 @@ function openStore(dir, { appVersion = '' } = {}) {
     putBack(removed) {
       const have = new Set(data.items.map((item) => item.id));
       const items = (removed && Array.isArray(removed.items) ? removed.items : []).filter((item) => item && item.id && !have.has(item.id));
-      data.items.push(...normalise({ items }).items); // normalise keeps each item's own id
+      unforget(items.map((item) => item.id));
+      data.items.push(...normalise({ items }).items.map((item) => ({ ...item, updatedAt: now() }))); // normalise keeps each item's own id
       if (removed && Array.isArray(removed.log)) data.log.push(...removed.log);
       save();
       return data;
@@ -218,7 +259,22 @@ function openStore(dir, { appVersion = '' } = {}) {
 
     setSetting(key, value) {
       data.settings[key] = value;
+      if (SHARED_SETTINGS.includes(key)) data.settings[`${key}At`] = now(); // text-ok: a field name. The same on every device: the newer wins
       save();
+    },
+
+    // Sync: this device's name for its open counts, and the merged shelf.
+    setDevice(id) {
+      device = String(id || 'here');
+    },
+    onWrite(fn) {
+      afterWrite = fn;
+    },
+    replaceAll(next) {
+      if (readOnly) return data;
+      data = normalise(next);
+      write(data);
+      return data;
     },
 
     filePath(name) {
@@ -253,15 +309,19 @@ function openStore(dir, { appVersion = '' } = {}) {
     addNote(itemId, input) {
       const item = find(itemId);
       const text = String(input.text || '').trim().slice(0, 5000);
-      if (!item || (!text && !input.photo)) return null;
+      const kind = NOTE_KINDS.includes(input.kind) ? input.kind : 'note';
+      const where = String(input.where || '').trim().slice(0, 60);
+      // A favourite chapter can be just the chapter ("ch 120"), like on the phone.
+      if (!item || (!text && !input.photo && !(kind === 'favorite' && where))) return null;
       item.notes.push({
         id: crypto.randomUUID(),
         at: new Date().toISOString(),
-        kind: NOTE_KINDS.includes(input.kind) ? input.kind : 'note',
+        kind,
         text,
-        where: String(input.where || '').trim().slice(0, 60),
+        where,
         photo: input.photo ? path.basename(String(input.photo)) : '',
       });
+      touch(item);
       addLog('note', itemId);
       save();
       return item;
@@ -274,18 +334,27 @@ function openStore(dir, { appVersion = '' } = {}) {
       if (!note) return null;
       if ('where' in input) note.where = String(input.where || '').trim().slice(0, 60);
       if ('text' in input) note.text = String(input.text || '').trim().slice(0, 5000);
+      note.editedAt = now();
+      touch(item);
       save();
       return item;
     },
 
     // Deleted pictures, moments and characters go to the Trash too, as a
     // "part" of their book (see trashPart), so they can be put back.
-    deleteNote(itemId, noteId) {
+    // { undo: true } = Undo right after adding it: it goes away without a Trash
+    // entry, and its line in the Log goes too, so a mis-tap doesn't count.
+    deleteNote(itemId, noteId, { undo = false } = {}) {
       const item = find(itemId);
       if (!item) return null;
       const note = item.notes.find((n) => n.id === noteId);
       item.notes = item.notes.filter((n) => n.id !== noteId);
-      if (note) trashPart(item, 'note', note);
+      if (note) touch(item);
+      if (note && undo) {
+        forget(note.id);
+        const i = data.log.findLastIndex((e) => e.type === 'note' && e.itemId === itemId);
+        if (i >= 0 && Date.parse(data.log[i].at) >= Date.parse(note.at) - 1000) forget(`log:${logKey(data.log.splice(i, 1)[0])}`);
+      } else if (note) trashPart(item, 'note', note);
       save();
       return item;
     },
@@ -302,8 +371,9 @@ function openStore(dir, { appVersion = '' } = {}) {
         photo: input.photo ? path.basename(String(input.photo)) : '',
       };
       const existing = input.id && item.characters.find((c) => c.id === input.id);
-      if (existing) Object.assign(existing, fields);
+      if (existing) Object.assign(existing, fields, { editedAt: now() });
       else item.characters.push({ id: crypto.randomUUID(), at: new Date().toISOString(), ...fields });
+      touch(item);
       save();
       return item;
     },
@@ -313,7 +383,10 @@ function openStore(dir, { appVersion = '' } = {}) {
       if (!item) return null;
       const character = item.characters.find((c) => c.id === characterId);
       item.characters = item.characters.filter((c) => c.id !== characterId);
-      if (character) trashPart(item, 'character', character);
+      if (character) {
+        touch(item);
+        trashPart(item, 'character', character);
+      }
       save();
       return item;
     },
@@ -357,7 +430,12 @@ function openStore(dir, { appVersion = '' } = {}) {
         // yourself (Want to, Not now with pages read) is never overruled.
         const statusChosen = input.status !== undefined && input.status !== oldStatus;
         if (item.at > oldAt && ['want', 'owned'].includes(item.status) && !statusChosen) item.status = 'doing';
-        if (!isNew && item.at !== oldAt) addLog('progress', item.id, { value: item.at, delta: item.at - oldAt, unit: item.unit });
+        // A book already finished whose place fills in later (its page count
+        // arrived from the cover search after Paste your list) wasn't read
+        // today: only a change while you read it, or finishing it, is logged.
+        const stillDone = wasDone && item.status === 'done';
+        if (!isNew && item.at !== oldAt && !stillDone) addLog('progress', item.id, { value: item.at, delta: item.at - oldAt, unit: item.unit });
+        if (item.at !== oldAt) item.placeAt = item.updatedAt; // your place has its own time (sync)
       }
 
       // The reading link follows your place: going from ch 216 to 217 turns
@@ -384,10 +462,39 @@ function openStore(dir, { appVersion = '' } = {}) {
         // Un-done the same day (a mis-click): that finish no longer counts in the Log.
         const today = new Date().toDateString();
         const i = wasDone ? data.log.findLastIndex((e) => e.type === 'done' && e.itemId === item.id) : -1;
-        if (i >= 0 && new Date(data.log[i].at).toDateString() === today) data.log.splice(i, 1);
+        if (i >= 0 && new Date(data.log[i].at).toDateString() === today) forget(`log:${logKey(data.log.splice(i, 1)[0])}`);
         item.doneAt = null;
       }
       if (isNew && !input.createdAt) addLog('add', item.id);
+      save();
+      return item;
+    },
+
+    // Undo right after Done: everything Done changed goes back (status, your
+    // place and the link that followed it, the Later day) and the Log forgets
+    // it, so a mis-click leaves no trace: no finish, no pages read.
+    // `before` = { status, at, later } as they were just before Done.
+    undoDone(itemId, before = {}) {
+      const item = find(itemId);
+      if (!item || item.status !== 'done') return null;
+      const status = STATUSES.includes(before.status) && before.status !== 'done' ? before.status : 'want';
+      const at = Number.isFinite(Number(before.at)) ? Number(before.at) : item.at;
+      const atDone = item.at;
+      batching = true;
+      try {
+        this.saveItem({ id: item.id, status, ...(item.kind ? { at } : {}), later: String(before.later || '') });
+      } finally {
+        batching = false;
+      }
+      // The place filled to the end by Done (+) and moved back now (-) cancel
+      // out: both Log lines go (saveItem has just written the second one last).
+      const back = data.log.length - 1;
+      if (item.kind && item.at !== atDone && back >= 0 && data.log[back].type === 'progress' && data.log[back].itemId === item.id) {
+        const fill = data.log.findLastIndex((e, i) => i < back && e.type === 'progress' && e.itemId === item.id);
+        if (fill >= 0 && data.log[fill].delta === -data.log[back].delta) {
+          for (const i of [back, fill]) forget(`log:${logKey(data.log.splice(i, 1)[0])}`);
+        }
+      }
       save();
       return item;
     },
@@ -428,7 +535,10 @@ function openStore(dir, { appVersion = '' } = {}) {
       const key = ['shelfOrder', 'libraryOrder'].includes(field) ? field : 'order';
       ids.forEach((id, i) => {
         const item = find(id);
-        if (item) item[key] = i + 1;
+        if (item && item[key] !== i + 1) {
+          item[key] = i + 1;
+          touch(item);
+        }
       });
       save();
     },
@@ -456,7 +566,7 @@ function openStore(dir, { appVersion = '' } = {}) {
       data.trash = data.trash.filter((entry) => {
         if (!back.has(entry.id) || entry.part) return true;
         const { deletedAt, ...item } = entry;
-        if (!have.has(item.id)) restored.push(item);
+        if (!have.has(item.id)) restored.push({ ...item, updatedAt: now() }); // newer than the delete, so it stays back on every device
         return false;
       });
       data.items.unshift(...restored);
@@ -467,7 +577,8 @@ function openStore(dir, { appVersion = '' } = {}) {
         if (!item) return true; // its book is in the Trash or gone: stays here
         const list = entry.part === 'note' ? item.notes : item.characters;
         if (!list.some((x) => x.id === entry.entry.id)) {
-          list.push(entry.entry);
+          list.push({ ...entry.entry, restoredAt: now() });
+          touch(item);
           list.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
         }
         if (!restored.includes(item) && !touched.includes(item)) touched.push(item);
@@ -480,6 +591,7 @@ function openStore(dir, { appVersion = '' } = {}) {
     // ids: those to delete for good; none = the whole Trash.
     emptyTrash(ids) {
       const which = Array.isArray(ids) ? new Set(ids.map(String)) : null;
+      for (const entry of data.trash) if (!which || which.has(entry.id)) forget(entry.id);
       data.trash = which ? data.trash.filter((entry) => !which.has(entry.id)) : [];
       save();
       return data.trash;
@@ -495,7 +607,7 @@ function openStore(dir, { appVersion = '' } = {}) {
       try {
         for (const change of list) {
           if (!change || !find(String(change.id))) continue;
-          const fields = pick(change, ['category', 'status', 'toSort']);
+          const fields = pick(change, ['category', 'status', 'toSort', 'later']);
           if ('category' in fields) fields.category = String(fields.category);
           changed.push(this.saveItem({ id: String(change.id), ...fields }));
         }
@@ -510,7 +622,12 @@ function openStore(dir, { appVersion = '' } = {}) {
       const item = find(id);
       if (!item) return null;
       item.openedAt = new Date().toISOString();
-      item.openCount = (item.openCount || 0) + 1;
+      // Each device counts its own opens; the total adds them up (sync).
+      const opens = item.opens && typeof item.opens === 'object' ? { ...item.opens } : (item.openCount ? { before: item.openCount } : {});
+      opens[device] = (opens[device] || 0) + 1;
+      item.opens = opens;
+      item.openCount = Object.values(opens).reduce((sum, n) => sum + n, 0);
+      touch(item);
       item.later = ''; // you came back to it
       addLog('open', id);
       save();
@@ -544,17 +661,22 @@ function openStore(dir, { appVersion = '' } = {}) {
       // A book's cover is never swapped for the reading site's picture.
       if (preview.image && !item.image.startsWith('shelf-file:') && !(item.kind && item.image)) item.image = preview.image;
       item.fetchedAt = new Date().toISOString();
+      touch(item);
       save();
       return item;
     },
 
     saveCategories(categories) {
+      const before = data.categories.map((c) => c.id);
       data.categories = categories
         .filter((c) => c && c.id && String(c.name || '').trim())
         .map((c) => ({
           id: String(c.id), name: String(c.name).trim().slice(0, 40), color: cleanColor(c.color), icon: c.icon,
           home: c.home !== false, hidden: Boolean(c.hidden),
         }));
+      const kept = new Set(data.categories.map((c) => c.id));
+      for (const id of before) if (!kept.has(id)) forget(`cat:${id}`); // deleted: not back from another device
+      data.settings.categoriesAt = now();
       save();
       return data.categories;
     },
@@ -574,9 +696,14 @@ function openStore(dir, { appVersion = '' } = {}) {
         data.items.push(item);
         added += 1;
       }
+      let newCategory = false;
       for (const category of parsed.categories) {
-        if (!data.categories.some((c) => c.id === category.id)) data.categories.push(category);
+        if (!data.categories.some((c) => c.id === category.id)) {
+          data.categories.push(category);
+          newCategory = true;
+        }
       }
+      if (newCategory) data.settings.categoriesAt = now();
       save();
       return added;
     },
@@ -617,25 +744,18 @@ function normalise(raw) {
   settings.hints = Array.isArray(saved.hints) ? saved.hints.filter((h) => typeof h === 'string').slice(0, 50)
     : items.every(isStarter) ? [] : ['*'];
   delete settings.gdrive; // the old Google Drive sign-in (removed in 2.5.0): its sealed key goes too
-  return { version: (raw && raw.version) || 1, categories, items, log, settings, trash };
+  // Deleted for good (sync): [{ id, at }], a year.
+  const forgotten = (Array.isArray(raw && raw.forgotten) ? raw.forgotten : [])
+    .filter((f) => f && f.id != null && Date.now() - Math.max(Date.parse(f.at) || 0, Date.parse(f.back) || 0) < FORGET_MS)
+    .map((f) => (typeof f.back === 'string' ? { id: String(f.id), at: f.at, back: f.back } : { id: String(f.id), at: f.at }));
+  return { version: (raw && raw.version) || 1, categories, items, log, settings, trash, forgotten };
 }
 
 // Swaps the last `from` in a link's path for `to` ("chapter-216" -> "chapter-217").
 // The site's name is left alone (w76.onepiece-... must not become w77). Returns
 // '' when the number isn't in the link, so the link stays as it was.
 function followChapter(url, from, to) {
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    return '';
-  }
-  const tail = u.pathname + u.search + u.hash;
-  let last = null;
-  for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === from) last = m;
-  if (!last) return '';
-  const start = u.href.length - tail.length;
-  return u.href.slice(0, start) + tail.slice(0, last.index) + String(to) + tail.slice(last.index + last[0].length);
+  return rules.followChapter(url, from, to);
 }
 
 // A category colour: one of the named colours, or any #rrggbb from the picker.
@@ -675,13 +795,13 @@ function clean(fields) {
   }
   if ('file' in out) out.file = out.file ? path.basename(String(out.file)) : '';
   if ('tags' in out) {
-    const list = Array.isArray(out.tags) ? out.tags : String(out.tags || '').split(',');
-    out.tags = [...new Set(list.map((t) => String(t).trim().toLowerCase()).filter(Boolean))];
+    out.tags = rules.cleanTags(out.tags); // lower case, no leading #, no repeats
   }
   if ('status' in out && !STATUSES.includes(out.status)) out.status = 'want';
   if ('time' in out && !['quick', 'medium', 'long'].includes(out.time)) out.time = 'quick';
-  if ('rating' in out) out.rating = Math.max(0, Math.min(5, Number(out.rating) || 0));
+  if ('rating' in out) out.rating = rules.cleanRating(out.rating); // whole stars, 0-5
   if ('inbox' in out) out.inbox = Boolean(out.inbox);
+  if ('ongoing' in out) out.ongoing = out.ongoing === true; // the cover search knows the series is still coming out
   if ('kind' in out && !KINDS.includes(out.kind)) out.kind = '';
   if ('unit' in out && !UNITS[out.unit]) out.unit = '';
   // Manga has half chapters (120.5), so one decimal place is kept.

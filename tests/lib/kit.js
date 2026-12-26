@@ -23,8 +23,9 @@ const http = require('http');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 // --- The fake internet -------------------------------------------------------------
-// Pages on *.test answer with a title, a picture and a site name; Apple Books,
-// AniList and Open Library answer cover searches; pictures are a small PNG.
+// Pages on *.test answer with a title, a picture (none on nopic.*) and a site name; AniList and
+// Open Library answer cover searches (books: three of a title, the most-read in the middle, and
+// its editions); pictures are a small PNG.
 // Anything else is "offline".
 const asked = [];
 function page(url) {
@@ -34,38 +35,64 @@ function page(url) {
   return `<!doctype html><html><head><title>${title}</title>
     <meta property="og:title" content="${title}"><meta property="og:site_name" content="${u.hostname}">
     <meta property="og:description" content="A page from the fake internet.">
-    <meta property="og:image" content="https://img.test/${slug}.png"></head><body>${title}</body></html>`;
+    ${u.hostname.startsWith('nopic.') ? '' : `<meta property="og:image" content="https://img.test/${slug}.png">`}</head><body>${title}</body></html>`;
 }
 function answer(url, init = {}) {
   const u = new URL(url);
   const json = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
-  if (u.hostname === 'img.test' || u.hostname.endsWith('.mzstatic.com') || u.hostname === 's4.anilist.co' || u.hostname === 'covers.openlibrary.org') {
+  if (u.hostname === 'img.test' || u.hostname === 's4.anilist.co' || u.hostname === 'covers.openlibrary.org') {
     return new Response(PNG, { status: 200, headers: { 'content-type': 'image/png' } });
-  }
-  if (u.hostname === 'itunes.apple.com') {
-    const term = u.searchParams.get('term') || 'book';
-    return json({ results: [1, 2, 3].map((n) => ({
-      trackName: `${term} (book ${n})`, artistName: 'Fake Author', releaseDate: '2001-01-01T00:00:00Z',
-      artworkUrl100: `https://img.test/apple-${n}-100x100bb.png`,
-    })) });
   }
   if (u.hostname === 'graphql.anilist.co') {
     const search = (() => { try { return JSON.parse(init.body).variables.search; } catch { return 'manga'; } })();
+    // Like the real "Haikyuu!!": one-shot stories answer before the finished series.
+    // "... running" is a series still coming out (no chapter count yet).
+    const one = (title, extra) => ({ title: { english: title, romaji: '' }, coverImage: { extraLarge: `https://img.test/${encodeURIComponent(title)}.png`, large: `https://img.test/${encodeURIComponent(title)}-l.png` }, startDate: { year: 2012 }, staff: { nodes: [{ name: { full: 'Fake Mangaka' } }] }, ...extra });
+    if (/series/i.test(search)) {
+      return json({ data: { Page: { media: [
+        one(`${search} one-shot`, { chapters: 1, volumes: null, format: 'ONE_SHOT', status: 'FINISHED' }),
+        one(`${search} novel`, { chapters: null, volumes: 13, format: 'NOVEL', status: 'FINISHED' }),
+        one(search, { chapters: 404, volumes: 45, format: 'MANGA', status: 'FINISHED' }),
+      ] } } });
+    }
+    if (/running/i.test(search)) return json({ data: { Page: { media: [one(search, { chapters: null, volumes: null, format: 'MANGA', status: 'RELEASING' })] } } });
     return json({ data: { Page: { media: [1, 2].map((n) => ({
       title: { english: `${search} ${n}`, romaji: '' }, coverImage: { extraLarge: `https://img.test/anilist-${n}.png`, large: `https://img.test/anilist-${n}-l.png` },
       chapters: 100 + n, volumes: null, startDate: { year: 2010 }, staff: { nodes: [{ name: { full: 'Fake Mangaka' } }] },
     })) } } });
   }
-  if (u.hostname === 'openlibrary.org') return json({ docs: [{ title: u.searchParams.get('q'), author_name: ['Fake Author'], first_publish_year: 1999, cover_i: 7, number_of_pages_median: 321 }] });
+  if (u.hostname === 'openlibrary.org') {
+    // A book's other editions: two English ones with covers, one French, one without a cover.
+    const works = /^\/works\/(OL\d+W)\/editions\.json$/.exec(u.pathname);
+    if (works) {
+      const n = Number(works[1].slice(2, -1));
+      return json({ entries: [
+        { publish_date: '2015', covers: [n * 10 + 1], languages: [{ key: '/languages/eng' }], number_of_pages: 330 },
+        { publish_date: '2021', covers: [n * 10 + 2], languages: [{ key: '/languages/eng' }] },
+        { publish_date: '2019', covers: [n * 10 + 3], languages: [{ key: '/languages/fre' }] },
+        { publish_date: '2023', languages: [{ key: '/languages/eng' }] },
+      ] });
+    }
+    // Three books share the title; the one most people read (OL2W) is second here.
+    const q = u.searchParams.get('q');
+    const book = (n, reads) => ({ key: `/works/OL${n}W`, title: q, author_name: ['Fake Author'], first_publish_year: 1990 + n, cover_i: n, number_of_pages_median: 320 + n, readinglog_count: reads });
+    return json({ docs: [book(1, 5), book(2, 900), book(3, 40)] });
+  }
   if (/youtube\.com$|vimeo\.com$/.test(u.hostname) && u.pathname.includes('oembed')) return json({ title: 'A fake video', author_name: 'Fake Channel', thumbnail_url: 'https://img.test/video.png', provider_name: 'YouTube' });
   if (u.hostname.endsWith('.test') || u.hostname === 'example.com' || u.hostname === 'www.example.com') {
     return new Response(page(url), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
   }
   throw new TypeError(`offline in tests: ${u.hostname}`);
 }
+const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
-  const url = typeof input === 'string' ? input : input.url;
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   asked.push(url);
+  // A fake server the test started itself on this PC (sync-test's fake Google)
+  // is reached for real; everything else is the fake internet above.
+  if (/^http:\/\/127\.0\.0\.1:\d+\//.test(url)) return realFetch(input, init);
+  // slow.*.test pages take 1.5 s, so a test can see what shows while a link loads.
+  if (/^https?:\/\/slow\./.test(url)) await new Promise((r) => setTimeout(r, 1500));
   return answer(url, init);
 };
 
@@ -265,6 +292,33 @@ function makeKit(name, win, { dir, file, errors }) {
   const item = (id) => saved().items.find((i) => i.id === id);
   const pageItem = (id) => js(`findItem(${JSON.stringify(id)})`);
   const closeDialogs = () => js(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.popover').forEach((p) => p.remove()); 1`);
+  // Settings (3.4.0): the ... menu is short; set-once things are parts of
+  // Settings. settingsPart('data') opens it there through real clicks;
+  // viaMenu(entry) runs a row wherever it lives now (menu or a Settings part).
+  const SETTINGS_ROWS = { bookmarks: 'data', import: 'data', export: 'data', folder: 'data', refresh: 'data', examples: 'data', welcome: 'help', keys: 'help', counts: 'counts' };
+  const settingsPart = async (part) => {
+    await closeDialogs();
+    await click('.page-head [data-action="menu"]');
+    await until(`!!document.querySelector('#menu [data-menu="settings"]')`);
+    await click('#menu [data-menu="settings"]');
+    await until(`$('#settings').open && !!document.querySelector('#settings [data-part]')`);
+    if (!(await js(`!!document.querySelector('#settings [data-part="${part}"].on')`))) {
+      await click(`#settings [data-part="${part}"]`);
+      await until(`!!document.querySelector('#settings [data-part="${part}"].on')`);
+    }
+  };
+  const viaMenu = async (entry) => {
+    const part = SETTINGS_ROWS[entry];
+    if (!part) {
+      await closeDialogs();
+      await click('.page-head [data-action="menu"]');
+      await until(`!!document.querySelector('#menu [data-menu]')`);
+      return click(`#menu [data-menu="${entry}"]`);
+    }
+    await settingsPart(part);
+    await until(`!!document.querySelector('#settings [data-menu="${entry}"]')`);
+    return click(`#settings [data-menu="${entry}"]`);
+  };
   const shot = async (shotName) => {
     const shots = path.join(__dirname, '..', '..', 'shots');
     fs.mkdirSync(shots, { recursive: true });
@@ -284,7 +338,7 @@ function makeKit(name, win, { dir, file, errors }) {
 
   return {
     win, js, dir, file, check, step, until, wait, saved, savedSoon, click, hover, key, type, retype, mouse, locate,
-    toasts, clearToasts, pick, go, item, pageItem, closeDialogs, shot, finish, covered,
+    toasts, clearToasts, pick, go, item, pageItem, closeDialogs, settingsPart, viaMenu, shot, finish, covered,
     answers, calls, clip, asked, png: PNG,
     quickAdd: () => quickAdd && quickAdd(),
   };

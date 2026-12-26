@@ -27,7 +27,8 @@ rights are needed, and puts Shelfish on your desktop and in the Start menu.
 distribution (Arch, Fedora, Ubuntu...), or use
 [shelfish.deb](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.deb) on Debian, Ubuntu and Mint. See
 [Linux](#linux) for how to start it. On **Arch / EndeavourOS / Manjaro**,
-[shelfish.pacman](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman) installs it like any app.
+[shelfish.pacman](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.pacman) installs it like any app, and on
+**Fedora** [shelfish.rpm](https://github.com/yuvraj-malethia/Shelfish/releases/latest/download/shelfish.rpm) does.
 
 ### "Run anyway": the warnings you'll see, and why
 
@@ -61,8 +62,11 @@ or Google Drive, it offers to bring that shelf back.
 
 ## Why you can trust it
 
-- **Your shelf stays on your PC**: no account, no server, no tracking. It's
-  one folder, `%APPDATA%\Shelfish`, that you can export, back up or delete.
+- **Your shelf stays on your PC**: no account, no ads, and nothing you save is
+  ever sent to anyone. It's one folder, `%APPDATA%\Shelfish`, that you can
+  export, back up or delete. The only thing Shelfish sends by itself is a few
+  anonymous counts once a day, so its one developer knows what people use; you
+  can read that code, turn it off or delete it (see [Privacy](#privacy)).
 - **Open source** under the [GPL-3.0 license](LICENSE): every line is here to
   read. See [Privacy](#privacy) for exactly what goes out, and
   [SECURITY.md](SECURITY.md) for how it's locked down.
@@ -242,8 +246,9 @@ that day stops counting in the Log.
 
 For "I want to watch this, but I'm studying for two days":
 
-- On Home press the **hourglass** (or **L**): Tomorrow, In 3 days, This weekend,
-  Next week, or Pick a day. Or set **Come back to it** in Edit.
+- On Home press the **hourglass** (or **L**): Tomorrow, This weekend, Next
+  week, In a month, or Pick a day. Or set **Come back to it** in Edit, or pick
+  many cards on the Shelf and press **Later** once for all of them.
   **Remove the day** (in the same menu) cancels it.
 - Until that day it stays off Home and its card says "Back Sat 31 Oct".
 - On the day it's **dealt first**, marked **For today**, even from a category
@@ -277,10 +282,11 @@ right.
   chapter number in its links, the Book page says the link won't follow.
 - **Drag covers** to arrange Reading now and Up next.
 - Hover a cover for **Edit** and **Choose a different cover**.
-- **Covers are found for you** (no keys needed): Apple Books first (forgiving:
-  "harry potter 3" finds Prisoner of Azkaban), AniList for manga series, Open
-  Library for page counts. Covers are downloaded into your shelf, so they work
-  offline.
+- **Covers are found for you** (no keys needed): Open Library for books (the
+  most-read book of that title first, then its other English editions, with
+  page counts), AniList for manga series. Want a sharper cover or your own
+  edition? Copy a picture in your browser and press Paste under the covers.
+  Covers are downloaded into your shelf, so they work offline.
 - Monthly stats in one line: pages and chapters read this month, days you read.
 
 **Paste your list** adds many at once, one per line:
@@ -309,7 +315,8 @@ read, pages, chapters, and how many you haven't read yet.
 - **By year**: face-out covers on a shelf per section: **Reading now**, **Up
   next**, each year you finished books in, **Earlier** (before Shelf), and
   **Not now**. Under each book: its stars, "Reading, p. 65 of 471",
-  "Up next", "Not now" or "Not now, p. 180 of 456".
+  "Up next", "Not now" or "Not now, p. 180 of 456". A finished book with no
+  stars yet shows **Rate it**: click it for the stars.
 - **One shelf**: everything together.
 - **Spines**: books standing spine-out, like a real bookcase.
 
@@ -372,16 +379,21 @@ Click any cover.
   follows your chapter, Finished with stars.
 - Three page-flag tabs:
   - **Moments**: a quote, a favourite chapter or a thought, with where you were
-    and an optional photo.
+    and an optional photo. A favourite chapter can be just the chapter
+    ("ch 120"), no words needed.
   - **Characters**: who is who, where they first appeared, with a picture.
 
     ![Characters](docs/screenshots/dark-book-characters.jpg)
-  - **Gallery**: manga panels and pages you saved, grouped by chapter. Paste a
-    screenshot (Ctrl+V) or drop pictures on the page. Hover one to edit its
+  - **Gallery**: manga panels and pages you saved, grouped by chapter (the
+    number after "ch", else the first number; none goes last). The chapter box
+    starts at your place and the caption is optional. Paste a screenshot
+    (Ctrl+V) or drop pictures on the page. Hover one to edit its
     chapter and caption or delete it; click one (or Tab to it and press Enter)
     to see it big (arrow keys for the next one, click around it to close).
 
     ![Book gallery](docs/screenshots/dark-book-gallery.jpg)
+- A finished book's page has its **one line to remember it by**, right under
+  the stars (Enter saves it, with Undo).
 - **Cover, size and colour** (the small button under the cover) opens a card
   beside it: search another cover, set the real size, pick the book's own
   colour (used on the spine, and on the cover when it has no picture),
@@ -410,8 +422,12 @@ Everything you saved, in a drawer per category.
 - **Cards or a list**, chosen per category and remembered.
 
   ![List view](docs/screenshots/dark-shelf-list.jpg)
-- **Search as you type** (press /), with the matching words highlighted;
-  `#tag` searches tags only.
+- **Search as you type** (press /), with the matching words highlighted. A
+  search looks **everywhere**: every category and every status (Done and Not
+  now too); pick a tab while searching to narrow it, and clearing the search
+  takes you back to the tab you were on. `#maps` looks at tags only, so
+  `#maps live` finds the tagged things with "live" in them.
+- A category that holds only finished things opens on **Done**.
 
   ![Search](docs/screenshots/dark-shelf-search.jpg)
 - **Hover a card** for quick actions: Open, Done (or Not done), Move to another
@@ -452,6 +468,10 @@ Everything you saved, in a drawer per category.
 - Your **run of days**, how many things you **finished this month**, and how
   many you **opened this week**.
 - A **six-month calendar** of the days you opened, read or finished something.
+  **Click a day** to see it whole, from midnight to midnight, as a washing line:
+  what you saved, opened, read (pages per book), noted and finished, and when.
+  Arrows (or the arrow keys) step a day or a week; **Go to a date** jumps
+  anywhere. Many links saved together hang as one pile you can open.
 - **Finished**: everything you finished, with rating and one line to remember
   it by. **Recently opened** below.
 
@@ -469,7 +489,13 @@ Every field is there, laid out in two columns.
   chapters, volumes), I'm at / Out of, Author, Finished in (for the Library).
 
   ![Edit, lower half](docs/screenshots/dark-edit-book-bottom.jpg)
-- **Rating** and **One line to remember it by** when it's done.
+- **Rating** (whole stars) and **One line to remember it by** when it's done.
+- **A new book or manga finds its own cover**: about a second after you stop
+  typing its title (or once a link's page title arrives), the best match's
+  cover, author and length come in. A typed title only takes a book with that
+  title; change the title and a cover that no longer fits goes again. It never
+  replaces a picture you gave or numbers you typed.
+- Tags are saved without a leading `#`.
 - **Right, "how it looks"**: the card's preview, **Change picture**, **Paste
   picture**, **No picture**, **Trim edges** (cuts a white margin off a cover
   screenshot; never automatic, since some covers have a light edge by design;
@@ -506,13 +532,39 @@ All in **Backups** (the ... menu).
 - **A new PC**: install Shelfish, and the welcome finds your shelf in OneDrive
   or a Google Drive folder and offers to restore it, or **Restore from Google
   Drive** signs in and brings back the newest copy there.
+- **Sync**: one shelf on all your computers (Windows and Linux, even two
+  systems on one PC). Sign in with Google on each, then turn on **Sync**. A
+  change goes up a few seconds after you make it and the others see it within
+  two minutes while they're open. Everything on your shelf syncs: items,
+  notes, characters, pictures, the Log, the Trash, categories, the Library's
+  look, your weekly goal, the hints you've seen. Each computer keeps its own
+  theme, language, window and backup folder. Shelves are merged item by item,
+  so working on two computers loses nothing: for the same field changed on
+  both, the newer change wins, and your page in a book never goes back
+  because of an older edit elsewhere. Deletions go to the other computers'
+  Trash (30 days to put back), and a sync that would move more than 10 things
+  to the Trash asks first. Your shelf as it was is kept as
+  `shelf.json.before-sync` before every change. A shelf from a newer
+  Shelfish is never changed: that computer is asked to update.
+- **Password lock** (optional, off at first): under Google Drive, **Lock with
+  a password** locks everything Shelfish keeps in your Drive (the synced
+  shelf, the daily copies, the pictures), so only your computers can read it,
+  not even Google. Each computer asks for the password once. You get a
+  **recovery code** once: keep it outside Shelfish. Forgot the password? Any
+  computer that is already unlocked can set a new one without the old one;
+  a new computer can use the recovery code. Without both, and with no
+  computer still unlocked, what's in Drive can't be opened by anyone (your
+  computers still have their own shelf). Standard methods only: PBKDF2-SHA256
+  (600,000 rounds) and AES-256-GCM ([`src/sync/lock.js`](src/sync/lock.js)).
 
 ## Small things worth knowing
 
 - **The window reopens the way you left it**: same size and place, maximized
   if it was (a place on a screen that's no longer connected is ignored).
 - **Undo** after a ribbon tap, a status change, a move, a deleted item, a
-  Later, or dragging a book to another year.
+  Later, or dragging a book to another year. **Done** has Undo too: it puts
+  back the status, your place, the reading link and the Later day, and the
+  Log forgets it. Next to it, **Rate it** gives the stars at once.
 - **The Trash** (... menu): whatever you delete (links, books, files,
   imported bookmarks, and a book's pictures, moments and characters) waits
   there for 30 days with its notes, pictures and place. **Restore** puts it back as it was; **Delete for good** and **Empty
@@ -528,8 +580,14 @@ All in **Backups** (the ... menu).
 - **Hints**: a few small bubbles point at things the first time you meet
   them. Each one shows once, ever.
 - **The ... menu** in three groups: your shelf, your data, and help, with
-  **Report a problem** in orange. If something goes wrong in the app,
-  Shelfish offers to report it (once per start).
+  **Report a problem** in orange and **Tell us what you think** under it. If
+  something goes wrong in the app, Shelfish offers to report it (once per
+  start).
+- **Messages to the developer**: Report a problem, Suggest an idea (in About)
+  and Tell us what you think are small windows inside the app; no GitHub
+  account is needed. After a week of use, Home asks once "How is Shelfish
+  working for you?" with five faces: one tap is enough. Closing it brings it
+  back a week later; from the second time it also offers "Don't ask again".
 
   ![The ... menu](docs/screenshots/dark-menu.jpg)
 - **No emoji, no clutter**: one orange accent, condensed caps titles,
@@ -554,6 +612,7 @@ All in **Backups** (the ... menu).
 | Enter | Open the card (Home) |
 | D / E / L | Done / Edit / Later (Home) |
 | / | Search (the Shelf, or Books when you're there) |
+| Left / Right | The tab before / after: Shelf categories, Books tabs, a book's tabs. A sideways two-finger swipe on a touchpad does the same, one tab per swipe |
 | Ctrl+click | Start selecting on the Shelf (then click, Shift+click, Ctrl+A, Delete) |
 | Esc | Close a menu, card or dialog; back from a Book page |
 | Ctrl+Enter | Save in Add / Edit, and a folder in the bookmarks sorter |
@@ -597,13 +656,16 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Arch, EndeavourOS, Manjaro**: download `shelfish.pacman`, then
   `sudo pacman -U ~/Downloads/shelfish.pacman`. Shelfish is then in your app
   menu with its icon, like any other app; `sudo pacman -R shelfish` removes it.
+- **Fedora**: download `shelfish.rpm`, then
+  `sudo dnf install ~/Downloads/shelfish.rpm`. Shelfish is then in your app
+  menu; `sudo dnf remove shelfish` removes it.
 - **AppImage** (any distribution): download `Shelfish.AppImage`, make it
   runnable (`chmod +x Shelfish.AppImage`, or Properties > Allow executing as
-  a program), then open it from your file manager. The first time, it asks
-  to **add itself to your app menu**: say yes and open it from the menu from
-  then on (keep the file where it is). If it doesn't start, install `fuse2`
-  once (Arch: `sudo pacman -S fuse2`). Browsers won't run it straight from
-  the download bar; that's a safety rule, not a fault.
+  a program), then open it from your file manager. To have it in your app
+  menu, use a tool made for that, such as **Gear Lever** or
+  **AppImageLauncher**. If it doesn't start, install `fuse2` once (Arch:
+  `sudo pacman -S fuse2`). Browsers won't run it straight from the download
+  bar; that's a safety rule, not a fault.
 - Started from a terminal, Shelfish keeps that terminal busy while it's
   open (that's normal: closing the terminal closes Shelfish). Use the app
   menu instead.
@@ -619,7 +681,7 @@ Shelfish runs on Linux too, from the same code as on Windows.
 - **Ctrl+Alt+S** from other apps works on X11 desktops; most Wayland
   desktops don't let apps listen for keys outside their window.
 - Updates: Shelfish tells you when a new version is out; download the new
-  AppImage, .deb or .pacman the same way (Update now is Windows only).
+  AppImage, .deb, .pacman or .rpm the same way (Update now is Windows only).
 
 The Linux builds aren't code-signed (Linux doesn't ask for it). A Mac
 version may come later.
@@ -649,17 +711,39 @@ version may come later.
 
 ## Privacy
 
-- No account, no tracking, no analytics. Your shelf is a file on your PC
-  (`%APPDATA%\Shelfish\shelf.json`).
+- No account and no ads. Your shelf is a file on your PC
+  (`%APPDATA%\Shelfish\shelf.json`), and nothing in it is ever sent to me.
+- **Anonymous counts** (on unless you turn them off; a letter says so the
+  first time): once a day Shelfish sends a random number made on your PC
+  (not linked to you), its version, Windows or Linux, how many times each
+  part was opened (Home, Books, Library, Shelf, Log, Add...) and roughly how
+  many things you saved (0, 1-10, 11-100, 100+). Never titles, links, notes,
+  pictures, files, your name, email, IP address or anything you typed. All
+  of it is one small file, [`src/counting/counting.js`](src/counting/counting.js),
+  which Shelfish runs in a closed box that can't read your shelf or files and
+  can only send those numbers to one address. In the ... menu, Anonymous
+  counts shows exactly what was sent, the code itself, and a switch. You can
+  also delete the file: Shelfish then sends nothing and remembers that you
+  deleted it. A changed file never runs. With Sync, turning counts off on one
+  computer turns them off on all of them (turning them on only counts for the
+  computer you're on). The service (`server/report`) keeps
+  one row per random number per day, for 90 days, and no addresses.
 - What goes out, and only when you use it: link previews and cover searches
-  (the sites and Apple Books / AniList / Open Library are asked directly),
+  (the sites and AniList / Open Library are asked directly),
   the cloud folder you back up to, your
-  own Google Drive if you sign in (only files Shelfish made; see the
+  own Google Drive if you sign in, for backups and Sync (only files Shelfish
+  made, straight from your computer to your Drive, never through a server of
+  mine; lock them with a password and not even Google can read them; see the
   [privacy policy](https://yuvraj-malethia.github.io/Shelfish/privacy.html)),
   and GitHub for updates (every few hours, nothing about you is sent; Update
   now downloads the installer from GitHub).
-- Report a problem copies a few lines (version, Windows version, recent
-  errors) for you to paste; Shelfish never sends them itself.
+- Report a problem, Suggest an idea and Tell us what you think send nothing
+  until you press Send (or tap a face on the Home card). Then your words, the
+  version and your system go through a small message service
+  (`server/report`) into a private inbox only the developer can read; the
+  error log only if you tick it, after you've seen it. An email you leave is
+  only used to answer you. Nothing from your shelf is sent. "Report on GitHub
+  instead" lets you post a problem or an idea publicly yourself.
 
 ## For developers
 
@@ -688,17 +772,26 @@ src/store.js          shelf.json + files/: load/normalise, saveItem rules, notes
                       reorder, spines, settings, watch for outside changes
 src/seed.js           item defaults (makeItem), starter categories, default settings, upgrades
 src/preview.js        a page's title and picture (<meta> tags; oEmbed for YouTube/Vimeo)
-src/covers.js         cover search (Apple Books, AniList, Open Library) and download
+src/covers.js         cover search (AniList, Open Library) and download
 src/cover-tools.js    trim a cover's white margin; a cover's colours for its spine and its page glow
 src/bookmarks.js      read bookmarks from browsers on this PC (Chromium family, Firefox family)
 src/edition.js        "Shelfish Test", a separate copy for trying things as a new user
 src/backup.js         daily copy to a folder; OneDrive / Google Drive folders; restore lookup
-src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out
+src/gdrive.js         Sign in with Google: daily copy to your Drive, restore, sign out,
+                      the synced shelf, the password lock on what's in Drive
+src/sync/merge.js     how two shelves become one (per item, newest change wins)
+src/sync/sync.js      when Sync runs (after a change, every 2 minutes, on quit)
+src/sync/lock.js      the password lock (PBKDF2-SHA256 + AES-256-GCM)
+src/counts.js         Anonymous counts: on/off, what was sent, runs counting.js in a closed box
+src/counting/         counting.js, the only code that builds the counts message
 src/google-app.js     Shelfish's Google client: not in the public code; release builds add it
 src/log.js            the error log (logs\shelfish.log)
 src/updates.js        Check for updates (GitHub releases, test versions) and Update now (download + sha512 check)
 src/renderer/
   index.html          the page shell and dialogs
+  rules.js            the rules every Shelfish app shares (what Home deals, Later days,
+                      search, chapter order, sorting, the link that follows your chapter)
+  i18n.js             the words, from src/locales/*.json
   app.js              state, navigation, every click (data-action), keys, drop/paste
   home.js             the deal, rows, Later menu, weekly goal
   reading.js          Books: In progress, Library (sizes, looks, spines, View menu), Gallery,
@@ -707,17 +800,24 @@ src/renderer/
   shelf.js            drawers, flags, per-category status filter, search, list view,
                       Select (pick many: move, status, delete)
   log.js              week, calendar, finished
+  day.js              one day of the Log: the washing line, Go to a date
+  swipe.js            touchpad swipes and the Left/Right keys between tabs
   editor.js           Add/Edit dialog, title guess, cover search, categories dialog
   import.js           Import bookmarks: browsers, folders, the sorter
   trash.js            the Trash: delete with Undo, restore, delete for good
-  settings.js         the Backups window: backup folder, Google Drive
-  about.js            About, What's new, updates, Report a problem
+  settings.js         the Backups window: backup folder, Google Drive, Sync, the lock
+  counts.js           the Anonymous counts window
+  about.js            About, What's new, updates
+  report.js           Report a problem, Suggest an idea, Tell us what you think
+                      (sent to server/report), and the feedback card on Home
   welcome.js          the welcome cards (How Shelfish works)
   hints.js            one-time hint bubbles
   ui.js               helpers, cards, ribbons, popovers, toasts, Later helpers
   icons.js            generated Phosphor icons
+  category-icons.js   generated: the category icon picker's icons and names
   styles.css          the whole look (light and dark)
   art/, fonts/        illustrations (shrunk), Archivo and Outfit
+server/report/         the message service (a Cloudflare Worker) and how to set it up
 build/                icon and full-size illustrations
 scripts/              build-assets.js, make-icon.js, shots.js (screenshot walk)
 docs/screenshots/     the pictures in this README
@@ -836,9 +936,8 @@ ones I know about. If you find another, please
 - **The Windows installer isn't code-signed yet**, so Edge and Windows warn
   before it runs (see ["Run anyway"](#run-anyway-the-warnings-youll-see-and-why)).
 - **No Mac version and no phone app yet.**
-- **Two computers don't sync yet.** Windows and Linux on the same PC (or two
-  PCs) each keep their own shelf. You can move a shelf with a backup and
-  Restore. Sync is planned.
+- **Sync needs Google Drive.** OneDrive or a folder you choose isn't offered
+  for sync yet. Sync only runs while Shelfish is open.
 - **Ctrl+Alt+S only works while Shelfish is open**, and on Linux only on X11
   desktops (most Wayland desktops don't allow it).
 - **Update now is Windows only.** On Linux, download the new version the same
@@ -850,7 +949,7 @@ ones I know about. If you find another, please
   120.5, may need the link edited once.
 - **Linux has been tried by hand only on EndeavourOS (KDE).** Other
   distributions are covered by the automatic tests, not by a person yet.
-- **English only.**
+- **English only** for now (Shelfish is ready for translations).
 
 ## Troubleshooting
 
@@ -865,13 +964,27 @@ ones I know about. If you find another, please
 
 ## Contributing
 
-Bug reports and ideas are welcome: use Report a problem in the app, or the
-issue forms on GitHub. Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md):
+Bug reports and ideas are welcome: use Report a problem or Suggest an idea in
+the app (private), or the issue forms on GitHub (public). Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md):
 open an issue first, and on your first pull request a bot asks you to sign the
 [Contributor License Agreement](CLA.md) with one comment.
 
 ## Version history
 
+- **3.4.0**: **Sync**: one shelf on all your computers through your own Google
+  Drive, with an optional **password lock** so not even Google can read it.
+  **Click a day** in the Log's calendar to see what you read, saved, opened and
+  finished. **Send a problem, an idea or what you think** from inside
+  Shelfish, privately. **Anonymous counts**, with exactly what's sent shown in
+  the ... menu and a switch. Also: Undo and Rate it after Done; search looks
+  everywhere; Later has In a month and works on many cards at once; a typed
+  book title finds its cover; manga links show the chapter they're at; more
+  category icons with search; the welcome asks for a locked Drive copy's
+  password itself; the AppImage no longer asks about the app menu.
+- **3.3.0**: Shelfish is ready for other languages (it follows your system's
+  language once a translation exists, and the ... menu can pick another).
+  The dock's names always fit on one line; Backups has its own icon. The
+  AppImage is packed so more AppImage tools can open it.
 - **3.2.0**: a new look (warmer light mode, orange for what you pick, a soft
   glow in the colour of where you are; a book's page glows in its cover's
   colour; dark mode too). **Update now** on Windows: downloaded, checked and

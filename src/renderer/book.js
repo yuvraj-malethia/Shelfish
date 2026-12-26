@@ -64,6 +64,8 @@ function renderBook(root) {
             ${ribbon(item, 'big')}
           </div>
           ${bookControls(item)}
+          ${item.status === 'done' ? `<label class="field bp-take"><span>${t('editor.takeaway')}</span>
+            <input id="bp-take" data-id="${id}" value="${esc(item.takeaway)}" placeholder="${t('editor.takeawayHint')}" maxlength="300" spellcheck="true"></label>` : ''}
           ${readButton(item)}
           <button class="pill-btn small flat bp-look-btn" data-action="bp-look" title="${t('book.lookTip')}">${icon('palette')}${t('book.look')}</button>
         </aside>
@@ -153,7 +155,7 @@ document.addEventListener('scroll', (event) => {
 }, true);
 window.addEventListener('resize', () => placeLookCard());
 
-// Cover search on the Book page: quick results first (books), then the full set.
+// Cover search on the Book page: one search, shown once (see editor.js findCover).
 async function bookFindCover() {
   const item = findItem(state.bookId);
   const query = ($('#bp-cover-q')?.value || item.title).trim();
@@ -165,12 +167,9 @@ async function bookFindCover() {
     if (!$('#bp-cover-results')) return;
     bookDraft.covers = list;
     $('#bp-cover-results').innerHTML = list.length ? coverPicks(list, 'bp') : `<p class="ed-status warn">${t('cover.noneBook')}</p>`;
+    tipFound('bp', list.length > 0);
     placeLookCard();
   };
-  if (item.kind === 'book') {
-    const quick = await shelf.searchCovers(query, item.kind, true);
-    if (quick.length) show(quick);
-  }
   show(await shelf.searchCovers(query, item.kind));
 }
 
@@ -178,6 +177,7 @@ async function bookUseCover(result) {
   const item = findItem(state.bookId);
   const changes = { image: await keepCover(result.image) };
   if (!item.author && result.author) changes.author = result.author;
+  if (typeof result.ongoing === 'boolean') changes.ongoing = result.ongoing;
   // A count below your place is wrong for you (another series, an old count): never let it move you back.
   if (!item.total && result.total && result.total >= (item.at || 0)) Object.assign(changes, { total: result.total, ...(result.unit ? { unit: result.unit } : {}) });
   await updateItem(item.id, changes);
@@ -242,11 +242,23 @@ async function addMoment() {
   const text = $('#moment-text').value.trim();
   const where = $('#moment-where').value.trim();
   if (!text && !bookDraft.photo && !(bookDraft.kind === 'favorite' && where)) return $('#moment-text').focus();
-  upsertItem(await shelf.addNote(item.id, { kind: bookDraft.kind, text, where, photo: bookDraft.photo }));
+  const saved = await shelf.addNote(item.id, { kind: bookDraft.kind, text, where, photo: bookDraft.photo });
+  if (!saved) return;
+  upsertItem(saved);
+  const added = saved.notes[saved.notes.length - 1];
   bookDraft.photo = '';
   await syncLog();
   render();
-  toast(bookDraft.kind === 'quote' ? t('book.quoteSaved') : bookDraft.kind === 'favorite' ? t('book.favSaved') : t('book.thoughtSaved'));
+  // Undo takes it away again (no Trash entry, no line in the Log), like the phone.
+  toast(bookDraft.kind === 'quote' ? t('book.quoteSaved') : bookDraft.kind === 'favorite' ? t('book.favSaved') : t('book.thoughtSaved'), {
+    label: t('common.undo'),
+    run: async () => {
+      const back = await shelf.deleteNote(item.id, added.id, { undo: true });
+      if (back) upsertItem(back);
+      await syncLog();
+      render();
+    },
+  });
 }
 
 // --- Characters --------------------------------------------------------------------
@@ -331,15 +343,14 @@ function galleryTab(item) {
       : emptyTab(t('book.noPictures'))}`;
 }
 
-// The chapter (or page) number in "ch 162", "p. 40"; none sorts last.
+// The chapter a picture is from: after "ch", else the first number, none last (rules.js).
 function chapterOf(where) {
-  const m = String(where || '').match(/\d+(?:\.\d+)?/);
-  return m ? Number(m[0]) : Infinity;
+  return ShelfRules.chapterOf(where);
 }
 
 // A book's pictures in chapter order (same chapter: the order you saved them).
 function panelsOf(item) {
-  return item.notes.filter((n) => n.photo).sort((a, b) => chapterOf(a.where) - chapterOf(b.where) || a.at.localeCompare(b.at));
+  return ShelfRules.panelsOf(item);
 }
 
 // Pictures (already in chapter order) cut into one group per chapter.
@@ -542,6 +553,21 @@ async function bookAction(action, el) {
       return openLookCard(el);
     case 'bp-look-close':
       return closeLookCard();
+    case 'bp-tip-how':
+      openTip('bp');
+      return placeLookCard();
+    case 'bp-paste-cover': {
+      // Like Edit's Paste picture: a picture you copied becomes the cover.
+      const info = await shelf.pasteImage();
+      if (!info) {
+        toast(t('editor.noPicClip'));
+        openTip('bp', true);
+        return placeLookCard();
+      }
+      await updateItem(item.id, { image: fileUrl(info.file) });
+      toast(t('cover.new'));
+      return render();
+    }
     case 'bp-size': {
       const preset = SIZES[el.dataset.size];
       $('#bp-size').value = sizeText(preset);

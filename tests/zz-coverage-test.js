@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const src = path.join(__dirname, '..', 'src', 'renderer');
-const code = fs.readdirSync(src).filter((f) => f.endsWith('.js') && f !== 'icons.js')
+const code = fs.readdirSync(src).filter((f) => f.endsWith('.js') && f !== 'icons.js' && f !== 'category-icons.js')
   .map((f) => fs.readFileSync(path.join(src, f), 'utf8')).join('\n');
 
 let pass = 0;
@@ -29,10 +29,12 @@ all(/data-action="([a-z0-9-]+)"/g, (v) => `action:${v}`);
 all(/flags\([^,]+,[^,]+,\s*'([a-z-]+)'\)/g, (v) => `action:${v}`); // Reading and book page tabs
 all(/act\('([a-z-]+)'\)/g, (v) => `action:bp-${v}`); // the Book page's cover/size/colour card...
 all(/act\('([a-z-]+)'\)/g, (v) => `ed:${v}`); // ...and the same fields in Edit
-const PREFIX = { ed: 'ed', about: 'about', trash: 'trash', wel: 'wel', imp: 'imp', set: 'set', keys: 'keys', 'cat-ed': 'cats', view: 'viewer', bulk: 'bulk', menu: 'menu' };
+const PREFIX = { ed: 'ed', about: 'about', trash: 'trash', wel: 'wel', imp: 'imp', set: 'set', keys: 'keys', 'cat-ed': 'cats', view: 'viewer', bulk: 'bulk', menu: 'menu', report: 'report', counts: 'counts' };
 for (const [attr, prefix] of Object.entries(PREFIX)) {
   all(new RegExp(`data-${attr}="([a-z0-9-]+)"`, 'g'), (v) => `${prefix}:${v}`);
 }
+// Settings' rows (settings.js settingsRow('key', ...)) run the menu's actions.
+all(/settingsRow\('([a-z]+)'/g, (v) => `menu:${v}`);
 // The menu's own list.
 const menuList = code.match(/const MENU = \[([\s\S]*?)\];/)[1];
 for (const m of menuList.matchAll(/\['([a-z]+)',/g)) wanted.add(`menu:${m[1]}`);

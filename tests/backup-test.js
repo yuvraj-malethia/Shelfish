@@ -61,7 +61,7 @@ app.on('browser-window-created', (_e, win) => {
       check('and Settings says so', await js(`$('#set-backup').textContent.includes('In your Google Drive') && !!document.querySelector('[data-cloud="onedrive"]')`));
       check('the page can only pick a known cloud (an unknown id changes nothing)', (await js(`shelf.backupCloud('C:\\\\Windows')`)).folder === gDrive);
       await js(`$('#settings').close()`);
-      check('the menu says Backups', await js(`MENU.some(([key, , label]) => key === 'settings' && label === 'Backups')`));
+      check('Settings has a Backups part', await js(`openSettings('backups').then(() => { const ok = document.querySelector('#settings [data-part="backups"]').textContent.includes('Backups'); $('#settings').close(); return ok; })`));
       check('no script errors', errors.length === 0, errors.join(' | '));
     } catch (err) {
       fail++;

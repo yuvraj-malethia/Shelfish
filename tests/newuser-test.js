@@ -48,7 +48,9 @@ app.on('browser-window-created', (_e, win) => {
       await js(`for (let n = 0; n < 20 && document.querySelector('[data-wel="next"]'); n++) document.querySelector('[data-wel="next"]').click(); 1`);
       await js(`document.querySelector('[data-wel="empty"]').click(); 1`);
       await wait(800);
-      check('Start empty says Ctrl+V works too', /\+ or Ctrl\+V/.test(await text('.toast')));
+      await js(`document.querySelector('[data-wel="safe-later"]')?.click(); 1`); // the Drive card, where Google sign-in is built in
+      await wait(400);
+      check('Start empty says Ctrl+V works too, after the Drive card too', /\+ or Ctrl\+V/.test(await js(`[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' ')`)));
       await js(`document.querySelectorAll('.toast').forEach((t) => t.remove()); 1`);
 
       // --- Names.

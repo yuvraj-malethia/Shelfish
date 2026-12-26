@@ -9,6 +9,11 @@
 // Your real shelf is never touched: the runner checks that at the end. Tests
 // that need a brand-new shelf make their own empty folder. Automatic backups
 // go to the throwaway folder too.
+//
+// Every folder a test makes is inside <Temp>/shelfish-tests (lib/temp.js): each
+// test gets a Temp of its own there (TEMP/TMP point at it, so os.tmpdir() and
+// Electron use it), and it is deleted when the test ends, also when it fails.
+// A test that still makes a folder in the real Temp fails.
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -33,11 +38,13 @@ const args = process.argv.slice(2);
 const mine = args.includes('--mine');
 const only = args.find((a) => !a.startsWith('--'));
 const { buildSampleShelf } = require('./sample-shelf');
+const temp = require('./lib/temp');
+const runDir = temp.newRun('windows-');
 const version = require(path.join(root, 'package.json')).version;
 // Sorted, so zz-coverage-test.js (the gate) runs last.
 const tests = fs.readdirSync(__dirname).filter((f) => f.endsWith('-test.js') && (!only || f.includes(only))).sort();
 // The full tests write down what they pressed here; the gate reads it.
-const coverage = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-coverage-'));
+const coverage = temp.folder(runDir, 'coverage-');
 let failed = 0;
 // Where Electron keeps data for a test that didn't set its own folder.
 const appDataDir = process.env.APPDATA || path.join(os.homedir(), '.config');
@@ -45,7 +52,9 @@ const strayShelves = () => ['Electron', 'electron'].map((n) => path.join(appData
 let strayBefore = strayShelves();
 
 for (const test of tests) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-test-'));
+  const dir = temp.folder(runDir, 'shelf-');
+  const ownTemp = temp.folder(runDir, 'temp-');
+  const looseBefore = new Set(temp.looseInTemp());
   if (mine && fs.existsSync(realFile)) {
     const copy = JSON.parse(fs.readFileSync(realFile, 'utf8'));
     // Nothing in a test may reach your phone bot.
@@ -63,7 +72,12 @@ for (const test of tests) {
   try {
     const out = execFileSync(electron, [path.join(__dirname, test)], {
       // SHELF_QUIET_WINDOW: the app's window opens off screen and never takes focus.
-      env: { ...noClouds, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage },
+      // SHELF_REPORT_URL off: no report service, so Report a problem uses GitHub's
+      // form (report-test.js sets its own fake service).
+      // SHELF_COUNT_API off: no test ever sends counts anywhere; SHELF_COUNTS_LETTER
+      // off: the counting letter doesn't open over every test (counts-test.js turns
+      // both on with its own fake service).
+      env: { ...noClouds, TEMP: ownTemp, TMP: ownTemp, TMPDIR: ownTemp, SHELF_TEST_DIR: dir, SHELF_BACKUP_DIR: dir, SHELF_QUIET_WINDOW: '1', SHELF_COVERAGE_DIR: coverage, SHELF_REPORT_URL: 'off', SHELF_COUNT_API: 'off', SHELF_COUNTS_LETTER: 'off' },
       encoding: 'utf8',
       timeout: 300000,
     });
@@ -80,7 +94,13 @@ for (const test of tests) {
     if (lines.length) console.log(lines.join('\n'));
     console.log('FAIL the test exited with an error:', (out.slice(-800) || String(err.message)).trim());
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  temp.remove(dir);
+  temp.remove(ownTemp);
+  const loose = temp.looseInTemp().filter((n) => !looseBefore.has(n));
+  if (loose.length) {
+    failed += 1;
+    console.log(`FAIL ${test} made a folder in Temp outside shelfish-tests (${loose.join(', ')}): use os.tmpdir(), which points inside it`);
+  }
   // A test that forgot app.setPath('userData', SHELF_TEST_DIR) runs as plain
   // "Electron" and copies your old shelf into %APPDATA%\Electron: fail loudly.
   if (strayShelves().some((f) => !strayBefore.includes(f))) {
@@ -89,7 +109,7 @@ for (const test of tests) {
     strayBefore = strayShelves();
   }
 }
-fs.rmSync(coverage, { recursive: true, force: true });
+temp.remove(runDir); // what is still locked goes at the next run, once a day old
 const untouched = hash() === before;
 if (strayBefore.length) console.log(`Note: ${strayBefore.join(', ')} was there before the tests.`);
 console.log(`\n${mine ? '(on a copy of your shelf) ' : '(on the sample shelf) '}${untouched ? 'Your real shelf was not touched.' : 'WARNING: your real shelf.json changed during the tests!'}`);

@@ -26,7 +26,7 @@ const COMMON_WORDS = new Set(`the and for with how what why who when where this 
   its our out get got make made just like more most very best new top one two way ways day days time feel feels ever really
   too video full part guide free official episode vs easy simple quick minute minutes hour hours`.split(/\s+/));
 
-// "How to learn Japanese so FAST" -> ['learn', 'japanese', 'fast']. A plural
+// "How to learn Guitar so FAST" -> ['learn', 'guitar', 'fast']. A plural
 // counts as its singular ("references" = "reference").
 function titleWords(text) {
   const words = String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -37,9 +37,9 @@ function titleWords(text) {
 }
 
 // Which category the title points at, or null when it isn't clear:
-//   - a word of a category you made yourself ("Japanese") counts 3; a word of
+//   - a word of a category you made yourself ("Guitar") counts 3; a word of
 //     a built-in one counts 1, since "learn", "watch" and "read" are everyday
-//     words ("How to learn Japanese" goes to Japanese, not Learn);
+//     words ("How to learn Guitar" goes to Guitar, not Learn);
 //   - each word also counts for the categories whose saved titles and tags
 //     use it: up to 1 when it's only ever seen there, in two or more things
 //     (one old title with "easy" in it doesn't make "easy" a Learn word).
@@ -93,12 +93,14 @@ function blankDraft(prefill) {
 // file, { kind } for a new book or manga from the Reading screen.
 function openEditor(existing, prefill = {}) {
   editor.isNew = !existing;
+  countUse(existing ? 'edit' : 'add');
   const book = prefill.kind ? {
     kind: prefill.kind, unit: prefill.kind === 'book' ? 'page' : 'chapter', status: 'doing', time: 'long',
     category: state.data.categories.some((c) => c.id === 'read') ? 'read' : undefined,
   } : {};
   const chosen = prefill.category && state.data.categories.some((c) => c.id === prefill.category) ? { category: prefill.category } : {};
   editor.item = existing ? structuredClone(existing) : blankDraft({ url: prefill.url || '', ...book, ...chosen });
+  editor.start = existing ? structuredClone(existing) : null; // to tell your changes from ones that arrive while open
   if (!editor.item.category) editor.item.category = state.data.categories[0].id;
   editor.touched = new Set(existing ? ['title', 'category', 'time'] : []);
   editor.finishNewCategory = null; // a name box left over from the last time this window was open
@@ -106,6 +108,10 @@ function openEditor(existing, prefill = {}) {
   editor.pageTitle = '';
   editor.pageTitleFor = '';
   editor.covers = [];
+  editor.linkChapter = 0;
+  editor.autoCoverFor = '';
+  editor.autoGave = null; // the cover the title search chose (it may take it back)
+  clearTimeout(editor.coverTimer);
   // You picked the category by adding inside it: a link's guess must not change it.
   if (!existing && (chosen.category || shelfCategory() || prefill.kind)) editor.touched.add('category');
   const dlg = $('#editor');
@@ -140,9 +146,10 @@ function editorHtml() {
       </header>
       <div class="sheet-body ed-grid">
         <div class="ed-fields">
-          <label class="field"><span>${t('editor.link')}</span>
-            <input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}">
+          <label class="field"><span>${t('editor.link')}<span class="ed-looking" id="ed-looking" role="status"></span></span>
+            <span class="link-box"><span class="link-mirror" id="ed-link-mirror" aria-hidden="true"></span><input name="url" type="text" spellcheck="false" placeholder="${t('editor.linkHint')}" value="${esc(it.url)}"></span>
             <small class="ed-status" id="ed-status"></small>
+            <span class="ed-link-note" id="ed-link-note" hidden></span>
           </label>
           <label class="field"><span>${t('editor.title')}</span><input name="title" value="${esc(it.title)}" placeholder="${t('editor.titleHint')}"></label>
           <label class="field"><span>${t('editor.why')}</span>
@@ -155,8 +162,9 @@ function editorHtml() {
               ${seg('time', Object.entries(TIME_LABELS).map(([value, label]) => [value, `${icon(value)}${label}`]))}</div>
             <div class="field prop only-todo"><span>${t('editor.comeBack')}</span>
               <div class="later-row">
-                ${seg('later', [['', t('editor.anyTime')], ...laterChoices().filter(([, , id]) => id !== 'days3').map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
-                <input name="later" type="date" min="${dayKey(new Date())}" value="${esc(it.later)}" title="${t('editor.pickDay')}">
+                ${seg('later', [['', t('editor.anyTime')], ...laterChoices().map(([label, day]) => [day, label, `title="${shortDate(day)}"`])])}
+                <input name="later" type="hidden" value="${esc(it.later)}">
+                <button type="button" class="pill-btn small later-day" data-ed="later-day" title="${t('editor.pickDay')}">${laterDayLabel(it.later)}</button>
               </div></div>
             <label class="field prop only-doing"><span>${t('editor.whereIAm')}</span>
               <input name="progress" value="${esc(it.progress)}" placeholder="${t('editor.whereHint')}"></label>
@@ -190,8 +198,12 @@ function bindEditor(dlg) {
     editor.item[name] = value;
     editor.touched.add(name);
     event.target.classList.remove('invalid');
-    if (name === 'later') markSeg('later', value);
+    if (name === 'later') {
+      markSeg('later', value);
+      drawLaterDay();
+    }
     if (name === 'total') followTotal();
+    if (name === 'at' || name === 'total' || name === 'url') drawLinkNote();
     if (name === 'title' && editor.isNew && isBareLink(value)) {
       // Add opens with a copied link already in Link and the cursor in Title, so
       // Ctrl+V pastes the link here a second time. A link isn't a title: move it
@@ -206,13 +218,21 @@ function bindEditor(dlg) {
         loadPreview(link);
       }
     }
-    if (name === 'title' && editor.isNew) useTitleGuess();
+    if (name === 'title' && editor.isNew) {
+      useTitleGuess();
+      clearTimeout(editor.coverTimer);
+      editor.coverTimer = setTimeout(() => autoCover({ typed: true }), 1000);
+    }
     if (name === 'url') {
       clearTimeout(editor.timer);
       editor.timer = setTimeout(() => loadPreview(value), 500);
     }
     updateEditorPreview();
   });
+
+  // The marked chapter number behind the Link box scrolls with the box.
+  const followScroll = () => { const m = $('#ed-link-mirror', form); if (m) m.scrollLeft = $('[name=url]', form).scrollLeft; };
+  for (const type of ['scroll', 'keyup', 'click', 'select', 'focus']) $('[name=url]', form).addEventListener(type, followScroll);
 
   $('[name=url]', form).addEventListener('blur', (event) => {
     const fixed = normaliseUrl(event.target.value);
@@ -250,7 +270,10 @@ function bindEditor(dlg) {
     if (action === 'pick-image' || action === 'paste-image') {
       const info = await (action === 'pick-image' ? shelf.pickImage() : shelf.pasteImage());
       if (info) setPicture(fileUrl(info.file));
-      else if (action === 'paste-image') toast(t('editor.noPicClip'));
+      else if (action === 'paste-image') {
+        toast(t('editor.noPicClip'));
+        openTip('ed', true); // nothing copied: the cover tip shows how
+      }
     }
     if (action === 'reset-image') setPicture('');
     if (action === 'trim-image') trimPicture();
@@ -261,6 +284,20 @@ function bindEditor(dlg) {
       drawLookField();
     }
     if (action === 'find-cover') findCover();
+    if (action === 'tip-how') openTip('ed');
+    if (action === 'link-chapter') useLinkChapter();
+    if (action === 'later-day') {
+      const button = event.target.closest('[data-ed]');
+      openDayPicker(button, {
+        current: editor.item.later,
+        from: dayKey(new Date()),
+        onPick: (day) => {
+          setDraftField('later', day);
+          editor.touched.add('later');
+          button.focus();
+        },
+      });
+    }
     const pick = event.target.closest('[data-pick]');
     if (pick) useCover(editor.covers[Number(pick.dataset.pick)]);
   });
@@ -310,6 +347,7 @@ function drawFileField() {
 
 // The card's picture: one you chose or pasted, or '' for the category illustration.
 function setPicture(src) {
+  editor.autoGave = null; // a picture you chose: never taken back by the title search
   editor.item.image = src;
   updateEditorPreview();
   showCoverColor();
@@ -379,16 +417,42 @@ function askNewCategory(button) {
   box.onblur = finish;
 }
 
+// "Come back to it": the chips are the usual days; the button picks any other
+// one and then shows it.
+function laterDayLabel(day) {
+  const chip = laterChoices().some(([, d]) => d === day);
+  return `${icon('log')}<span>${day && !chip ? esc(shortDate(day)) : t('later.pick')}</span>`;
+}
+
+function drawLaterDay() {
+  const button = $('#editor-form [data-ed="later-day"]');
+  if (!button) return;
+  const day = editor.item.later;
+  button.innerHTML = laterDayLabel(day);
+  button.classList.toggle('on', Boolean(day) && !laterChoices().some(([, d]) => d === day));
+}
+
 function setDraftField(field, value) {
   editor.item[field] = value;
   markSeg(field, value);
-  if (field === 'later') $('#editor-form [name=later]').value = value;
+  if (field === 'later') {
+    $('#editor-form [name=later]').value = value;
+    drawLaterDay();
+  }
   if (field === 'status') $('#editor-form').dataset.status = value;
   if (field === 'status' && value === 'done' && editor.item.kind && Number(editor.item.total)) editor.item.at = editor.item.total;
   if (field === 'kind') {
     if (value) editor.item.unit = value === 'book' ? 'page' : 'chapter'; // a book counts pages, a manga chapters
     if (!value) editor.item.unit = '';
     $('#editor-form').dataset.kind = value;
+    // A new book became a manga (or back): the cover found for the other kind
+    // goes, and the search runs again for this one.
+    if (editor.isNew && editor.autoGave) dropAutoCover();
+    if (editor.isNew) {
+      editor.autoCoverFor = '';
+      clearTimeout(editor.coverTimer);
+      if (value) editor.coverTimer = setTimeout(() => autoCover({ typed: editor.touched.has('title') }), 300);
+    }
   }
   if (field === 'kind' || field === 'category' || field === 'status') drawReadingField();
   updateEditorPreview();
@@ -415,13 +479,13 @@ function markSeg(field, value) {
 }
 
 // --- Books and manga ------------------------------------------------------------
-// Shown for the Read category (or anything already tracked): book or manga,
-// what you count, where you are, and a cover search.
+// Shown in every category, like the phone: book or manga, what you count, where
+// you are, and a cover search. (It used to show only in the built-in Read
+// category, so a shelf without Read could never keep a place for a new link.)
 function drawReadingField() {
   const it = editor.item;
   const box = $('#ed-reading');
-  box.hidden = !(it.kind || it.category === 'read');
-  if (box.hidden) return;
+  box.hidden = false;
   const choice = (field, value, label) =>
     `<button type="button" data-value="${value}" class="${(it[field] || '') === value ? 'on' : ''}">${label}</button>`;
   box.innerHTML = `
@@ -447,6 +511,7 @@ function drawReadingField() {
       </div>
 ` : ''}`;
   drawLookField();
+  drawLinkNote();
 }
 
 // The right column under the preview, for a book or manga: Cover (search),
@@ -502,8 +567,9 @@ function finishedYearOptions(selected) {
   return options.map(([value, label]) => `<option value="${value}" ${Number(selected) === value ? 'selected' : ''}>${label}</option>`).join('');
 }
 
-// Shows the fast results (Apple Books / AniList) at once, then the full set
-// with page counts from Open Library when it answers.
+// One search, shown once: AniList and Open Library for manga, Open Library for
+// books with the same book's other editions (src/covers.js). Showing a quick set
+// first made the row jump when the editions arrived in the middle.
 async function findCover() {
   const it = editor.item;
   const query = ($('#ed-cover-q')?.value || it.title).trim();
@@ -516,27 +582,35 @@ async function findCover() {
     if (seq !== editor.coverSeq || !$('#ed-cover-results')) return;
     editor.covers = list;
     results.innerHTML = list.length ? coverPicks(list, 'ed') : `<p class="ed-status warn">${t('cover.noneEditor')}</p>`;
+    tipFound('ed', list.length > 0);
   };
-  if (it.kind === 'book') {
-    const quick = await shelf.searchCovers(query, it.kind, true);
-    if (quick.length) show(quick);
-  }
   show(await shelf.searchCovers(query, it.kind));
 }
 
 // Takes a search result: its cover (shown right away, then saved locally) and
 // its length if you haven't given one.
-async function useCover(result) {
+// auto: picked by autoCover, not by you; then the length is only filled in when
+// you aren't typing it (a number arriving under your cursor would join yours).
+async function useCover(result, { auto = false } = {}) {
   const it = editor.item;
+  // You picked this one: what the automatic pick filled in makes way for it.
+  if (!auto && editor.autoGave) forgetAutoGave();
+  const typing = auto && (editor.touched.has('total') || editor.touched.has('at') || ['total', 'at'].includes(document.activeElement?.name));
   it.image = result.thumb || result.image;
   if (!it.author && result.author) it.author = result.author;
-  if (!Number(it.total) && result.total) {
+  if (typeof result.ongoing === 'boolean') it.ongoing = result.ongoing;
+  // A total below your place is a series still running (or the wrong match): it must never move you back.
+  if (!typing && !Number(it.total) && result.total && !(Number(it.at) > result.total)) {
     if (result.unit) it.unit = result.unit;
     it.total = result.total;
   }
   if (Number(it.total) && Number(it.at) > Number(it.total)) it.at = it.total;
+  const hadFocus = $('#editor').contains(document.activeElement);
   drawReadingField(); // also redraws Cover, size and colour
   updateEditorPreview();
+  // The cover you clicked was redrawn away: the cursor goes back to the cover
+  // search box, so Ctrl+Enter still saves.
+  if (hadFocus && !$('#editor').contains(document.activeElement)) $('#ed-cover-q')?.focus();
   const picked = it.image;
   const kept = await keepCover(result.image);
   if (editor.item === it && it.image === picked) {
@@ -592,6 +666,12 @@ function isBareLink(text) {
   return /^(https?:\/\/|www\.)\S+$/i.test(value);
 }
 
+// "Looking..." stands beside the word Link, so nothing under the box jumps.
+function setLooking(text) {
+  const el = $('#ed-looking');
+  if (el) el.textContent = text;
+}
+
 function setEditorStatus(text, kind = '') {
   const el = $('#ed-status');
   if (!el) return;
@@ -613,11 +693,14 @@ async function loadPreview(raw) {
 
   const twin = state.data.items.find((item) => item.id !== editor.item.id && (item.url === url || sameSeriesLink(item, url)));
   if (twin) setEditorStatus(t('editor.already', { title: twin.title }), 'warn');
-  else setEditorStatus(t('editor.looking'));
+  else setEditorStatus('');
+  setLooking(t('editor.looking'));
   guessFromUrl(url);
+  readLinkChapter(url);
 
   const preview = await shelf.fetchPreview(url);
   if (seq !== editor.seq || !$('#editor').open) return;
+  setLooking('');
   if (!preview) {
     if (!twin) setEditorStatus(t('editor.unreachable'), 'warn');
     return;
@@ -630,12 +713,204 @@ async function loadPreview(raw) {
     editor.item.title = preview.title || preview.siteName;
     title.value = editor.item.title;
   }
+  if (editor.isNew && editor.item.kind && !editor.touched.has('title')) {
+    editor.item.title = seriesName(editor.item.title);
+    title.value = editor.item.title;
+  }
   if (preview.description) $('[name=note]').placeholder = preview.description;
   const guessed = useTitleGuess();
   if (!twin) {
-    setEditorStatus(preview.title ? (guessed ? t('editor.foundPut', { category: guessed.name }) : t('editor.found')) : t('editor.noTitle'), preview.title ? 'ok' : '');
+    // Only what you have to know stands under the link: when it worked, the title and picture show it.
+    setEditorStatus(preview.title ? (guessed ? t('editor.putIn', { category: guessed.name }) : '') : t('editor.noTitle'));
   }
   updateEditorPreview();
+  autoCover();
+}
+
+// --- Manga and book links ----------------------------------------------------------
+// The chapter a reading link points at: the number after "chapter" / "chap" /
+// "ch" in its path ("haikyuu-chapter-293", "/ch/12.5", "?chapter=4"). 0 when the
+// link doesn't say: a bare number could be a series id or a year, so it's
+// never guessed, and a code like "/chapter/32a51b2c" or "/chapter/12345678-9d1e"
+// (MangaDex) isn't a chapter: at most 5 digits, not glued to letters.
+function chapterInLink(url) {
+  let u;
+  try {
+    u = new URL(normaliseUrl(url));
+  } catch {
+    return 0;
+  }
+  let tail = u.pathname + u.search + u.hash;
+  try { tail = decodeURIComponent(tail); } catch { /* keep it as it is */ }
+  const found = [...tail.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d{1,5}(?:\.\d+)?)(?![a-z\d])/g)];
+  return found.length ? Number(found[found.length - 1][1]) : 0;
+}
+
+// A link that is clearly a manga chapter or a manga site.
+function looksLikeManga(url) {
+  return chapterInLink(url) > 0 || /manga|manhwa|manhua|comic|webtoon|scans/i.test(normaliseUrl(url));
+}
+
+// A new item from a manga link becomes a manga (unless you chose otherwise or
+// added it inside another category), and its place is the link's chapter.
+// Never changes a place you typed or one that is already saved.
+function readLinkChapter(url) {
+  const it = editor.item;
+  const chosenElsewhere = editor.touched.has('category') && it.category !== 'read';
+  if (editor.isNew && !it.kind && !editor.touched.has('kind') && !chosenElsewhere && looksLikeManga(url)) {
+    if (!editor.touched.has('category') && state.data.categories.some((c) => c.id === 'read')) setDraftField('category', 'read');
+    if (!editor.touched.has('time')) setDraftField('time', 'long');
+    setDraftField('kind', 'manga');
+  }
+  // "Add a book" opens as a Book counting pages. A link with a chapter number in
+  // it is a manga chapter: it becomes a Manga counting chapters, unless you
+  // picked Book or Pages yourself or typed a place already.
+  if (editor.isNew && it.kind === 'book' && !editor.touched.has('kind') && !editor.touched.has('unit')
+    && !editor.touched.has('at') && !(Number(it.at) > 0) && chapterInLink(url) > 0) {
+    setDraftField('kind', 'manga');
+  }
+  const chapter = chapterInLink(url);
+  // The place came from the link you had pasted before (not typed): a corrected
+  // link takes it back, and gives its own chapter if it has one.
+  if (editor.linkChapter && Number(it.at) === editor.linkChapter && !editor.touched.has('at')) {
+    it.at = 0;
+    const box = $('#editor-form [name=at]');
+    if (box) box.value = '';
+  }
+  editor.linkChapter = 0;
+  if (editor.isNew && it.kind && it.unit === 'chapter' && chapter && !editor.touched.has('at') && !(Number(it.at) > 0)
+    && !(Number(it.total) && chapter > Number(it.total))) {
+    it.at = chapter;
+    editor.linkChapter = chapter;
+    const at = $('#editor-form [name=at]');
+    if (at) at.value = chapter;
+  }
+  drawLinkNote();
+}
+
+// "Haikyuu!! Chapter 293 - Read Online" -> "Haikyuu!!": a page title without the
+// chapter and the site's words, for the title and the cover search.
+function seriesName(title) {
+  return ShelfRules.seriesName(title);
+}
+
+// The line under I'm at / Out of: the chapter found in the link, a button to use
+// it (a manga saved before this existed: link at ch 293, place still 0), or a
+// tip when the link has no chapter, so it can't keep your place.
+function drawLinkNote() {
+  const box = $('#ed-link-note');
+  if (!box) return;
+  const it = editor.item;
+  const chapter = it.kind && it.unit === 'chapter' ? chapterInLink(it.url) : 0;
+  drawLinkMark(chapter && Number(it.at) === chapter);
+  let html = '';
+  if (chapter && Number(it.at) === chapter) {
+    html = `<span class="ok">${icon('check')}${t('editor.linkChapterFound', { n: chapter })}</span>`;
+  } else if (chapter && !(Number(it.at) > 0) && !(Number(it.total) && chapter > Number(it.total))) {
+    html = `<button type="button" class="pill-btn small" data-ed="link-chapter">${icon('manga')}${t('editor.linkChapterUse', { n: chapter })}</button>`;
+  } else if (it.kind === 'manga' && /^https?:\/\//i.test(normaliseUrl(it.url)) && !chapter && !linkFollows({ url: normaliseUrl(it.url), at: Number(it.at) })) {
+    html = `<span>${icon('info')}${t('editor.linkNoChapter')}</span>`;
+  }
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+
+// The chapter number inside the Link box, coloured (M1): a copy of the link
+// lies behind the box (its letters see-through), with the number marked, and
+// it scrolls with the box. Only the number Shelfish moves as you read.
+function drawLinkMark(on) {
+  const mirror = $('#ed-link-mirror');
+  const input = $('#editor-form [name=url]');
+  if (!mirror || !input) return;
+  const where = on ? chapterSpot(input.value) : null;
+  if (!where) { mirror.textContent = ''; return; }
+  const v = input.value;
+  mirror.innerHTML = `${esc(v.slice(0, where[0]))}<mark>${esc(v.slice(where[0], where[1]))}</mark>${esc(v.slice(where[1]))}`;
+  mirror.scrollLeft = input.scrollLeft;
+}
+
+// Where chapterInLink's number sits in the link as typed: [start, end], or null
+// (never in the host: "w76.onepiece..." is not chapter 76).
+function chapterSpot(url) {
+  const text = String(url || '');
+  const scheme = text.match(/^\s*(?:https?:\/\/)?/i)[0].length;
+  const slash = text.indexOf('/', scheme);
+  const from = slash < 0 ? text.length : slash;
+  const found = [...text.toLowerCase().matchAll(/(?:^|[^a-z])(?:chapter|chap|ch)[\s._\-/=]*(\d{1,5}(?:\.\d+)?)(?![a-z\d])/g)]
+    .filter((m) => m.index >= from - 1);
+  if (!found.length) return null;
+  const m = found[found.length - 1];
+  const end = m.index + m[0].length;
+  return [end - m[1].length, end];
+}
+
+function useLinkChapter() {
+  const chapter = chapterInLink(editor.item.url);
+  if (!chapter) return;
+  editor.item.at = chapter;
+  editor.touched.add('at');
+  editor.linkChapter = chapter;
+  const at = $('#editor-form [name=at]');
+  if (at) at.value = chapter;
+  drawLinkNote();
+  updateEditorPreview();
+  // The button is gone now: the cursor goes to I'm at, so Ctrl+Enter still saves.
+  if (at) at.focus();
+}
+
+// A new book or manga from a link whose page has no picture: search its cover
+// by itself and use the best match (the other matches stay below to choose from). Never replaces a
+// picture you chose or one the page had.
+// A new book or manga gets its cover by itself: after a link's page title,
+// and (typed: true) about a second after you stop typing its title. A typed
+// title only takes a book that really has that title (rules.js titleFits),
+// never over a picture or numbers you gave. If you then change the title so
+// the cover no longer fits, the cover and what it brought go again.
+async function autoCover({ typed = false } = {}) {
+  const it = editor.item;
+  const title = it.title.trim();
+  const kind = it.kind;
+  if (!editor.isNew || !it.kind || !title || editor.autoCoverFor === it.title) return;
+  if (typed && title.length < 2) return;
+  const gave = editor.autoGave;
+  if (typed && gave && it.image && !ShelfRules.titleFits(title, gave.result)) takeBackCover();
+  if (it.image) return;
+  editor.autoCoverFor = it.title;
+  const box = $('#ed-cover-q');
+  if (box && document.activeElement !== box) box.value = seriesName(it.title);
+  await findCover();
+  // Anything changed while it searched (the title, Book/Manga, a picture you gave): not used.
+  if (editor.item !== it || it.image || editor.autoCoverFor !== it.title || it.kind !== kind || !editor.covers.length) return;
+  const best = typed ? ShelfRules.bestForTitle(title, editor.covers) : editor.covers[0];
+  if (!best) return;
+  const had = { author: it.author, total: Number(it.total) || 0 };
+  const taking = useCover(best, { auto: true });
+  editor.autoGave = { result: best, author: it.author !== had.author ? it.author : '', total: (Number(it.total) || 0) !== had.total ? Number(it.total) : 0 };
+  await taking;
+}
+
+// The author and length the automatic cover filled in go (only if they're
+// still the ones it gave, never ones you typed).
+function forgetAutoGave() {
+  const it = editor.item;
+  const gave = editor.autoGave;
+  editor.autoGave = null;
+  if (gave.author && it.author === gave.author) it.author = '';
+  if (gave.total && Number(it.total) === gave.total && !editor.touched.has('total')) it.total = 0;
+  delete it.ongoing;
+}
+
+// The automatic cover goes, with what it filled in.
+function takeBackCover() {
+  forgetAutoGave();
+  editor.item.image = '';
+  drawReadingField();
+  updateEditorPreview();
+}
+// The same, after Book/Manga changed (the caller redraws).
+function dropAutoCover() {
+  forgetAutoGave();
+  editor.item.image = '';
 }
 
 function guessFromUrl(url) {
@@ -662,6 +937,15 @@ async function saveEditor() {
     return $('[name=title]').focus();
   }
   it.inbox = false; // you've looked at it now
+  // A cover search started before Edit opened (Paste your list) may have saved
+  // a cover, author or length meanwhile: a field you didn't change in Edit
+  // keeps what arrived, instead of the empty value Edit opened with.
+  const now = !editor.isNew && findItem(it.id);
+  if (now && editor.start) {
+    for (const key of ['image', 'author', 'total', 'unit', 'at', 'ongoing']) {
+      if (it[key] === editor.start[key] && now[key] !== editor.start[key]) it[key] = now[key];
+    }
+  }
   const saved = await shelf.saveItem(it);
   upsertItem(saved);
   if (saved.status === 'done') await syncLog();
@@ -729,6 +1013,7 @@ function openCategories(startNew = false) {
     if (btn.dataset.color) cat.color = btn.dataset.color;
     else if (btn.dataset.catEd === 'hidden') cat.hidden = !cat.hidden;
     else if (btn.dataset.icon) cat.icon = btn.dataset.icon;
+    else if (btn.dataset.catEd === 'icons') return openIconPicker(btn, Number(row.dataset.i));
     else if (btn.dataset.catEd === 'home') cat.home = cat.home === false;
     else if (btn.dataset.catEd === 'remove') categoryDraft.splice(row.dataset.i, 1);
     else if (btn.dataset.catEd === 'add') {
@@ -765,6 +1050,111 @@ function openCategories(startNew = false) {
   }
 }
 
+// --- More icons (3.4.0): search ~800 Phosphor icons by name and words, or
+// browse them by group. All (the first view) shows every icon under its
+// group's heading; your 29 usual ones come first as Popular.
+// i18n: icons.groups.all icons.groups.popular icons.groups.hobbies icons.groups.nature icons.groups.travel icons.groups.health icons.groups.people icons.groups.study icons.groups.money icons.groups.things
+const ICON_GROUPS = ['all', 'popular', 'hobbies', 'nature', 'travel', 'health', 'people', 'study', 'money', 'things'];
+
+function iconName(key) {
+  if (CATEGORY_ICONS.includes(key)) return t(`icons.${key}`);
+  return String(key).replace(/^ph-/, '').replace(/-/g, ' ');
+}
+
+// [key, words] the search looks through: Popular by their names, then the rest.
+function iconChoices(group, query) {
+  const popular = CATEGORY_ICONS.map((key) => [key, `${t(`icons.${key}`)} ${key}`, 'popular']);
+  const all = [...popular, ...MORE_ICONS];
+  const words = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    const seen = new Set();
+    return all.filter(([key, text]) => {
+      const hay = String(text).toLowerCase().split(/\s+/);
+      const hit = words.every((w) => hay.some((h) => h.startsWith(w)));
+      if (!hit || seen.has(ICONS[key])) return false;
+      seen.add(ICONS[key]);
+      return true;
+    });
+  }
+  if (group === 'all') { // every icon once, in group order
+    const seen = new Set();
+    return ICON_GROUPS.slice(1).flatMap((g) => all.filter(([key, , ig]) => ig === g && !seen.has(key) && seen.add(key)));
+  }
+  return all.filter(([, , g]) => g === group);
+}
+
+function openIconPicker(button, index) {
+  closeIconPicker();
+  const dlg = button.closest('dialog');
+  const panel = document.createElement('div');
+  panel.className = 'icon-picker';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', t('icons.more'));
+  panel.dataset.i = index;
+  panel.dataset.group = 'all';
+  panel.innerHTML = `
+    <label class="ip-search">${icon('search')}<input type="text" spellcheck="false" placeholder="${esc(t('icons.search', { count: iconChoices('all').length }))}"></label>
+    <div class="ip-chips">${ICON_GROUPS.map((g) => `<button type="button" class="chip ${g === 'all' ? 'on' : ''}" data-ip-group="${g}">${t(`icons.groups.${g}`)}${g === 'all' ? ` <span class="n">${iconChoices('all').length}</span>` : ''}</button>`).join('')}</div>
+    <div class="ip-grid" role="listbox"></div>
+    <div class="ip-count" aria-live="polite"></div>`;
+  dlg.append(panel);
+  const fill = () => {
+    const query = $('input', panel).value;
+    const list = iconChoices(panel.dataset.group, query);
+    const current = categoryDraft[index] && categoryDraft[index].icon;
+    const pickBtn = ([key]) => `<button type="button" class="icon-pick ${key === current ? 'on' : ''}" data-ip-icon="${esc(key)}" title="${esc(iconName(key))}">${icon(key)}</button>`;
+    let last = '';
+    $('.ip-grid', panel).innerHTML = !list.length ? `<p class="ip-empty">${t('icons.none')}</p>`
+      : panel.dataset.group === 'all' && !query.trim()
+        ? list.map((entry) => (entry[2] !== last ? `<h4 class="ip-head">${t(`icons.groups.${(last = entry[2])}`)}</h4>` : '') + pickBtn(entry)).join('')
+        : list.map(pickBtn).join('');
+    $('.ip-grid', panel).scrollTop = 0;
+    $('.ip-count', panel).textContent = t('icons.count', { count: list.length });
+    for (const chip of panel.querySelectorAll('[data-ip-group]')) chip.classList.toggle('on', !query.trim() && chip.dataset.ipGroup === panel.dataset.group);
+  };
+  fill();
+  // Under the button, kept inside the window.
+  const r = button.getBoundingClientRect();
+  const w = panel.offsetWidth;
+  const h = panel.offsetHeight;
+  panel.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  panel.style.top = `${r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+  $('input', panel).addEventListener('input', fill);
+  panel.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-ip-group]');
+    if (chip) {
+      panel.dataset.group = chip.dataset.ipGroup;
+      $('input', panel).value = '';
+      fill();
+      return;
+    }
+    const pick = event.target.closest('[data-ip-icon]');
+    if (!pick) return;
+    if (categoryDraft[index]) categoryDraft[index].icon = pick.dataset.ipIcon;
+    closeIconPicker();
+    drawCategoryRows();
+    document.querySelector(`#cat-rows li[data-i="${index}"] [data-cat-ed="icons"]`)?.focus(); // text-ok
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation(); // Esc closes the picker, not the whole window
+    closeIconPicker();
+    button.focus();
+  });
+  setTimeout(() => document.addEventListener('mousedown', outsidePicker, true));
+  $('input', panel).focus();
+}
+
+function outsidePicker(event) {
+  if (!event.target.closest('.icon-picker') && !event.target.closest('.more-icons')) closeIconPicker();
+}
+
+function closeIconPicker() {
+  document.removeEventListener('mousedown', outsidePicker, true);
+  $('.icon-picker')?.remove();
+}
+
 // i18n: colors.teal colors.plum colors.amber colors.red colors.blue colors.olive colors.rose colors.slate
 function drawCategoryRows() {
   $('#cat-rows').innerHTML = categoryDraft.map((cat, i) => {
@@ -785,9 +1175,11 @@ function drawCategoryRows() {
         <div class="cat-pick">
           ${COLORS.map((c) => `<button type="button" class="swatch ${cat.color === c ? 'on' : ''}" style="--c: var(--${c})" data-color="${c}" title="${t(`colors.${c}`)}"></button>`).join('')}
           <label class="swatch swatch-custom ${COLORS.includes(cat.color) ? '' : 'on'}" title="${t('cats.anyColour')}" style="${COLORS.includes(cat.color) ? '' : colorVar(cat.color)}">
-            ${icon('palette')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
+            ${icon('eyedropper')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cat.color) ? cat.color : '#ff6436'}"></label>
           <span class="pick-sep"></span>
           ${CATEGORY_ICONS.map((name) => `<button type="button" class="icon-pick ${cat.icon === name ? 'on' : ''}" data-icon="${name}" title="${t(`icons.${name}`)}">${icon(name)}</button>`).join('')}
+          ${CATEGORY_ICONS.includes(cat.icon) || !ICONS[cat.icon] ? '' : `<button type="button" class="icon-pick on" data-icon="${esc(cat.icon)}" title="${esc(iconName(cat.icon))}">${icon(cat.icon)}</button>`}
+          <button type="button" class="pill-btn small flat more-icons" data-cat-ed="icons">${icon('search')}${t('icons.more')}</button>
         </div>
       </li>`;
   }).join('');

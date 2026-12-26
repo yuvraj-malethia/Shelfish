@@ -12,7 +12,9 @@
 // i18n: welcome.manga.title welcome.manga.l1 welcome.manga.l2 welcome.manga.l3
 // i18n: welcome.later.title welcome.later.l1 welcome.later.l2
 // i18n: welcome.library.title welcome.library.l1 welcome.library.l2 welcome.library.l3
+// i18n: welcome.tellme.title welcome.tellme.l1 welcome.tellme.l2 welcome.tellme.l3
 // i18n: welcome.yours.title welcome.yours.l1 welcome.yours.l2 welcome.yours.l3
+// i18n: welcome.safe.l1 welcome.safe.l2 welcome.safe.l3
 const WELCOME_CARDS = [
   ['shuffle', 'teal', 'feed', 3],
   ['plus', 'amber', 'save', 3],
@@ -20,14 +22,18 @@ const WELCOME_CARDS = [
   ['link', 'plum', 'manga', 3],
   ['hourglass', 'blue', 'later', 2],
   ['shelf', 'teal', 'library', 3],
+  ['chat', 'plum', 'tellme', 3],
   ['folder', 'amber', 'yours', 3],
 ];
 
 // found: a backup from your other PC (OneDrive / Google Drive), offered first.
-const welcome = { step: 0, firstRun: false, found: null };
+// locked: the copy in Google Drive needs its password (or recovery code) first.
+// safe: after a new shelf's question, the Google Drive card ('ask'), then
+// "Sync this PC?" ('sync') once signed in. Not now is always fine.
+const welcome = { step: 0, firstRun: false, found: null, locked: false, byCode: false, safe: null };
 
 async function openWelcome(firstRun = false) {
-  Object.assign(welcome, { step: 0, firstRun, found: firstRun ? await shelf.backupFound() : null });
+  Object.assign(welcome, { step: 0, firstRun, found: firstRun ? await shelf.backupFound() : null, locked: false, byCode: false, safe: null });
   welcome.google = firstRun && (await shelf.googleStatus()).available;
   drawWelcome();
   const dlg = $('#welcome');
@@ -52,8 +58,124 @@ function drawFound() {
     </div>`;
 }
 
+// The copy in Google Drive is locked: its password (or the recovery code)
+// right here, then it comes back. Start fresh goes back to the tour.
+function drawLocked() {
+  const what = welcome.byCode ? t('backups.codePlaceholder') : t('backups.lockPassword');
+  $('#welcome').innerHTML = `
+    <div class="sheet welcome${$('#welcome').open ? ' again' : ''}">
+      <form class="welcome-card lock-form" data-lock="welcome">
+        <span class="welcome-icon" style="--c: var(--blue)">${icon('lock')}</span>
+        <h2 class="cond">${t('welcome.lockedTitle')}</h2>
+        <p>${t('welcome.lockedWhy')}</p>
+        <div class="welcome-unlock">
+          <input type="${welcome.byCode ? 'text' : 'password'}" name="pw1" autocomplete="${welcome.byCode ? 'off' : 'current-password'}" spellcheck="false" placeholder="${what}" aria-label="${what}">
+          <button type="button" class="pill-btn small flat" data-wel="by-code">${welcome.byCode ? t('backups.usePassword') : t('backups.useCode')}</button>
+        </div>
+        <p class="lock-msg" role="alert"></p>
+      </form>
+      <footer class="sheet-foot">
+        <span class="spacer"></span>
+        <button type="button" class="pill-btn" data-wel="fresh">${t('welcome.fresh')}</button>
+        <button type="button" class="pill-btn accent" data-wel="unlock">${icon('lock-open')}${t('welcome.unlockRestore')}</button>
+      </footer>
+    </div>`;
+  $('#welcome [name=pw1]').focus();
+}
+
+// The password from the locked card: unlocks this PC, then restores.
+async function welcomeUnlock() {
+  const form = $('#welcome form.lock-form');
+  const secret = form.elements.pw1.value;
+  const say = (text) => { form.querySelector('.lock-msg').textContent = text; };
+  if (!secret.trim()) return form.elements.pw1.focus();
+  const button = $('#welcome [data-wel="unlock"]');
+  button.disabled = true;
+  say(t('backups.unlocking'));
+  const status = await shelf.googleUnlock(secret);
+  if (!status.ok) {
+    button.disabled = false;
+    say(status.error || t('backups.wrong'));
+    return form.elements.pw1.select();
+  }
+  const result = await shelf.googleRestore(true);
+  if (!result.restored) {
+    button.disabled = false;
+    return say(result.error || t('welcome.driveFailed'));
+  }
+  welcome.locked = false;
+  state.data = await shelf.getData();
+  $('#welcome').close();
+  render();
+  toast(t('welcome.backFromDrive', { count: result.count, day: result.day }));
+}
+
+// The last step of a new shelf: a copy in your own Google Drive, if you want
+// one (the same card as the phone). Closing Google's page or no internet: the
+// card stays with what went wrong, so you can try again.
+function drawSafe(note = '') {
+  const again = $('#welcome').open ? ' again' : '';
+  if (welcome.safe === 'sync') {
+    $('#welcome').innerHTML = `
+      <div class="sheet welcome${again}">
+        <div class="welcome-card">
+          <span class="welcome-icon" style="--c: var(--teal)">${icon('devices')}</span>
+          <h2 class="cond">${t('welcome.safe.syncAsk')}</h2>
+          <p>${welcome.email ? `${t('welcome.safe.signedInAs', { email: esc(welcome.email) })} ` : ''}${t('welcome.safe.turnOnSyncHere')}</p>
+        </div>
+        <footer class="sheet-foot">
+          <span class="spacer"></span>
+          <button type="button" class="pill-btn" data-wel="safe-later">${t('status.owned')}</button>
+          <button type="button" class="pill-btn accent" data-wel="safe-sync">${icon('devices')}${t('welcome.safe.turnOnSync')}</button>
+        </footer>
+      </div>`;
+    return $('#welcome [data-wel="safe-sync"]').focus();
+  }
+  $('#welcome').innerHTML = `
+    <div class="sheet welcome${again}">
+      <div class="welcome-card">
+        <span class="welcome-icon" style="--c: var(--accent)">${icon('google')}</span>
+        <h2 class="cond">${t('welcome.safe.title')}</h2>
+        <ul class="welcome-steps">${['l1', 'l2', 'l3'].map((l) => `<li>${t(`welcome.safe.${l}`)}</li>`).join('')}</ul>
+        ${note}
+      </div>
+      <footer class="sheet-foot">
+        <span class="spacer"></span>
+        <button type="button" class="pill-btn" data-wel="safe-later">${t('status.owned')}</button>
+        <button type="button" class="pill-btn accent" data-wel="safe-in">${icon('google')}${t('backups.signInGoogle')}</button>
+      </footer>
+    </div>`;
+  $('#welcome [data-wel="safe-in"]').focus();
+}
+
+async function safeSignIn(button) {
+  button.disabled = true;
+  button.innerHTML = `${icon('google')}${t('backups.finishSignIn')}`;
+  const status = await shelf.googleConnect();
+  if (!status.connected || status.error) {
+    const said = status.error || '';
+    const report = said && said !== t('google.cancelled') ? reportItButton(TROUBLE.google, said) : '';
+    return drawSafe(`<div class="ed-status warn trouble"><p>${esc(said || t('google.notFinished'))}</p>${report}</div>`);
+  }
+  welcome.email = status.email || '';
+  if ((await shelf.syncStatus()).on) return finishSafe(); // already syncing (another device turned it on)
+  welcome.safe = 'sync';
+  return drawSafe();
+}
+
+function finishSafe(words) {
+  welcome.safe = null;
+  $('#welcome').close();
+  render();
+  if (welcome.after) toast(welcome.after);
+  welcome.after = '';
+  if (words) toast(words);
+}
+
 function drawWelcome() {
+  if (welcome.safe) return drawSafe();
   if (welcome.found) return drawFound();
+  if (welcome.locked) return drawLocked();
   const last = welcome.step === WELCOME_CARDS.length - 1;
   const dots = WELCOME_CARDS.map((_, i) => `<i class="${i === welcome.step ? 'on' : ''}"></i>`).join('');
   let buttons;
@@ -96,7 +218,21 @@ async function welcomeClick(event) {
   if (action === 'next' || action === 'back') return drawWelcome();
   if (action === 'fresh') {
     welcome.found = null; // the tour, then Start empty / Keep the examples
+    welcome.locked = false;
     return drawWelcome();
+  }
+  if (action === 'by-code') {
+    welcome.byCode = !welcome.byCode;
+    return drawLocked();
+  }
+  if (action === 'unlock') return welcomeUnlock();
+  if (action === 'safe-in') return safeSignIn(event.target.closest('button'));
+  if (action === 'safe-later') return finishSafe(welcome.safe === 'sync' ? t('welcome.safe.copyGoesToDrive') : t('welcome.safe.anyTime'));
+  if (action === 'safe-sync') {
+    event.target.closest('button').disabled = true;
+    const status = await shelf.syncSetOn(true);
+    if (status.error) return finishSafe(t('sync.failed', { error: status.error }));
+    return finishSafe(t('sync.turnedOn'));
   }
   if (action === 'drive') {
     // A new PC: sign in to Google, then the newest copy in Drive comes back.
@@ -104,8 +240,12 @@ async function welcomeClick(event) {
     button.disabled = true;
     button.innerHTML = `${icon('google')}${t('backups.finishSignIn')}`;
     const result = await shelf.googleRestore(true);
+    if (result.locked) {
+      welcome.locked = true; // asks for the password right here
+      return drawWelcome();
+    }
     if (!result.restored) {
-      toast(result.error || t('welcome.driveFailed'));
+      failedToast(result.error || t('welcome.driveFailed'), TROUBLE.driveRestore, result.error || '');
       return drawWelcome();
     }
     state.data = await shelf.getData();
@@ -118,7 +258,7 @@ async function welcomeClick(event) {
     button.disabled = true;
     const result = await shelf.restoreFound();
     if (!result.restored) {
-      toast(result.error || t('welcome.restoreFailed'));
+      failedToast(result.error || t('welcome.restoreFailed'), TROUBLE.restore, result.error || '');
       welcome.found = null;
       return drawWelcome();
     }
@@ -127,21 +267,37 @@ async function welcomeClick(event) {
     render();
     return toast(t('welcome.backFromCloud', { count: result.count, day: result.day, cloud: result.cloud }));
   }
-  if (action === 'empty') {
-    state.data = (await shelf.startEmpty()).data;
-    toast(t('welcome.emptyReady'));
-  }
+  if (action === 'empty') state.data = (await shelf.startEmpty()).data;
+  // The "how to add" tip waits until the window closes: a toast inside it
+  // would vanish when the Drive card is drawn.
+  welcome.after = action === 'empty' ? t('welcome.emptyReady') : '';
   if (action === 'empty' || action === 'keep') {
     state.data.settings.welcome = false;
     await shelf.setSetting('welcome', false);
+    // Then, once: a copy in your own Google Drive (only where Google sign-in
+    // is built in, and not when this PC is signed in already).
+    const google = welcome.google && (await shelf.googleStatus());
+    if (google && !google.connected) {
+      welcome.firstRun = false; // from here Esc may close it: Not now is fine
+      welcome.safe = 'ask';
+      return drawSafe();
+    }
   }
   $('#welcome').close();
   render();
+  if (welcome.after) toast(welcome.after);
+  welcome.after = '';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   const dlg = $('#welcome');
   dlg.addEventListener('click', welcomeClick);
+  // Enter in the password box = Unlock and restore.
+  dlg.addEventListener('submit', (event) => {
+    if (!event.target.matches('form.lock-form[data-lock="welcome"]')) return;
+    event.preventDefault();
+    welcomeUnlock();
+  });
   // On a brand-new shelf the question must be answered: Esc doesn't skip it.
   dlg.addEventListener('cancel', (event) => {
     if (welcome.firstRun) event.preventDefault();

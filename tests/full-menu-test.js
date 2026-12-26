@@ -20,10 +20,10 @@ start('full-menu', {
 }).then(async (t) => {
   const { js, click, key, type, step, until, saved, savedSoon, pick, toasts, clearToasts, go, wait } = t;
   const menu = async (entry) => {
+    if (entry) return t.viaMenu(entry);
     await t.closeDialogs();
     await click('.page-head [data-action="menu"]');
     await until(`!!document.querySelector('#menu [data-menu], #menu [data-action]')`);
-    if (entry) await click(`#menu [data-menu="${entry}"]`);
   };
   const open = (id) => js(`!!$('#${id}').open`);
   try {
@@ -74,14 +74,41 @@ start('full-menu', {
       return js(`!$('#menu') || $('#menu').hidden || !$('#menu').classList.contains('open') || getComputedStyle($('#menu')).display === 'none'`);
     });
     for (const theme of ['light', 'dark', 'system']) {
-      await step('action:theme', `theme "${theme}" is saved`, async () => {
-        await click('.page-head [data-action="menu"]');
-        await click(`#menu [data-action="theme"][data-theme="${theme}"]`);
+      await step('action:theme', `theme "${theme}" is saved (Settings, Look and language)`, async () => {
+        await t.settingsPart('look');
+        await click(`#settings [data-action="theme"][data-theme="${theme}"]`);
         const ok = await savedSoon((d) => d.settings.theme === theme);
         await key('Escape');
         return ok;
       });
     }
+    await step('action:menu', 'the ... menu is short: only the rows used often', async () => {
+      await menu();
+      const keys = await js(`[...document.querySelectorAll('#menu [data-menu]')].map((b) => b.dataset.menu).join(',')`);
+      await key('Escape');
+      return [/^categories,trash,sync,settings,about,report,idea(,feedback)?$/.test(keys), keys];
+    });
+    await step('set:part', 'Settings: each part on the left shows its own things, and the window keeps one size', async () => {
+      await t.settingsPart('look');
+      const size = await js(`JSON.stringify([$('#settings .sheet').offsetWidth, $('#settings .sheet').offsetHeight])`);
+      const want = { look: '[data-action="theme"]', sync: '#set-sync', backups: '#set-backup', data: '[data-menu="export"]', counts: '[data-menu="counts"]', help: '[data-menu="keys"]' };
+      const bad = [];
+      for (const [part, sel] of Object.entries(want)) {
+        await click(`#settings [data-part="${part}"]`);
+        await until(`!!document.querySelector('#settings [data-part="${part}"].on')`);
+        if (!(await js(`!!document.querySelector('#settings .prefs-main ${sel}')`))) bad.push(`${part}: no ${sel}`);
+        const now = await js(`JSON.stringify([$('#settings .sheet').offsetWidth, $('#settings .sheet').offsetHeight])`);
+        if (now !== size) bad.push(`${part}: size ${now} not ${size}`);
+      }
+      await key('Escape');
+      return [!bad.length, bad.join(' | ')];
+    });
+    await step(null, 'Look and language shows Language even with only English: Same as the system (English), English', async () => {
+      await t.settingsPart('look');
+      const list = await js(`[...document.querySelectorAll('#settings [data-set="language"]')].map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')).join('|')`);
+      await key('Escape');
+      return [/^Same as (Windows|Linux) \(English\)\*\|English$/.test(list), list];
+    });
     await step('action:show-hidden', 'Show hidden categories shows them, then hides them again', async () => {
       await go('shelf');
       const tab = '#shelf-tabs .flag[data-tab="private"]';
@@ -131,6 +158,35 @@ start('full-menu', {
       await click(`${row(0)} .icon-pick[data-icon="${ic}"]`);
       return js(`categoryDraft[0].icon === '${ic}'`);
     });
+    await step('cats:icons', 'More icons: search finds the guitar once (the same picture is shown once), a group chip shows that group, Esc closes only the picker', async () => {
+      await click(`${row(2)} [data-cat-ed="icons"]`);
+      const opened = await until(`!!document.querySelector('.icon-picker') && document.activeElement === document.querySelector('.icon-picker input')`);
+      const all = await js(`({ n: document.querySelectorAll('.icon-picker [data-ip-icon]').length, heads: document.querySelectorAll('.icon-picker .ip-head').length, count: document.querySelector('.icon-picker .ip-count').textContent, on: document.querySelector('.icon-picker .chip.on')?.dataset.ipGroup })`);
+      await click('.icon-picker [data-ip-group="popular"]');
+      const popular = await js(`document.querySelectorAll('.icon-picker [data-ip-icon]').length`);
+      await click('.icon-picker input');
+      await type('guitar');
+      await until(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].some((b) => b.dataset.ipIcon === 'guitar')`);
+      const found = await js(`[...document.querySelectorAll('.icon-picker [data-ip-icon]')].map((b) => b.dataset.ipIcon)`);
+      await click('.icon-picker [data-ip-group="nature"]');
+      const nature = await js(`({ n: document.querySelectorAll('.icon-picker [data-ip-icon]').length, q: document.querySelector('.icon-picker input').value, on: document.querySelector('.icon-picker .chip.on')?.dataset.ipGroup })`);
+      await click('.icon-picker input');
+      await type('zzqx');
+      const none = await js(`!!document.querySelector('.icon-picker .ip-empty') && /0 icons/.test(document.querySelector('.icon-picker .ip-count').textContent)`);
+      await key('Escape');
+      const onlyPicker = !(await js(`!!document.querySelector('.icon-picker')`)) && (await open('categories'));
+      return [opened && all.on === 'all' && all.n > 800 && all.heads >= 8 && new RegExp(`${all.n} icons`).test(all.count) && popular === 29 && found.includes('guitar') && !found.includes('ph-guitar') && found.length >= 1 && nature.n > 50 && nature.q === '' && nature.on === 'nature' && none && onlyPicker,
+        JSON.stringify({ opened, all, popular, found: found.slice(0, 6), nature, none, onlyPicker })];
+    });
+    await step(null, 'More icons: picking one sets it on the row, and it shows there as chosen', async () => {
+      await click(`${row(2)} [data-cat-ed="icons"]`);
+      await until(`!!document.querySelector('.icon-picker')`);
+      await type('acorn');
+      await until(`!!document.querySelector('.icon-picker [data-ip-icon="ph-acorn"]')`);
+      await click('.icon-picker [data-ip-icon="ph-acorn"]');
+      const got = await js(`({ draft: categoryDraft[2].icon, gone: !document.querySelector('.icon-picker'), shown: !!document.querySelector('${row(2)} .icon-pick.on[data-icon="ph-acorn"] svg path'), badge: document.querySelector('${row(2)} .cat-badge svg').innerHTML.length > 20 })`);
+      return [got.draft === 'ph-acorn' && got.gone && got.shown && got.badge, JSON.stringify(got)];
+    });
     await step('cats:home', 'On Home / Shelf only', async () => {
       const before = await js(`categoryDraft[2].home !== false`);
       await click(`${row(2)} [data-cat-ed="home"]`);
@@ -150,9 +206,16 @@ start('full-menu', {
       await click('#cats-form button[type=submit]');
       const ok = await savedSoon((d) => {
         const c = d.categories;
-        return c[0].name === 'Explore more' && c[1].color === '#336699' && c[3].hidden === true && c.some((x) => x.name === 'Chess');
+        return c[0].name === 'Explore more' && c[1].color === '#336699' && c[2].icon === 'ph-acorn' && c[3].hidden === true && c.some((x) => x.name === 'Chess');
       });
       return [ok && !(await open('categories')), JSON.stringify(saved().categories.map((c) => [c.name, c.color, c.hidden || false]))];
+    });
+    await step(null, 'a category with a new icon draws it (the category chips in Edit)', async () => {
+      const id = saved().categories[2].id;
+      await js(`openEditor(null, {}); 1`);
+      const ok = await until(`[...document.querySelectorAll('#ed-cats [data-value="${id}"] svg')].some((s) => s.innerHTML === (() => { const d = document.createElement('div'); d.innerHTML = icon('ph-acorn'); return d.firstElementChild.innerHTML; })() && s.innerHTML.length > 20)`);
+      await t.closeDialogs();
+      return [ok, id];
     });
     await step('cats:remove', 'an empty category can be removed', async () => {
       await menu('categories');
@@ -246,6 +309,7 @@ start('full-menu', {
     await js(`(async () => { await trashItems([${JSON.stringify(another)}], 'gone'); })()`);
     trashIds.push(another);
     await step('menu:trash', 'the menu shows how many are in the Trash; Trash opens', async () => {
+      await t.closeDialogs(); // Refresh ran from Settings, which stays open
       await click('.page-head [data-action="menu"]');
       const count = await js(`(document.querySelector('#menu [data-menu="trash"] .count-chip') || {}).textContent`);
       await click('#menu [data-menu="trash"]');
@@ -291,8 +355,10 @@ start('full-menu', {
     // --- Backups ----------------------------------------------------------------------------------
     const folder = path.join(scratch, 'backups-here');
     fs.mkdirSync(folder);
-    await step('menu:settings', 'Backups opens', async () => {
+    await step('menu:settings', 'Settings opens; its Backups part shows the backup buttons', async () => {
       await menu('settings');
+      await until(`$('#settings').open`);
+      await click('#settings [data-part="backups"]');
       return until(`$('#settings').open && !!document.querySelector('#settings [data-set^="bk-"]')`);
     });
     await step('set:bk-choose', 'Change folder: backups go to the chosen folder', async () => {

@@ -128,7 +128,9 @@ const dir = process.env.SHELF_TEST_DIR;
 const shelfFile = path.join(dir, 'shelf.json');
 const saved = () => JSON.parse(fs.readFileSync(shelfFile, 'utf8'));
 const inDrive = (name) => [...files.values()].filter((f) => f.name === name);
-const backupsInDrive = () => [...files.values()].filter((f) => /^shelf-\d{4}-\d{2}-\d{2}\.json$/.test(f.name));
+const backupsInDrive = () => [...files.values()].filter((f) => /^shelf-\d{4}-\d{2}-\d{2}(-[a-z0-9]{8})?\.json$/.test(f.name));
+// Today's copy from this device: shelf-<day>-<this device's 8 letters>.json (3.4.0).
+const todayCopies = (day) => [...files.values()].filter((f) => new RegExp(`^shelf-${day}-[a-z0-9]{8}\\.json$`).test(f.name));
 
 require(path.join(__dirname, '..', 'src', 'main.js'));
 
@@ -150,7 +152,7 @@ app.on('browser-window-created', (_e, win) => {
       check('Settings says where the copies go', await js(`$('#set-google').textContent.includes('reader@example.com') && !!document.querySelector('[data-set="gg-now"]')`));
       const root = inDrive('Shelfish backups')[0];
       check('a "Shelfish backups" folder is made in Drive', !!root);
-      const copy = inDrive(`shelf-${today}.json`)[0];
+      const copy = todayCopies(today)[0];
       check('today\'s copy is in it, the same as the shelf', !!copy && copy.parents[0] === root.id && JSON.parse(copy.body.toString()).items.length === saved().items.length);
       const filesFolder = inDrive('files').find((f) => f.parents[0] === root.id);
       const uploaded = [...files.values()].filter((f) => filesFolder && f.parents[0] === filesFolder.id);
@@ -161,12 +163,13 @@ app.on('browser-window-created', (_e, win) => {
 
       await js(`document.querySelector('[data-set="gg-now"]').click()`);
       await wait(1500);
-      check('Back up now replaces today\'s copy, nothing twice', inDrive(`shelf-${today}.json`).length === 1
+      check('Back up now replaces today\'s copy, nothing twice', todayCopies(today).length === 1
         && [...files.values()].filter((f) => filesFolder && f.parents[0] === filesFolder.id).length === localFiles);
 
       for (let i = 1; i <= 32; i++) add(`shelf-2020-01-${String(i).padStart(2, '0')}.json`, root.id, 'file', Buffer.from('{"items":[]}'));
       await js(`shelf.googleNow()`);
-      check('the newest 30 copies are kept', backupsInDrive().length === 30 && inDrive(`shelf-${today}.json`).length === 1);
+      check('the newest 30 copies of each device are kept, another device\'s are never deleted', backupsInDrive().length === 31 && todayCopies(today).length === 1
+        && inDrive('shelf-2020-01-03.json').length === 1 && !inDrive('shelf-2020-01-02.json').length);
 
       // Restore from Settings: the shelf comes back, and so does a lost picture.
       const before = saved();
@@ -197,8 +200,8 @@ app.on('browser-window-created', (_e, win) => {
       await js(`openSettings()`); await wait(300);
       await js(`document.querySelector('[data-set="gg-disconnect"]').click()`);
       await wait(1000);
-      check('Sign out tells Google and forgets the sign-in', calls.revoke === 1 && !saved().settings.google.refresh && !saved().settings.google.email);
-      check('the copies stay in Drive', backupsInDrive().length === 30);
+      check('Sign out forgets the sign-in here only: Google isn\'t told, so other devices stay signed in', calls.revoke === 0 && !saved().settings.google.refresh && !saved().settings.google.email);
+      check('the copies stay in Drive', backupsInDrive().length === 31);
       check('Settings offers Sign in with Google again', await js(`!!document.querySelector('[data-set="gg-connect"]')`));
       await js(`$('#settings').close()`);
 

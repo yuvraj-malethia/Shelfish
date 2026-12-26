@@ -48,9 +48,13 @@ app.on('browser-window-created', (_e, win) => {
 
       await openMenu();
       const keys = await js(`[...document.querySelectorAll('#menu [data-menu]')].map((b) => b.dataset.menu)`);
-      const before = ['welcome', 'settings', 'categories', 'refresh', 'export', 'bookmarks', 'import', 'folder', 'about', 'trash'];
-      check('every menu entry from before is still there', before.every((k) => keys.includes(k)), keys.join(' '));
+      check('the menu is short: only what is used often', /^categories trash sync settings about report idea( feedback)?$/.test(keys.join(' ')), keys.join(' '));
       check('the menu is split into three groups', await js(`document.querySelectorAll('#menu .menu-sep').length === 2`));
+      // Everything else from the old menu is a row in Settings now.
+      const inSettings = await js(`(async () => { const all = []; for (const part of ['look', 'sync', 'backups', 'data', 'counts', 'help']) { await openSettings(part); all.push(...[...document.querySelectorAll('#settings [data-menu], #settings [data-action="theme"], #settings [data-set="language"]')].map((b) => b.dataset.menu || b.dataset.action || b.dataset.set)); } $('#settings').close(); return [...new Set(all)].join(' '); })()`);
+      const moved = ['theme', 'language', 'bookmarks', 'import', 'export', 'folder', 'refresh', 'counts', 'welcome', 'keys'];
+      check('every entry the old menu had is still reachable, in Settings', moved.every((k) => inSettings.split(' ').includes(k)), inSettings);
+      await openMenu();
       check('the shortcut list is no longer inside the menu', await js(`!document.querySelector('#menu dl, #menu .menu-keys')`));
       check('Report a problem is in the menu, in the accent colour', await js(`(() => {
         const b = document.querySelector('#menu [data-menu="report"]');
@@ -63,21 +67,22 @@ app.on('browser-window-created', (_e, win) => {
       win.setContentSize(1180, 480); await wait(400);
       await openMenu();
       check('in a short window the menu stays inside it', await js(`$('#menu').getBoundingClientRect().bottom <= innerHeight`));
-      const scrolled = await js(`(() => { const m = $('#menu'); m.scrollTop = 9999; return m.scrollTop > 0; })()`);
-      check('...and scrolls to its last entries', scrolled);
+      check('...and, short now, needs no scrolling even there', await js(`(() => { const m = $('#menu'); return m.scrollHeight <= m.clientHeight + 1; })()`));
       check('scrolling inside the menu keeps it open', await js(`!$('#menu').hidden`));
       await js(`closeMenu()`);
       win.setContentSize(1180, 800); await wait(400);
 
       // Keyboard shortcuts window.
       await openMenu();
-      await js(`document.querySelector('#menu [data-menu="keys"]').click(); 1`); await wait(400);
+      await js(`closeMenu(); openSettings('help').then(() => document.querySelector('#settings [data-menu="keys"]').click()); 1`); await wait(800);
       check('Keyboard shortcuts opens its own window', await js(`$('#keys').open`));
       check('...listing the shortcuts, Add from any app included', await js(`(() => { const t = $('#keys').textContent; return t.includes('Ctrl+V') && t.includes(shelf.quickAddKeys) && t.includes('Home, Books, Shelf, Log'); })()`));
-      check('the menu closed when it opened', await js(`$('#menu').hidden`));
+      check('the menu is closed', await js(`$('#menu').hidden`));
       await shot('keys-dark.png');
       await js(`document.querySelector('[data-keys="close"]').click(); 1`); await wait(200);
       check('its x closes it', await js(`!$('#keys').open`));
+      check('...back on Settings, still open behind it', await js(`$('#settings').open`));
+      await js(`$('#settings').close()`);
 
       // Report a problem from the menu.
       await openMenu();
@@ -96,11 +101,14 @@ app.on('browser-window-created', (_e, win) => {
       // Light theme screenshot.
       await js(`document.querySelector('#toasts')?.replaceChildren(); 1`);
       await js(`shelf.setTheme ? shelf.setTheme('light') : 1`); await wait(300);
-      await openMenu();
-      await js(`document.querySelector('#menu [data-action="theme"][data-theme="light"]').click(); 1`); await wait(500);
+      await js(`openSettings('look').then(() => document.querySelector('#settings [data-action="theme"][data-theme="light"]').click()); 1`); await wait(800);
+      await shot('settings-look-light.png');
+      await js(`$('#settings').close()`);
       await openMenu();
       await shot('menu-light.png');
-      await js(`document.querySelector('#menu [data-action="theme"][data-theme="dark"]').click(); 1`); await wait(300);
+      await js(`openSettings('look').then(() => document.querySelector('#settings [data-action="theme"][data-theme="dark"]').click()); 1`); await wait(800);
+      await shot('settings-look-dark.png');
+      await js(`$('#settings').close()`);
     } catch (err) {
       fail++;
       console.error('FAIL crashed', err.message);

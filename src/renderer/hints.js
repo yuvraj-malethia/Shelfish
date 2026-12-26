@@ -62,7 +62,8 @@ function closeHint() {
 // fits this screen, if any.
 function hintSoon() {
   closeHint();
-  if (!state.data || state.data.settings.welcome || hints.shown.size >= 2) return;
+  if (!state.data) return;
+  if (state.data.settings.welcome || hints.shown.size >= 2) return placeFirstWeek();
   hints.timer = setTimeout(showHint, 1200);
 }
 
@@ -83,13 +84,16 @@ function showHint() {
     el.querySelector('button').onclick = () => {
       markHint(hint.id);
       closeHint();
+      placeFirstWeek();
     };
     document.body.append(el);
     placeHint(el, box);
     hints.el = el;
     markHint(hint.id); // seen once is enough: it never comes back
+    placeFirstWeek(); // never a first-week card beside a hint
     return;
   }
+  placeFirstWeek(); // no hint this time: the first week's card may come
 }
 
 // Under the feature (or above it near the bottom), kept inside the window.
@@ -116,6 +120,6 @@ document.addEventListener('click', (event) => {
     }
   }
 }, true);
-window.addEventListener('scroll', () => { if (hints.el) closeHint(); }, { passive: true });
+window.addEventListener('scroll', () => { if (hints.el) { closeHint(); placeFirstWeek(); } }, { passive: true });
 window.addEventListener('resize', () => { if (hints.el) closeHint(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && hints.el) closeHint(); });

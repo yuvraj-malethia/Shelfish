@@ -4,14 +4,20 @@
 // Set SHELF_DATA_FROM to a shelf.json to start from a copy of it (tests upgrades).
 const { app, nativeTheme } = require('electron');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 const out = path.join(__dirname, '..', 'shots');
 fs.mkdirSync(out, { recursive: true });
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-check-'));
+// Inside <Temp>/shelfish-tests like the tests' folders (tests/lib/temp.js); it goes
+// at a later run once it is a day old (Windows locks it while Shelfish runs).
+const temp = require('../tests/lib/temp');
+const run = temp.newRun('shots-');
+const dataDir = temp.folder(run, 'shelf-');
 if (process.env.SHELF_DATA_FROM) fs.copyFileSync(process.env.SHELF_DATA_FROM, path.join(dataDir, 'shelf.json'));
 app.setPath('userData', dataDir);
+// An empty AppData too: with the real one, a new shelf copies your old Shelf
+// Bookmark shelf in (main.js moveOldShelf), and a copy of it would sit in Temp.
+app.setPath('appData', temp.folder(run, 'appdata-'));
 process.env.SHELF_BACKUP_DIR = dataDir; // the automatic backup goes to the throwaway folder too
 // Keep painting even when other windows cover this one, so screenshots aren't stale.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');

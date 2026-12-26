@@ -85,21 +85,20 @@ const DAY = 86_400_000;
 
 // Later: something put off until a day ('YYYY-MM-DD'). Before it, it's parked
 // (Home leaves it alone); from that day on it's due (Home deals it first).
+// (The rules themselves are in rules.js, shared with the phone.)
 function isParked(item) {
-  return Boolean(item.later) && item.later > dayKey(new Date());
+  return ShelfRules.isParked(item);
 }
 
 function isDue(item) {
-  return Boolean(item.later) && item.later <= dayKey(new Date()) && item.status !== 'done' && item.status !== 'ref';
+  return ShelfRules.isDue(item);
 }
 
-// The quick choices: [label, 'YYYY-MM-DD', id]. The weekend is the coming
-// Saturday (Sunday if it's Saturday today); next week is next Monday.
+// The quick choices: [label, 'YYYY-MM-DD', id]: Tomorrow, This weekend, Next
+// week, In a month (rules.js laterChoices, the same days on the phone).
+// i18n: later.tomorrow later.weekend later.nextWeek later.month
 function laterChoices() {
-  const from = (days) => dayKey(Date.now() + days * DAY);
-  const weekday = new Date().getDay(); // 0 = Sunday
-  const toSaturday = weekday === 6 ? 1 : 6 - weekday;
-  return [[t('later.tomorrow'), from(1), 'tomorrow'], [t('later.days3'), from(3), 'days3'], [t('later.weekend'), from(toSaturday), 'weekend'], [t('later.nextWeek'), from(((8 - weekday) % 7) || 7), 'nextWeek']];
+  return ShelfRules.laterChoices().map(([id, day]) => [t(`later.${id}`), day, id]);
 }
 
 // "today", "tomorrow", "Sat 31 Oct"
@@ -121,12 +120,11 @@ function laterTag(item) {
 }
 
 function dayKey(date) {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return ShelfRules.dayKey(date);
 }
 
 function daysSince(iso) {
-  return iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / DAY) : 0;
+  return ShelfRules.daysSince(iso);
 }
 
 function timeAgo(iso) {
@@ -222,8 +220,14 @@ function cover(item, cls = '') {
   if (item.kind) kind = 'bookcover';
   else if (/^https?:/i.test(item.image)) kind = 'site';
   else kind = 'shot';
-  return `<div class="cover ${kind} ${cls}"><img src="${esc(pictureSrc(item.image))}" alt="" loading="lazy" draggable="false" data-cover="${esc(item.id || '')}"></div>`;
+  const src = pictureSrc(item.image);
+  // A picture already seen is drawn at once, already shaped (logo or not):
+  // when a tab is drawn again it must not flash big and then shrink.
+  const seen = PICTURES_SEEN.get(src);
+  if (seen === 'logo') kind += ' is-logo';
+  return `<div class="cover ${kind} ${cls}"><img src="${esc(src)}" alt=""${seen ? '' : ' loading="lazy"'} draggable="false" data-cover="${esc(item.id || '')}"></div>`;
 }
+const PICTURES_SEEN = new Map(); // picture address -> 'logo' | 'picture', once it has loaded
 
 // A picture that fails to load becomes the category icon; small ones (site
 // logos) are shown like an app icon instead of being stretched.
@@ -245,6 +249,9 @@ document.addEventListener('load', (event) => {
   if (img.tagName === 'IMG' && img.dataset.cover !== undefined
     && !img.parentElement.classList.contains('bookcover') && img.naturalWidth < 320 && ratio > 0.7 && ratio < 1.45) {
     img.parentElement.classList.add('is-logo');
+  }
+  if (img.tagName === 'IMG' && img.dataset.cover !== undefined) {
+    PICTURES_SEEN.set(img.getAttribute('src'), img.parentElement.classList.contains('is-logo') ? 'logo' : 'picture');
   }
 }, true);
 
@@ -273,11 +280,14 @@ function ribbon(item, cls = '') {
     <small>${unit}</small><b>${item.at || 0}</b></button>`;
 }
 
-// "ch 59 of 232", "ch 216, still running", "p. 180 of 456"
+// "ch 59 of 232", "ch 216, still running", "p. 180 of 456", "ch 293".
+// "Still running" only when the cover search said the series is still coming
+// out; with no length and no word on it, just the place.
 function placeText(item) {
   const unit = UNIT_SHORT[item.unit] || '';
   if (!item.at) return item.total ? t('place.total', { count: item.total, units: UNIT_WORDS[item.unit] }) : t('place.notStarted');
-  return item.total ? t('place.of', { unit, at: item.at, total: item.total }) : t('place.running', { unit, at: item.at });
+  if (item.total) return t('place.of', { unit, at: item.at, total: item.total });
+  return item.ongoing ? t('place.running', { unit, at: item.at }) : t('place.at', { unit, at: item.at });
 }
 
 // --- Cards -----------------------------------------------------------------
@@ -370,6 +380,7 @@ function openPopover(anchor, choices, onPick) {
     return; // a second click on the same button: the menu stays closed
   }
   closePopover();
+  closeDayPicker();
   popoverAnchor = anchor;
   const box = document.createElement('div');
   box.className = 'popover';
@@ -420,6 +431,125 @@ function openPopover(anchor, choices, onPick) {
   // Opened from the keyboard: the focus goes into the menu, on the chosen one.
   if (usingKeys) (box.querySelector('[data-i].on') || box.querySelector('[data-i]'))?.focus();
 }
+
+// --- Pick a day -------------------------------------------------------------
+// A month in the app's own look, no browser date box (3.4.0, like the phone's
+// pickDay): Later's "Pick a day...", the Select bar's Later and Edit's "Come
+// back to it". Arrows move a day or a week, PageUp/PageDown a month, Enter
+// picks, Esc closes. onPick(day) gets 'YYYY-MM-DD'.
+let dayPicker = null;
+let dayClosedFrom = null;
+let dayClosedAt = 0;
+function openDayPicker(anchor, { current = '', from = dayKey(Date.now() + DAY), onPick }) {
+  if (dayClosedFrom === anchor && performance.now() - dayClosedAt < 600) {
+    dayClosedFrom = null;
+    return; // a second click on the same button closes it (like the menus)
+  }
+  closeDayPicker();
+  closePopover();
+  const base = current ? new Date(`${current}T12:00`) : new Date(`${from}T12:00`);
+  let y = base.getFullYear();
+  let m = base.getMonth();
+  const box = document.createElement('div');
+  box.className = 'day-pick';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', t('later.pickTitle'));
+  const draw = (focusKey) => {
+    const first = new Date(y, m, 1);
+    const start = new Date(first);
+    start.setDate(1 - ((first.getDay() + 6) % 7)); // weeks start on Monday, like the Log
+    const today = dayKey(new Date());
+    let names = '';
+    let cells = '';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      names += `<span class="mp-dow">${esc(d.toLocaleDateString(dateLocale(), { weekday: 'narrow' }))}</span>`;
+    }
+    for (let i = 0; i < 42; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const key = dayKey(date);
+      const cls = [date.getMonth() !== m && 'out', key === today && 'today', key === current && 'on'].filter(Boolean).join(' ');
+      cells += `<button type="button" class="mp-day ${cls}" data-pick-day="${key}" ${key < from ? 'disabled' : ''} tabindex="-1"
+        title="${esc(date.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }))}">${date.getDate()}</button>`;
+    }
+    const fromDate = new Date(`${from}T12:00`);
+    const atFirst = y < fromDate.getFullYear() || (y === fromDate.getFullYear() && m <= fromDate.getMonth());
+    box.innerHTML = `<div class="mp-head">
+        <button type="button" class="round-btn tiny" data-pick-month="-1" ${atFirst ? 'disabled' : ''} title="${esc(t('log.monthBefore'))}">${icon('caret-left')}</button>
+        <b class="cond">${esc(first.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }))}</b>
+        <button type="button" class="round-btn tiny" data-pick-month="1" title="${esc(t('log.monthAfter'))}">${icon('caret-right')}</button>
+      </div>
+      <div class="mp-grid">${names}${cells}</div>`;
+    const target = box.querySelector(`[data-pick-day="${focusKey}"]:not(:disabled)`)
+      || box.querySelector('.mp-day.on:not(:disabled)') || box.querySelector('.mp-day:not(.out):not(:disabled)');
+    if (target) target.tabIndex = 0;
+    return target;
+  };
+  draw();
+  (anchor.closest('dialog[open]') || document.body).append(box);
+  const r = anchor.getBoundingClientRect();
+  box.style.left = `${Math.min(innerWidth - box.offsetWidth - 12, Math.max(12, r.left))}px`;
+  box.style.top = `${r.bottom + 6 + box.offsetHeight < innerHeight ? r.bottom + 6 : Math.max(12, r.top - box.offsetHeight - 6)}px`;
+  dayPicker = { box, anchor };
+  const moveTo = (key) => {
+    if (key < from) return;
+    const d = new Date(`${key}T12:00`);
+    y = d.getFullYear();
+    m = d.getMonth();
+    draw(key)?.focus();
+  };
+  box.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const month = event.target.closest('[data-pick-month]');
+    if (month && !month.disabled) {
+      const d = new Date(y, m + Number(month.dataset.pickMonth), 1);
+      y = d.getFullYear();
+      m = d.getMonth();
+      draw();
+      return;
+    }
+    const day = event.target.closest('[data-pick-day]');
+    if (!day || day.disabled) return;
+    closeDayPicker();
+    onPick(day.dataset.pickDay);
+  });
+  box.addEventListener('keydown', (event) => {
+    const at = document.activeElement?.dataset?.pickDay;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation(); // closes the calendar, not the window under it
+      closeDayPicker();
+      anchor.focus();
+    } else if (step && at) {
+      event.preventDefault();
+      const d = new Date(`${at}T12:00`);
+      d.setDate(d.getDate() + step);
+      moveTo(dayKey(d));
+    } else if ((event.key === 'PageUp' || event.key === 'PageDown') && at) {
+      event.preventDefault();
+      const d = new Date(`${at}T12:00`);
+      d.setMonth(d.getMonth() + (event.key === 'PageUp' ? -1 : 1));
+      moveTo(dayKey(d) < from ? from : dayKey(d));
+    } else if (event.key === 'Tab') closeDayPicker();
+  });
+  requestAnimationFrame(() => box.classList.add('open'));
+  (box.querySelector('.mp-day[tabindex="0"]') || box).focus();
+}
+
+function closeDayPicker() {
+  dayPicker?.box.remove();
+  dayPicker = null;
+}
+
+document.addEventListener('mousedown', (event) => {
+  if (!dayPicker || dayPicker.box.contains(event.target)) return;
+  dayClosedFrom = dayPicker.anchor.contains(event.target) ? dayPicker.anchor : null;
+  dayClosedAt = performance.now();
+  closeDayPicker();
+}, true);
 
 function closePopover() {
   popover?.remove();
@@ -472,15 +602,18 @@ function toast(message, action) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.innerHTML = `<span>${esc(message)}</span>`;
-  if (action) {
+  // One button, or several: [{ label, run }, ...] (Done: Undo and Rate it).
+  const actions = Array.isArray(action) ? action : action ? [action] : [];
+  for (const one of actions) {
     const btn = document.createElement('button');
-    btn.textContent = action.label;
+    btn.textContent = one.label;
     btn.onclick = () => {
       el.remove();
-      action.run();
+      one.run();
     };
     el.append(btn);
   }
+  action = actions[0];
   box.append(el);
   // stay: kept until you press its button or the x (an update must not be missed).
   if (action && action.stay) {

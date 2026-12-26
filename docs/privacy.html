@@ -15,10 +15,10 @@
 
 <main class="text">
   <h1>Privacy policy</h1>
-  <p class="date">Last updated 16 December 2026</p>
+  <p class="date">Last updated 23 December 2026</p>
 
-  <p>Shelfish is a desktop app for Windows and Linux. It has no server and no accounts of its
-    own. Nobody who makes Shelfish can see what you save in it.</p>
+  <p>Shelfish is a desktop app for Windows and Linux. It has no accounts. Nobody who makes
+    Shelfish can see what you save in it.</p>
 
   <h2>What Shelfish keeps, and where</h2>
   <p>Everything you save (links, notes, books, pictures, your reading progress) is
@@ -26,9 +26,35 @@
     export it, copy it or delete it whenever you like. Uninstalling Shelfish and
     deleting that folder removes it completely.</p>
 
-  <h2>No tracking</h2>
-  <p>Shelfish has no analytics, no ads and no tracking of any kind. It does not
-    collect, sell or share personal information.</p>
+  <h2>Anonymous counts</h2>
+  <p>Shelfish is made by one person, who can't otherwise tell how many people use it or
+    which parts they use. So once a day Shelfish sends a few numbers. It tells you so in a
+    short letter the first time, and you can turn it off there or at any time in the
+    ... menu, under Anonymous counts.</p>
+  <ul>
+    <li><b>What is sent:</b> a random number made on your computer (not linked to you,
+      your name or your account), Shelfish's version, Windows or Linux, how many times
+      each part of the app was opened since the last message (Home, Books, Library,
+      Shelf, Log, Add...), and roughly how many things you saved (0, 1&ndash;10,
+      11&ndash;100 or more than 100).</li>
+    <li><b>What is never sent:</b> titles, links, notes, pictures or files; your name,
+      email or IP address; anything you searched or typed.</li>
+    <li><b>How you can check:</b> all of it is one small file, counting.js, which Shelfish
+      runs in a closed box that can't read your shelf or your files and can only send
+      those numbers to one address. The Anonymous counts window shows exactly what was
+      sent and the code itself, which is also
+      <a href="https://github.com/yuvraj-malethia/Shelfish/blob/main/src/counting/counting.js">on GitHub</a>.
+      If the file was changed, Shelfish doesn't run it.</li>
+    <li><b>Turning it off:</b> use the switch. Your random number is then erased from
+      your computer. If you use Sync, turning it off on one computer turns it off on all
+      of them (turning it on only counts for the computer you're on). Or delete
+      counting.js: Shelfish then sends nothing and remembers that you deleted it, even
+      after updates.</li>
+    <li><b>Where it goes:</b> Shelfish's small service on Cloudflare keeps one row per
+      random number per day, without your address, for 90 days, and makes a weekly total
+      that only the developer reads. Counts are never sold or shared.</li>
+  </ul>
+  <p>Shelfish has no ads and does not collect, sell or share personal information.</p>
 
   <h2>Google Drive backups</h2>
   <p>Signing in with Google is optional. If you choose to, Shelfish asks for
@@ -41,10 +67,22 @@
       newest 30 days and deletes older copies it made. It may read those backups back
       when you ask it to restore your shelf.</li>
     <li><b>Where your sign-in is kept:</b> the sign-in key Google gives Shelfish stays on
-      your computer, encrypted by Windows. It is never sent anywhere except to Google.</li>
+      your computer, encrypted by Windows (on Linux, by your system's keyring; a Linux
+      system without a keyring keeps it unencrypted inside Shelfish's own folder). It is
+      never sent anywhere except to Google.</li>
     <li><b>Who sees it:</b> nobody else. The backups go straight from your computer to
       your Drive; they never pass through any server of ours.</li>
-    <li><b>Stopping:</b> choose Sign out in Shelfish's Backups window (the ... menu), or remove Shelfish at
+    <li><b>Sync:</b> if you turn on Sync, Shelfish also keeps one shared copy of your
+      shelf ("shelf-sync.json") in that same folder, and your computers read and
+      update it to stay the same. It goes straight between your computers and your
+      Drive, like the backups.</li>
+    <li><b>Password lock:</b> if you lock your copies with a password, everything
+      Shelfish keeps in your Drive is encrypted on your computer before it is uploaded
+      (AES-256-GCM, with a key protected by your password through PBKDF2-SHA256), so
+      Google can't read it either. Your password and recovery code never leave your
+      computer, and we never see them, so we can't recover them for you.</li>
+    <li><b>Stopping:</b> Sign out in Shelfish's Backups window (the ... menu) stops it on that device; your
+      other devices stay signed in. To stop it on every device at once, remove Shelfish at
       <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
       Your backup files stay in your Drive until you delete them.</li>
   </ul>
@@ -56,7 +94,7 @@
   <p>Only when you use these features, and only straight to the service involved:</p>
   <ul>
     <li><b>Link previews:</b> the website you save is asked for its title and picture.</li>
-    <li><b>Book and manga covers:</b> Apple Books, AniList and Open Library are searched
+    <li><b>Book and manga covers:</b> AniList and Open Library are searched
       with the title you typed.</li>
     <li><b>Backups to a folder:</b> if you pick a OneDrive or Google Drive folder, that
       app uploads the copies, under its own privacy policy.</li>
@@ -64,11 +102,20 @@
       exists. If you press Update now, it downloads the new installer from GitHub and
       checks it before installing. Nothing about you is sent.</li>
   </ul>
-  <p>Report a problem only copies a few lines (the app version, your Windows version and
-    recent errors) for you to paste yourself. Shelfish never sends them.</p>
+  <p><b>Report a problem, Suggest an idea, Tell us what you think:</b> nothing is sent
+    until you press Send (or tap a face on the "How is Shelfish working for you?" card).
+    Then what you typed (or the face you picked), the app version and your system (Windows
+    or Linux and its version) go to Shelfish's small message service on Cloudflare, which
+    files them in a private inbox that only the developer can read. The error log goes too
+    only if you tick it on Report a problem, and you see exactly what it holds first (your
+    user folder is replaced by ~). If you leave an email, it is only used to answer you and
+    is never shared. The service counts messages per connection for a day, to stop spam,
+    without keeping your address. Nothing from your shelf is ever sent. "Report on GitHub
+    instead" copies the same details for you to post publicly on GitHub yourself.</p>
 
   <h2>Children</h2>
-  <p>Shelfish collects no personal information from anyone, including children.</p>
+  <p>Shelfish collects no personal information from anyone, including children. The
+    anonymous counts above can't identify anyone.</p>
 
   <h2>Changes</h2>
   <p>If this policy changes, the new version will be posted on this page with a new

@@ -18,6 +18,9 @@ const state = {
   bookTab: 'moments', // its tab: moments, characters, gallery
   showHidden: false, // hidden categories shown (menu switch; off again on restart)
   picking: null, // Shelf's Select: the ids picked (a Set), null when not selecting
+  logDay: null, // the Log's day ('YYYY-MM-DD'), null = today (day.js)
+  logMonth: null, // the month open in the Log's Go to a date, null = closed
+  logPile: null, // a burst of saved links opened out on the Log's day line
 };
 
 const VIEWS = { home: renderHome, reading: renderReading, shelf: renderShelf, log: renderLog, book: renderBook };
@@ -107,6 +110,7 @@ function refreshSoon() {
 
 async function go(view) {
   if (view === 'log') await syncLog();
+  if (view !== state.view) countUse(view === 'reading' ? { reading: 'books' }[state.readingTab] || state.readingTab : view);
   state.view = view;
   render();
   window.scrollTo(0, 0);
@@ -157,9 +161,21 @@ async function updateItem(id, changes) {
 }
 
 async function markDone(id) {
+  const was = findItem(id);
+  const before = { status: was.status, at: was.at, later: was.later || '' };
   const saved = await updateItem(id, { status: 'done' });
   await syncLog();
-  toast(t('app.done', { title: saved.title }), { label: t('app.rateIt'), run: () => openEditor(findItem(id)) });
+  // Undo puts back exactly what Done changed (store.undoDone), like the phone.
+  toast(t('app.done', { title: saved.title }), [
+    { label: t('common.undo'), run: async () => {
+      const back = await shelf.undoDone(id, before);
+      if (back) upsertItem(back);
+      await syncLog();
+      if (back && state.view === 'home') { cancelDraw(); setCurrent(back); render(); } // it comes back on Home's big card
+      else refresh();
+    } },
+    { label: t('app.rateIt'), run: () => openEditor(findItem(id)) },
+  ]);
   if (state.view === 'home' && id === state.current) drawNext();
   else refresh();
 }
@@ -176,23 +192,38 @@ async function markUndone(id) {
 
 // Later: not now, but on a day you pick. Until then Home leaves it alone; on
 // the day it's the first card (and your phone gets a message if the bot is here).
-function openLaterMenu(anchor, id) {
-  const item = findItem(id);
-  const choices = laterChoices().map(([label, day]) => ({ value: day, label: t('later.choice', { label, day: shortDate(day) }), icon: 'hourglass', on: item.later === day }));
-  choices.push({ value: 'pick', label: t('later.pick'), icon: 'pencil' });
-  if (item.later) choices.push({ value: '', label: t('later.remove'), icon: 'x' });
-  openPopover(anchor, choices, async ({ value }) => {
-    if (value === 'pick') {
-      openEditor(item);
-      return $('#editor [name=later]').focus();
-    }
-    const before = item.later || '';
-    const saved = await updateItem(id, { later: value });
-    toast(value ? t('later.comesBack', { day: laterLabel(value), title: saved.title }) : t('later.noLonger', { title: saved.title }),
-      { label: t('common.undo'), run: async () => { await updateItem(id, { later: before }); refresh(); } });
-    if (state.view === 'home' && id === state.current && value) drawNext();
-    else refresh();
+// ids: one id (Home's hourglass, L) or several (the Shelf's Select bar, 3.4.0,
+// like the phone). after() runs once a day was set (the Select bar empties).
+function openLaterMenu(anchor, ids, after = () => {}) {
+  const items = [].concat(ids).map(findItem).filter(Boolean);
+  if (!items.length) return;
+  const one = items.length === 1 ? items[0] : null;
+  const choices = laterChoices().map(([label, day]) => ({ value: day, label: t('later.choice', { label, day: shortDate(day) }), icon: 'hourglass', on: one ? one.later === day : undefined }));
+  choices.push({ value: 'pick', label: t('later.pick'), icon: 'log' });
+  if (items.some((item) => item.later)) choices.push({ value: '', label: t('later.remove'), icon: 'x' });
+  openPopover(anchor, choices, ({ value }) => {
+    if (value !== 'pick') return setLater(items, value, after);
+    openDayPicker(anchor, { current: one ? one.later : '', onPick: (day) => setLater(items, day, after) });
   });
+}
+
+// Finished things, References and Not now have nothing to come back to (store
+// clears their day), so only the others are counted.
+async function setLater(items, day, after = () => {}) {
+  const before = items.map((item) => ({ id: item.id, later: item.later || '' }));
+  const saved = [];
+  for (const item of await shelf.updateItems(items.map((item) => ({ id: item.id, later: day })))) {
+    upsertItem(item);
+    saved.push(item);
+  }
+  const took = day ? saved.filter((item) => item.later === day) : saved;
+  const message = !took.length ? t('later.nothing')
+    : saved.length === 1 ? (day ? t('later.comesBack', { day: laterLabel(day), title: took[0].title }) : t('later.noLonger', { title: took[0].title }))
+      : day ? t('later.manyBack', { count: took.length, day: laterLabel(day) }) : t('later.manyNow', { count: took.length });
+  after();
+  toast(message, took.length ? { label: t('common.undo'), run: async () => { for (const item of await shelf.updateItems(before)) upsertItem(item); refresh(); } } : undefined);
+  if (state.view === 'home' && day && items.some((item) => item.id === state.current)) drawNext();
+  else refresh();
 }
 
 // "Keep all": everything from the phone moves out of the inbox onto the shelf.
@@ -242,6 +273,7 @@ document.addEventListener('click', (event) => {
     case 'pick-all': return pickAll();
     case 'pick-move': return openPickMove(el);
     case 'pick-status': return openPickStatus(el);
+    case 'pick-later': return openPickLater(el);
     case 'pick-delete': return deletePicked();
     case 'add': return addNew();
     case 'menu': return toggleMenu(el);
@@ -264,16 +296,36 @@ document.addEventListener('click', (event) => {
       state.data.settings.weeklyGoal = Math.min(7, Math.max(1, weeklyGoal() + Number(el.dataset.dir)));
       shelf.setSetting('weeklyGoal', state.data.settings.weeklyGoal);
       return render();
+    case 'log-day': return setLogDay(el.dataset.day);
+    case 'log-week': return moveLogWeek(Number(el.dataset.dir));
+    case 'log-step': {
+      moveLogDay(Number(el.dataset.dir));
+      return $(`#log-day [data-action="log-step"][data-dir="${el.dataset.dir}"]:not(:disabled)`)?.focus();
+    }
+    case 'log-today': return setLogDay(dayKey(new Date()));
+    case 'log-pick': return toggleLogPicker();
+    case 'log-month': return moveLogMonth(Number(el.dataset.dir));
+    case 'log-year': return moveLogMonth(0, Number(el.dataset.year));
+    case 'log-pile': return openLogPile(el.dataset.pile);
     case 'set-at': return editProgressInline(el);
     case 'rate': return rateItem(id, Number(el.dataset.rating));
+    // No data-id of its own: the Library reads every [data-id] for its order, so the
+    // book's id comes from the cover the label sits on.
+    case 'lib-rate': return openLibraryRate(el, el.closest('[data-action="book"][data-id]')?.dataset.id);
     case 'add-link': return addReadingLink(id);
     case 'bulk': return openBulk();
     case 'change-cover': return changeCover(id);
     case 'inbox-keep': return keepInbox();
     case 'sort-links': return openSorter();
+    case 'fb-face': return feedbackFace(Number(el.dataset.rate));
+    case 'fw-write': case 'fw-done': case 'fw-off': return firstWeekAction(el.dataset.action, el);
+    case 'fb-close': return feedbackClose();
+    case 'fb-never': return feedbackNever();
+    case 'fb-more': return feedbackMore();
     case 'library-look': return setLibrary('libraryLook', el.dataset.look);
     case 'library-view': return openLibraryView(el);
     case 'reading-tab':
+      if (state.readingTab !== el.dataset.tab) countUse({ reading: 'books' }[el.dataset.tab] || el.dataset.tab);
       state.readingTab = el.dataset.tab;
       return render();
     case 'show-hidden':
@@ -300,6 +352,7 @@ document.addEventListener('click', (event) => {
       for (const btn of el.parentElement.children) btn.classList.toggle('on', btn === el);
       return shelf.setTheme(el.dataset.theme);
     case 'cat-filter':
+      delete state.filter.beforeSearch; // a tab picked while searching stays picked
       showCategory(el.dataset.tab || el.dataset.cat);
       if (state.view !== 'shelf') return go('shelf');
       fillShelf();
@@ -309,6 +362,7 @@ document.addEventListener('click', (event) => {
       state.filter.statusBy[state.filter.category] = el.dataset.status;
       return fillShelf();
     case 'clear-search':
+      searchChanged(state.filter.query.trim(), '');
       state.filter.query = '';
       return render();
     case 'clear-reading-search':
@@ -320,8 +374,22 @@ document.addEventListener('click', (event) => {
   }
 });
 
+// A finished book's one line on its page, saved when you leave the box or
+// press Enter (like the phone), with Undo.
+document.addEventListener('change', async (event) => {
+  if (event.target.id !== 'bp-take') return;
+  const id = event.target.dataset.id;
+  const before = findItem(id).takeaway || '';
+  const text = event.target.value.trim();
+  if (text === before) return;
+  const saved = await updateItem(id, { takeaway: text });
+  toast(t('book.takeawaySaved', { title: saved.title }), { label: t('common.undo'), run: async () => { await updateItem(id, { takeaway: before }); render(); } });
+});
+
 document.addEventListener('input', (event) => {
   if (event.target.id === 'search') {
+    if (!state.filter.query && event.target.value) countUse('search');
+    searchChanged(state.filter.query.trim(), event.target.value.trim());
     state.filter.query = event.target.value;
     fillShelf();
   }
@@ -362,6 +430,11 @@ document.addEventListener('keydown', (event) => {
   else if (key === '2') go('reading');
   else if (key === '3') go('shelf');
   else if (key === '4') go('log');
+  else if ((key === 'arrowleft' || key === 'arrowright') && state.view === 'log' && !state.logMonth
+    && !target.closest('.heat-grid, .flags, .seg, .day-line, [role="tablist"]')) {
+    event.preventDefault();
+    moveLogDay(key === 'arrowleft' ? -1 : 1);
+  }
   else if (key === 'n') addNew();
   else if (key === '/') {
     event.preventDefault();
@@ -446,34 +519,34 @@ document.addEventListener('paste', async (event) => {
 // --- Menu --------------------------------------------------------------------
 // Three groups (your shelf, your data, help), split by a line: ['-'].
 // Shortcuts have their own window, so the menu stays short.
+// The ... menu: only what's used often (3.4.0). Everything set once is in
+// Settings (settings.js), parts down the left.
 const MENU = [
   ['categories', 'tags', t('menu.categories')],
-  ['bookmarks', 'bookmark', t('menu.bookmarks')],
-  ['refresh', 'refresh', t('menu.refresh')],
   ['trash', 'trash', t('menu.trash')],
   ['-', '', ''],
-  ['settings', 'vault', t('menu.settings')],
-  ['export', 'download', t('menu.export')],
-  ['import', 'upload', t('menu.import')],
-  ['folder', 'folder', t('menu.folder')],
-  ['-', '', ''],
-  ['welcome', 'bulb', t('menu.welcome')],
-  ['keys', 'keyboard', t('menu.keys')],
-  ['report', 'bug', t('menu.report')],
+  ['sync', 'devices', t('menu.sync')],
+  ['settings', 'gear', t('menu.settings')],
   ['about', 'info', t('menu.about')],
+  ['-', '', ''],
+  // Writing to the developer, in plain sight (not hidden in Settings).
+  ['report', 'bug', t('menu.report')],
+  ['idea', 'sparkle', t('about.idea')],
+  ['feedback', 'chat', t('menu.feedback')],
 ];
 
 const THEMES = [['system', 'monitor', t('theme.system')], ['light', 'sun', t('theme.light')], ['dark', 'moon', t('theme.dark')]];
 
 function menuRow([key, iconName, label]) {
   if (key === '-') return '<hr class="menu-sep">';
+  if (key === 'feedback' && !state.messagesOn) return ''; // needs the message service
   let extra = '';
   if (key === 'about' && state.update) extra = `<span class="count-chip update-chip">${t('menu.updateReady')}</span>`;
+  if (key === 'sync') extra = `<span class="count-chip ${state.syncOn ? 'on' : ''}">${state.syncOn ? t('menu.syncOn') : t('menu.syncOff')}</span>`;
   if (key === 'trash' && state.data.trash && state.data.trash.length) extra = `<span class="count-chip">${state.data.trash.length}</span>`;
   let row = `<button data-menu="${key}"${key === 'report' ? ' class="menu-report"' : ''}>${icon(iconName)}${label}${extra}</button>`;
   // Shown only when they apply, after Trash.
   if (key === 'trash') {
-    if (state.data.items.some((item) => item.example)) row += `<button data-menu="examples">${icon('trash')}${t('menu.examples')}</button>`;
     if (state.data.categories.some((c) => c.hidden)) row += `<button data-action="show-hidden">${icon(state.showHidden ? 'eye-slash' : 'eye')}${state.showHidden ? t('menu.hideHidden') : t('menu.showHidden')}</button>`;
   }
   return row;
@@ -482,37 +555,13 @@ function menuRow([key, iconName, label]) {
 function toggleMenu(button) {
   const menu = $('#menu');
   if (!menu.hidden) return closeMenu();
-  const theme = state.data.settings.theme;
-  menu.innerHTML = `<div class="seg theme-seg">${THEMES.map(([value, iconName, label]) =>
-    `<button class="${theme === value ? 'on' : ''}" data-action="theme" data-theme="${value}" title="${value === 'system' ? t('theme.follow', { system: OS_NAME }) : label}">${icon(iconName)}${label}</button>`).join('')}</div>`
-    + languageRow()
-    + MENU.map(menuRow).join('');
+  menu.innerHTML = MENU.map(menuRow).join('');
   const box = button.getBoundingClientRect();
   menu.style.top = `${box.bottom + window.scrollY + 10}px`;
   menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
   // Never taller than the window: a short window scrolls the menu instead.
   menu.style.maxHeight = `${Math.max(200, window.innerHeight - box.bottom - 24)}px`;
   menu.hidden = false;
-}
-
-// Language: shown once Shelfish has more than one. "Same as Windows" follows the system.
-function languageRow() {
-  const l = state.languages;
-  if (!l || l.languages.length < 2) return '';
-  const name = (l.languages.find((x) => x.id === l.current) || {}).name || l.current;
-  return `<button data-menu="language">${icon('globe')}${t('menu.language', { name: esc(name) })}</button>`;
-}
-function openLanguages() {
-  const l = state.languages;
-  const own = (id) => (l.languages.find((x) => x.id === id) || {}).name || id;
-  const choices = [
-    { label: t('language.auto', { system: OS_NAME, name: own(l.system) }), value: 'auto', on: l.choice === 'auto' },
-    ...l.languages.map((x) => ({ label: x.name, value: x.id, on: l.choice === x.id })),
-  ];
-  openPopover($('#view [data-action="menu"]'), choices, ({ value }) => {
-    if (value === l.choice) return;
-    shelf.setSetting('language', value); // Shelfish loads the page again in that language
-  });
 }
 
 async function openKeys() {
@@ -524,6 +573,7 @@ async function openKeys() {
     [t('keys.enter'), t('keys.open')],
     ['D / E', t('keys.doneEdit')],
     ['/', t('keys.search')],
+    [t('keys.leftRight'), t('keys.tabs')],
     ['1 2 3 4', t('keys.screens')],
     [t('keys.ctrlClick'), t('keys.select')],
     [quick.keys, quick.on ? t('keys.anyApp') : t('keys.anyAppOff')],
@@ -559,11 +609,17 @@ function closeMenu() {
 document.addEventListener('click', async (event) => {
   if (event.target.closest('[data-action="menu"], [data-action="theme"], [data-action="show-hidden"]')) return;
   const item = event.target.closest('[data-menu]');
+  // Settings' rows (Your data, Help, Anonymous counts) run the same actions.
+  if (item && item.closest('#settings')) return runMenu(item.dataset.menu);
   if (!event.target.closest('#menu')) return closeMenu();
   if (!item) return;
   closeMenu();
+  return runMenu(item.dataset.menu);
+});
+
+async function runMenu(key) {
   try {
-    switch (item.dataset.menu) {
+    switch (key) {
       case 'welcome':
         // Only the tour: hints you've seen stay seen.
         return openWelcome();
@@ -584,7 +640,16 @@ document.addEventListener('click', async (event) => {
       case 'trash':
         return openTrash();
       case 'settings':
-        return openSettings();
+        return openSettings(settingsPart);
+      case 'idea':
+        // With the message service: its own window. Without it: GitHub's form.
+        if ((await shelf.reportGet()).available) return suggestIdea();
+        toast(t('about.ideaOpens'));
+        return shelf.openLink(await shelf.ideaUrl());
+      case 'sync':
+        return openSync();
+      case 'counts':
+        return openCounts();
       case 'categories':
         return openCategories();
       case 'refresh':
@@ -607,15 +672,15 @@ document.addEventListener('click', async (event) => {
         return openAbout();
       case 'keys':
         return openKeys();
-      case 'language':
-        return openLanguages();
       case 'report':
-        return toast(await startReport());
+        return reportProblem();
+      case 'feedback':
+        return tellUsWhatYouThink();
     }
   } catch (err) {
     toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); // text-ok: Electron's wording, removed
   }
-});
+}
 
 // Clicking the dimmed area around a dialog closes it (only if the press also
 // started there, so selecting text and letting go outside doesn't close it).
@@ -683,6 +748,8 @@ async function init() {
   render();
   if (state.data.settings.welcome) openWelcome(true); // a brand-new shelf
   showWhatsNew();
+  messagesSetup();
+  countsLetterSoon();
   // A shelf saved by a newer Shelfish is opened read-only (store.js): say so
   // until it's closed, so nobody thinks their changes are being kept.
   if ((await shelf.aboutGet()).readOnly) {

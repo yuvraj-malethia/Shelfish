@@ -78,9 +78,13 @@ start('full-editor').then(async (t) => {
         return (await draft('later')) === day;
       });
     }
-    await step('ed:later-date', 'or pick a day in the date box', async () => {
-      await js(`(() => { const el = $('#editor [name=later]'); el.value = '2099-05-06'; el.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
-      return (await draft('later')) === '2099-05-06';
+    await step('ed:later-day', 'or pick any day in the calendar (3.4.0: no browser date box)', async () => {
+      await click(ed('[data-ed="later-day"]'));
+      await until(`!!document.querySelector('#editor .day-pick')`);
+      const day = await js(`(() => { const d = new Date(); d.setDate(d.getDate() + 12); return dayKey(d); })()`);
+      if (!(await js(`!!document.querySelector('.day-pick [data-pick-day="${day}"]')`))) await click('.day-pick [data-pick-month="1"]');
+      await click(`.day-pick [data-pick-day="${day}"]`);
+      return [(await draft('later')) === day, day];
     });
     await click(ed('.seg[data-field="later"] [data-value=""]'));
 
@@ -237,10 +241,9 @@ start('full-editor').then(async (t) => {
       });
     }
     await step('ed:at-total', 'I\'m at 50 of 400', async () => {
-      await click(ed('[name=total]'));
-      await type('400');
-      await click(ed('[name=at]'));
-      await type('50');
+      // The typed title may already have brought a length: type over it, as a person would.
+      await t.retype(ed('[name=total]'), '400');
+      await t.retype(ed('[name=at]'), '50');
       return Number(await draft('at')) === 50 && Number(await draft('total')) === 400;
     });
     await step('ed:find-cover', 'cover search finds covers', async () => {

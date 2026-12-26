@@ -79,7 +79,10 @@ function renderReading(root) {
       </div>
       <div class="tabsheet">${body}</div>
     </section>`;
-  if (state.readingTab === 'library' && libraryLook() === 'spines') fillSpineColors(done);
+  if (state.readingTab === 'library' && libraryLook() === 'spines') {
+    fillBookcase(root);
+    fillSpineColors(done);
+  }
 }
 
 // Book sizes. Presets are common printed sizes in cm (height x width); a
@@ -127,6 +130,7 @@ function lookFields(item, where, covers = []) {
         <button type="button" class="round-btn small" ${act('find-cover')} title="${t('look.find')}">${icon('search')}</button>
       </div>
       <div class="cover-results" id="${where}-cover-results">${coverPicks(covers, where)}</div>
+      ${coverTip(where, act)}
     </div>
     <div class="look-sec">
       <span class="look-label">${t('look.size')}</span>
@@ -142,6 +146,36 @@ function lookFields(item, where, covers = []) {
         ? `<button type="button" class="pill-btn small flat" ${act('color-auto')} title="${t('look.autoTip')}">${icon('undo')}${t('look.auto')}</button>`
         : `<span class="muted">${t('look.fromCover')}</span>`}
     </div>`;
+}
+
+// Under the cover results: paste a picture you copied (a sharper cover, your
+// own edition). The steps stay folded until you ask, or until Paste finds
+// nothing copied. Ctrl+V doesn't paste a picture while a dialog is open, so
+// the words don't mention it.
+function coverTip(where, act) {
+  return `
+    <div class="cover-tip" id="${where}-cover-tip">
+      <div class="cover-tip-line"><p id="${where}-tip-text">${t('cover.tip')}</p>
+        <button type="button" class="pill-btn small" ${where === 'ed' ? 'data-ed="paste-image"' : 'data-action="bp-paste-cover"'} title="${t('editor.pasteTip')}">${icon('clipboard')}${t('cover.paste')}</button></div>
+      <button type="button" class="cover-tip-how" id="${where}-tip-how" ${act('tip-how')} aria-expanded="false" aria-controls="${where}-tip-steps">${t('cover.tipHow')}</button>
+      <ol class="cover-tip-steps" id="${where}-tip-steps" hidden><li>${t('cover.tipFind')}</li><li>${t('cover.tipCopy')}</li><li>${t('cover.tipBack')}</li></ol>
+    </div>`;
+}
+
+// After a search: the line says what fits (covers found, or none).
+function tipFound(where, found) {
+  const text = $(`#${where}-tip-text`);
+  if (text) text.textContent = found ? t('cover.tip') : t('cover.tipNone');
+}
+
+// Opens or closes the steps in place: only this box grows, nothing is drawn again.
+function openTip(where, on) {
+  const how = $(`#${where}-tip-how`);
+  const steps = $(`#${where}-tip-steps`);
+  if (!how || !steps) return;
+  const open = on ?? how.getAttribute('aria-expanded') !== 'true';
+  how.setAttribute('aria-expanded', String(open));
+  steps.hidden = !open;
 }
 
 function coverPicks(list, where) {
@@ -186,26 +220,16 @@ function librarySort() {
 const EARLIER = 'Earlier'; // text-ok
 
 function finishedYear(item) {
-  if (item.doneYear > 0) return item.doneYear;
-  if (item.doneYear === -1 || !item.doneAt) return EARLIER;
-  return new Date(item.doneAt).getFullYear();
+  const year = ShelfRules.finishedYear(item);
+  return year === -1 ? EARLIER : year;
 }
 
 // "The Housemaid" sorts under H.
-const sortTitle = (item) => item.title.replace(/^(the|a|an)\s+/i, '');
+const sortTitle = (item) => ShelfRules.sortTitle(item);
 
+// The orders themselves are in rules.js, shared with the phone.
 function sortLibrary(list, sort) {
-  const byTitle = (a, b) => sortTitle(a).localeCompare(sortTitle(b));
-  const year = (item) => { if (item.status !== 'done') return -1; const y = finishedYear(item); return y === EARLIER ? 0 : y; }; // unfinished last
-  const compare = {
-    mine: byLibraryOrder,
-    size: (a, b) => bookBox(b).h - bookBox(a).h || bookBox(b).w - bookBox(a).w || byTitle(a, b),
-    title: byTitle,
-    author: (a, b) => (a.author ? 0 : 1) - (b.author ? 0 : 1) || (a.author || '').localeCompare(b.author || '') || byTitle(a, b),
-    rating: (a, b) => (b.rating || 0) - (a.rating || 0) || byTitle(a, b),
-    finished: (a, b) => year(b) - year(a) || byDoneDate(a, b),
-  }[sort];
-  return [...list].sort(compare);
+  return ShelfRules.sortLibrary(list, sort, { boxOf: bookBox });
 }
 
 // Which books the Library shows. It holds every book: finished, being read,
@@ -284,7 +308,7 @@ function libraryView(items) {
     const sorted = sortLibrary(done, sort);
     shelves = look === 'shelf'
       ? `<div class="ledge one" ${mine ? 'data-reorder="libraryOrder"' : ''}>${sorted.map((item) => libraryBook(item, mine)).join('')}</div>`
-      : spinesView(sorted, mine, state.data.settings.libraryPiles !== false);
+      : bookcaseHTML(sorted, mine);
   }
   return `
     <div class="stat-row">${pills.join('')}<span class="spacer"></span>${tools}</div>
@@ -293,7 +317,7 @@ function libraryView(items) {
 
 // Books you dragged keep their place; new ones (0) come first, latest finished first.
 function byLibraryOrder(a, b) {
-  return (a.libraryOrder || 0) - (b.libraryOrder || 0) || byDoneDate(a, b);
+  return ShelfRules.byLibraryOrder(a, b);
 }
 
 // A finished book standing face-out on its piece of shelf, its label
@@ -317,33 +341,19 @@ function bookTip(item, draggable) {
 
 // The line under a face-out book: its stars, or where it stands.
 function libraryLabel(item) {
-  if (item.status === 'done') return item.rating ? stars(item.rating) : `<span class="muted">${t('library.rateIt')}</span>`;
+  // "Rate it" opens the stars right there (like the phone). It's a span with a
+  // button's role: the book itself is already a button.
+  if (item.status === 'done') return item.rating ? stars(item.rating)
+    : `<span class="lib-rate" role="button" tabindex="0" data-action="lib-rate">${icon('star')}${t('library.rateIt')}</span>`;
   if (item.status === 'doing') return `<span class="muted">${t('library.readingAt', { place: esc(placeText(item)) })}</span>`;
   if (item.status === 'owned') return `<span class="muted">${item.at ? t('library.notNowAt', { place: esc(placeText(item)) }) : t('library.notNow')}</span>`;
   return `<span class="muted">${t('library.upNext')}</span>`;
 }
 
-// --- Spines --------------------------------------------------------------------------
-// Height and thickness from the book's size (thickness a little wider than
-// life, so the title fits), painted in the colour down its cover's left edge
-// (worked out once, see fillSpineColors), or the colour you picked. Hover one:
-// it lifts and its cover shows beside it. With piles on (View menu), every
-// ninth place two books lie flat in a small pile.
-function spinesView(sorted, mine, piles) {
-  const out = [];
-  for (let i = 0; i < sorted.length; i++) {
-    if (piles && i % 9 === 6 && i + 1 < sorted.length) {
-      out.push(`<div class="pile">${sorted.slice(i, i + 2).map(flatBook).join('')}</div>`);
-      i += 1;
-    } else {
-      out.push(spineBook(sorted[i], mine));
-    }
-  }
-  return `<div class="spines" ${mine ? 'data-reorder="libraryOrder"' : ''}>${out.join('')}</div>`;
-}
-
-const spineWidth = (d) => Math.round(Math.min(64, Math.max(24, d * 13)));
-
+// --- Spines ----------------------------------------------------------------------
+// The bookcase itself is bookcase.js (the same as the phone's). A spine is
+// painted in the colour you picked, else the one down its cover's left edge
+// (worked out once, see fillSpineColors), else its category's.
 // The spine's colour (yours, else the cover's, else the category's) and the
 // ink with the most contrast on it: off-white or near-black, measured the
 // way readability is measured (WCAG contrast), not guessed.
@@ -363,37 +373,6 @@ function inkFor(hex) {
   const bg = lum(hex);
   return contrast(bg, lum('#f4f1ea')) >= contrast(bg, lum('#16161a')) ? '#f4f1ea' : '#16161a';
 }
-
-function spineBook(item, draggable) {
-  const { h, w, d } = bookBox(item);
-  return `
-    <button class="spine" style="${spineStyle(item)}; --h:${h * CM}px; --sw:${spineWidth(d)}px" data-action="book" data-id="${esc(item.id)}" ${draggable ? 'draggable="true"' : ''}
-      title="${bookTip(item, draggable)}">
-      <span class="spine-body"><span class="spine-title cond">${esc(item.title)}</span></span>
-      ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}
-    </button>`;
-}
-
-// A book lying on its side: as long as it is tall, as high as it is thick.
-function flatBook(item) {
-  const { h, d } = bookBox(item);
-  return `
-    <button class="lying" style="${spineStyle(item)}; --fl:${h * CM}px; --sw:${spineWidth(d)}px; --nudge:${(hash(item.id) % 13) - 6}px" data-action="book" data-id="${esc(item.id)}"
-      title="${bookTip(item, false)}"><span class="spine-title cond">${esc(item.title)}</span>
-      ${item.image ? `<img class="peek" src="${esc(item.image)}" alt="" loading="lazy" draggable="false" style="--pw:${Math.round(bookBox(item).w * CM * 0.8)}px; --ph:${Math.round(h * CM * 0.8)}px">` : ''}</button>`;
-}
-
-// A spine's cover shows beside it; near the right end of a row there's no
-// room, so it shows on the left.
-function placePeek(event) {
-  const book = event.target.closest?.('.spine, .lying');
-  const peek = book && book.querySelector('.peek');
-  if (!peek) return;
-  const room = book.closest('.spines').getBoundingClientRect().right - book.getBoundingClientRect().right;
-  book.classList.toggle('peek-left', room < peek.offsetWidth + 12);
-}
-document.addEventListener('mouseover', placePeek);
-document.addEventListener('focusin', placePeek);
 
 // Spine colours come from the covers, worked out once in main.js (it reads the
 // picture) and saved on the book; a book shows its category colour until then.
@@ -433,12 +412,14 @@ function openLibraryView(anchor) {
     if (librarySort() !== 'mine') choices.push({ key: 'useOrder', value: true, label: t('library.menu.useOrder'), icon: 'drag' });
   }
   if (look === 'spines') {
-    const piles = state.data.settings.libraryPiles !== false;
-    choices.push({ heading: t('library.menu.piles') },
-      { key: 'libraryPiles', value: true, label: t('library.menu.flat'), on: piles },
-      { key: 'libraryPiles', value: false, label: t('library.menu.standing'), on: !piles });
+    choices.push({ heading: t('library.menu.spines') },
+      ...SPINE_LOOKS.map(([value, label]) => ({ key: 'librarySpines', value, label, on: value === spineLook() })));
   }
-  openPopover(anchor, choices, ({ key, value }) => (key === 'useOrder' ? useSortAsMine() : setLibrary(key, value)));
+  openPopover(anchor, choices, ({ key, value }) => {
+    if (key === 'useOrder') return useSortAsMine();
+    if (key === 'librarySpines') return setSpineLook(value);
+    return setLibrary(key, value);
+  });
 }
 
 // The books in the order you see (e.g. by Size) become Your order, so you
@@ -556,22 +537,27 @@ function ratingPicker(item) {
   return `${out}</div>`;
 }
 
+// The Library's "Rate it": five choices, from 5 stars down.
+function openLibraryRate(anchor, id) {
+  const choices = [5, 4, 3, 2, 1].map((n) => ({ value: n, label: t('step.outOf5', { n }), icon: 'star' }));
+  openPopover(anchor, choices, ({ value }) => rateItem(id, value));
+}
+
 async function rateItem(id, rating) {
   const item = findItem(id);
-  await updateItem(id, { rating: item.rating === rating ? 0 : rating });
+  const before = item.rating || 0;
+  const saved = await updateItem(id, { rating: before === rating ? 0 : rating });
   refresh();
+  // Like the phone: every rating has Undo, in case a star was a mis-click.
+  toast(saved.rating ? t('reading.rated', { title: saved.title, count: saved.rating }) : t('reading.unrated', { title: saved.title }),
+    { label: t('common.undo'), run: async () => { await updateItem(id, { rating: before }); refresh(); } });
 }
 
 // --- The reading link ------------------------------------------------------------
 // A link with your chapter in it ("...chapter-216/") follows you as you read:
 // store.saveItem swaps the number when you move. This says whether it will.
 function linkFollows(item) {
-  try {
-    const u = new URL(item.url);
-    return item.at > 0 && [...(u.pathname + u.search + u.hash).matchAll(/\d+(?:\.\d+)?/g)].some((m) => Number(m[0]) === item.at);
-  } catch {
-    return false;
-  }
+  return ShelfRules.linkFollows(item);
 }
 
 // Is `url` this book's or manga's link at another chapter? The saved link
@@ -579,20 +565,7 @@ function linkFollows(item) {
 // no longer matches it letter for letter. Only the number that is your place
 // may differ; the site and the rest of the address must be the same.
 function sameSeriesLink(item, url) {
-  if (!item.kind || !item.url || !url || !linkFollows(item)) return false;
-  try {
-    const u = new URL(item.url);
-    const tail = u.pathname + u.search + u.hash;
-    let last = null;
-    for (const m of tail.matchAll(/\d+(?:\.\d+)?/g)) if (Number(m[0]) === item.at) last = m;
-    if (!last) return false;
-    const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const head = u.href.slice(0, u.href.length - tail.length);
-    const pattern = new RegExp(`^${escape(head + tail.slice(0, last.index))}\\d+(?:\\.\\d+)?${escape(tail.slice(last.index + last[0].length))}$`, 'i');
-    return pattern.test(new URL(url).href);
-  } catch {
-    return false;
-  }
+  return ShelfRules.sameSeriesLink(item, url);
 }
 
 function readLabel(item) {
@@ -670,16 +643,21 @@ function emptyReading() {
 async function stepProgress(id, dir) {
   const item = findItem(id);
   if (!item) return;
-  await setProgress(id, item.at + dir);
+  await setProgress(id, item.at + dir, { undo: true });
 }
 
 // Between 0 and the total (when the total is known).
-async function setProgress(id, at) {
+// { undo: true }: a toast with Undo (the -/+ buttons and a typed place, like the phone).
+async function setProgress(id, at, { undo = false } = {}) {
   const before = findItem(id);
   const value = Math.max(0, before.total ? Math.min(at, before.total) : at);
   if (value === before.at) return;
+  const from = before.at;
   const saved = await updateItem(id, { at: value });
   await syncLog();
+  if (undo && !(saved.total && saved.at >= saved.total && from < saved.total && saved.status !== 'done')) {
+    toast(t('reading.stepped', { title: saved.title, unit: UNIT_SHORT[saved.unit], at: saved.at }), { label: t('common.undo'), run: () => setProgress(id, from) });
+  }
   refresh();
   if (saved.total && saved.at >= saved.total && before.at < saved.total && saved.status !== 'done') {
     toast(t('reading.endOf', { title: saved.title }), { label: t('reading.markFinished'), run: () => markDone(id) });
@@ -718,7 +696,7 @@ function editProgressInline(button) {
     if (done) return;
     done = true;
     const value = Number(input.value);
-    if (save && Number.isFinite(value) && value !== item.at) setProgress(item.id, Math.max(0, value));
+    if (save && Number.isFinite(value) && value !== item.at) setProgress(item.id, Math.max(0, value), { undo: true });
     else refresh();
   };
   input.addEventListener('keydown', (event) => {
@@ -748,7 +726,7 @@ let draggedFrom = null; // the Library year it was on
 
 document.addEventListener('dragstart', (event) => {
   const card = event.target.closest?.('[data-reorder] > [data-id][draggable="true"]');
-  if (!card || event.target.closest('button:not(.book-cover):not(.faceout):not(.spine), input')) return;
+  if (!card || event.target.closest('button:not(.book-cover):not(.faceout):not(.bk), input')) return;
   draggedFrom = card.parentElement.dataset.year;
   dragged = card;
   event.dataTransfer.effectAllowed = 'move';
@@ -774,8 +752,15 @@ document.addEventListener('dragover', (event) => {
   if (!over || over === dragged || !sameShelves(dragged.parentElement, over.parentElement)) return;
   const box = over.getBoundingClientRect();
   const listView = dragged.parentElement.classList.contains('as-list');
-  const after = listView ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
+  // A stack in the bookcase grows upwards: the next book goes on top.
+  const after = 'stack' in over.dataset ? event.clientY < box.top + box.height / 2
+    : listView ? event.clientY > box.top + box.height / 2 : event.clientX > box.left + box.width / 2;
+  const from = dragged.parentElement;
   over.parentElement.insertBefore(dragged, after ? over.nextSibling : over);
+  if (over.classList.contains('bk')) {
+    standWhileDragging(over.parentElement); // the books slide aside to make room
+    if (from !== over.parentElement) standWhileDragging(from); // and close up where it left
+  }
 });
 
 document.addEventListener('dragend', async () => {
@@ -800,7 +785,7 @@ document.addEventListener('dragend', async () => {
 // the same as choosing it under "Finished in" in Edit.
 async function dropInLibrary(card, year) {
   await saveLibraryOrder([...document.querySelectorAll('[data-reorder="libraryOrder"] [data-id]')].map((el) => el.dataset.id));
-  if (year === draggedFrom) return;
+  if (year === draggedFrom) return card.classList.contains('bk') ? render() : undefined; // the bookcase settles again
   const item = findItem(card.dataset.id);
   const before = item.doneYear || 0;
   const saved = await updateItem(item.id, { doneYear: year === EARLIER ? -1 : Number(year) });
@@ -838,33 +823,7 @@ async function saveLibraryOrder(shownIds) {
 // One per line, e.g. "Berserk - 120", "Vagabond ch 180 / 327", "Atomic Habits p. 45".
 // The last number is where you are; "/ 327" or "of 327" is the total.
 function parseReadingLine(line) {
-  let text = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
-  if (!text) return null;
-  let at = 0;
-  let total = 0;
-  let unit = '';
-  const withTotal = text.match(/(\d+(?:\.\d+)?)\s*(?:\/|of)\s*(\d+)\s*$/i);
-  const last = text.match(/(\d+(?:\.\d+)?)\s*$/);
-  if (withTotal) {
-    at = Number(withTotal[1]);
-    total = Number(withTotal[2]);
-    text = text.slice(0, withTotal.index);
-  } else if (last && last.index > 0) {
-    at = Number(last[1]);
-    text = text.slice(0, last.index);
-  }
-  const unitWord = text.match(/\b(pages?|p\.?|chapters?|chap\.?|ch\.?|volumes?|vol\.?)\s*$/i);
-  if (unitWord) {
-    const word = unitWord[1].toLowerCase();
-    unit = word.startsWith('p') ? 'page' : word.startsWith('v') ? 'volume' : 'chapter';
-    text = text.slice(0, unitWord.index);
-  }
-  text = text.replace(/\s*(?:vol\.?|volume)\s*\d+\s*$/i, ''); // "Vagabond vol 20 ch 180" -> "Vagabond"
-  const full = text.replace(/[\s\-–—:|,.]+$/, '').trim();
-  // "Animal Farm — George Orwell": the part after a spaced dash is the author.
-  const byline = full.match(/^(.+?)\s+[—–-]\s+(\D+)$/);
-  const title = byline ? byline[1].trim() : full;
-  return title ? { title, author: byline ? byline[2].trim() : '', at, total, unit } : null;
+  return ShelfRules.parseReadingLine(line);
 }
 
 // The example in the box is the input format, which parseReadingLine reads in English (ch, p., vol).
@@ -1003,13 +962,15 @@ async function keepCover(url) {
 async function findCoversFor(items) {
   let missed = 0;
   for (const item of items) {
-    const match = (await shelf.searchCovers(item.title, item.kind)).find((r) => r.image);
+    // quick: only the first match is used, so a book's other editions aren't asked for.
+    const match = (await shelf.searchCovers(item.title, item.kind, true)).find((r) => r.image);
     if (!match) {
       missed += 1;
       continue;
     }
     const changes = { image: await keepCover(match.image) };
     if (!item.author && match.author) changes.author = match.author;
+    if (typeof match.ongoing === 'boolean') changes.ongoing = match.ongoing;
     // A count below your place is wrong for you (another series, an old count): never let it move you back.
     if (!item.total && match.total && match.unit === item.unit && match.total >= (item.at || 0)) changes.total = match.total;
     if (item.status === 'done' && changes.total && !item.at) changes.at = changes.total; // finished = read to the end

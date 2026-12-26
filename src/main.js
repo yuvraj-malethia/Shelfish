@@ -9,12 +9,21 @@ const { fetchPreview } = require('./preview');
 const { searchCovers, downloadCover } = require('./covers');
 const { createBackup } = require('./backup');
 const { createDrive } = require('./gdrive');
+const { createSync } = require('./sync/sync');
 const { trimEdges, spineColor, glowColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
+const { createCounts, ADDRESS: COUNT_ADDRESS } = require('./counts');
 const pkg = require('../package.json');
+
+// Report a problem, Suggest an idea and Tell us what you think, from inside the
+// app: messages go to Shelfish's own small service (server/report/worker.mjs on
+// Cloudflare), which files them in a private inbox. Empty = no service: problems
+// and ideas then open GitHub's forms, and feedback isn't offered.
+// SHELF_REPORT_URL replaces it in tests ("off" = none).
+const REPORT_URL = 'https://shelfish-reports.shelfish-contact.workers.dev';
 const i18n = require('./renderer/i18n.js');
 
 // Words in the user's language (src/locales/<language>.json): the one chosen
@@ -74,6 +83,8 @@ let win = null;
 let store = null;
 let backup = null;
 let drive = null; // Google Drive backups (gdrive.js)
+let sync = null; // one shelf on every device, through Google Drive (sync/sync.js)
+let counts = null; // anonymous counts (counts.js + counting/counting.js)
 let rendererErrors = 0;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000; // four times a day while open
 // Opening these runs a program, so an attachment like this is only shown in
@@ -170,7 +181,7 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   registerHandlers();
   createWindow();
-  if (process.platform === 'linux') win.once('ready-to-show', () => setTimeout(offerAppMenu, 1500));
+  if (process.platform === 'linux') keepAppMenu();
   // Copy a link or take a screenshot (Win+Shift+S), then press this anywhere.
   // It can be turned off in Keyboard shortcuts, since it works inside other programs too.
   setQuickAddKey(store.getAll().settings.quickAddKey !== false);
@@ -186,10 +197,82 @@ function start() {
   if (!store.getAll().settings.backup.folder) backup.setFolder(process.env.SHELF_BACKUP_DIR || backup.defaultFolder(app.getPath('documents')));
   backup.schedule();
   drive = createDrive(store);
+  drive.onWork((work) => { if (win && !win.isDestroyed()) win.webContents.send('google:work', work); });
+  drive.onLoad((load) => { if (win && !win.isDestroyed()) win.webContents.send('sync:load', load); });
   drive.schedule();
+  // Sync: this shelf and the shared copy in Google Drive become one (merge.js).
+  sync = createSync({
+    dir: app.getPath('userData'),
+    store,
+    drive,
+    onApplied: () => {
+      // Counting turned off on another device: off here too, number erased (as the switch does).
+      const counting = store.getAll().settings.counting;
+      if (counting && counting.on === false) counts.turnedOff();
+      queueMissingPreviews();
+      send('data:changed');
+    },
+    onStatus: (status) => send('sync:status', status),
+    ask: async ({ count }) => (await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [t('sync.goAhead'), t('sync.stopHere')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('sync.manyAsk', { count }),
+      detail: t('sync.manyDetail'),
+    })).response === 0,
+    log: (message) => log.error('sync', message),
+    // In front = the window is open and not minimised: then sync looks every 10 s, else every 2 min.
+    inFront: () => Boolean(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()),
+    ...(process.env.SHELF_SYNC_SOON ? { soonMs: Number(process.env.SHELF_SYNC_SOON), everyMs: Number(process.env.SHELF_SYNC_EVERY) || 120000 } : {}),
+  });
+  sync.start();
+  app.on('before-quit', (event) => {
+    // Send the last changes first (a few seconds at most), then close.
+    if (sync.flushed) return;
+    event.preventDefault();
+    sync.flushed = true;
+    sync.flush().finally(() => app.quit());
+  });
+  // Anonymous counts: at most one small message a day (counts.js). Never in
+  // Shelfish Test. SHELF_COUNT_API replaces the address in tests ("off" = none),
+  // SHELF_COUNT_DELAY (ms) makes it look that often instead (tests).
+  counts = createCounts({
+    dir: app.getPath('userData'),
+    version: pkg.version,
+    isOn: () => !(store.getAll().settings.counting && store.getAll().settings.counting.on === false),
+    shelfSize: () => store.getAll().items.length,
+    send: sendCount,
+    test: edition.TEST,
+    letter: process.env.SHELF_COUNTS_LETTER !== 'off',
+    log: (message) => log.error('counts', message),
+  });
+  counts.setup();
+  const countEvery = Number(process.env.SHELF_COUNT_DELAY) || 0;
+  setTimeout(() => counts.tick().catch(() => {}), countEvery || 90000);
+  setInterval(() => counts.tick().catch(() => {}), countEvery || 3600000);
+  app.on('before-quit', () => counts.flush());
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
+}
+
+// The one message counting.js may send (counts.js checked it is exactly the numbers).
+async function sendCount(body) {
+  const env = process.env.SHELF_COUNT_API;
+  const url = env === undefined ? COUNT_ADDRESS : env;
+  if (!url || url === 'off') return false;
+  try {
+    const res = await net.fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Shelfish' }, // text-ok: a header
+      body,
+      signal: AbortSignal.timeout(20000),
+    });
+    return res.ok;
+  } catch {
+    return false; // offline: the same numbers go next time
+  }
 }
 
 // Ctrl+Alt+S from any app, on or off. Returns whether Windows gave it to us
@@ -285,14 +368,15 @@ function linuxIcon() {
   ].find((f) => f && fs.existsSync(f)) || '';
 }
 
-// Linux AppImage: it never installs itself, so the first time it asks to add
-// Shelfish to the app menu (~/.local/share/applications/shelfish.desktop and
-// its icon). Then it opens from the menu like any app, no terminal. Once added,
-// each start keeps the entry pointing at this AppImage, in case it was moved.
-async function offerAppMenu() {
+// Linux AppImage: 3.1.1-3.3.0 offered to add Shelfish to the app menu
+// (~/.local/share/applications/shelfish.desktop and its icon). 3.4.0 no longer
+// asks: the AppImage catalog recommends leaving that to tools made for it
+// (Gear Lever, AppImageLauncher). An entry someone already added keeps
+// pointing at this AppImage at each start, in case it was moved.
+function appMenu() {
   const image = process.env.APPIMAGE;
   const home = process.env.HOME;
-  if (process.platform !== 'linux' || !image || !home) return;
+  if (process.platform !== 'linux' || !image || !home) return null;
   const share = process.env.XDG_DATA_HOME || path.join(home, '.local', 'share');
   const entry = path.join(share, 'applications', 'shelfish.desktop');
   const iconFile = path.join(share, 'icons', 'hicolor', '512x512', 'apps', 'shelfish.png');
@@ -313,27 +397,18 @@ async function offerAppMenu() {
       '',
     ].join('\n'));
   };
+  const added = () => fs.existsSync(entry);
+  const current = () => fs.readFileSync(entry, 'utf8').includes(`"${image.replace(/(["`$\\])/g, '\\$1')}"`);
+  return { add, added, current };
+}
+
+// At start: an entry already added follows this AppImage if it was moved.
+function keepAppMenu() {
+  const menu = appMenu();
   try {
-    if (fs.existsSync(entry)) {
-      if (!fs.readFileSync(entry, 'utf8').includes(`"${image.replace(/(["`$\\])/g, '\\$1')}"`)) add();
-      return;
-    }
-    if (store.getAll().settings.appMenuAsked) return;
-    store.setSetting('appMenuAsked', true);
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'question',
-      buttons: [t('main.appMenuAdd'), t('main.notNow')],
-      defaultId: 0,
-      cancelId: 1,
-      message: t('main.appMenuAsk'),
-      detail: t('main.appMenuDetail'),
-    });
-    if (response !== 0) return;
-    add();
-    send('notice', t('main.appMenuDone'));
+    if (menu && menu.added() && !menu.current()) menu.add();
   } catch (err) {
     log.error('app menu', err); // text-ok: the log
-    send('notice', t('main.appMenuFailed'));
   }
 }
 
@@ -476,12 +551,30 @@ function registerHandlers() {
     if (key === 'librarySort' && LIBRARY_SORTS.includes(value)) store.setSetting('librarySort', value);
     if (key === 'libraryShow' && ['all', 'read', 'reading', 'unread'].includes(value)) store.setSetting('libraryShow', value);
     if (key === 'libraryPiles' && typeof value === 'boolean') store.setSetting('libraryPiles', value);
+    if (key === 'librarySpines' && ['fall', 'stand', 'flat'].includes(value)) store.setSetting('librarySpines', value);
+    if (key === 'bookcaseSeed' && typeof value === 'string' && /^[a-z0-9]{1,16}$/.test(value)) store.setSetting('bookcaseSeed', value);
     if (key === 'hintSeen' && typeof value === 'string' && /^[a-z-]{1,24}$/.test(value)) {
       const seen = store.getAll().settings.hints || [];
       if (!seen.includes(value) && seen.length < 50) store.setSetting('hints', [...seen, value]);
     }
     if (key === 'hintsReset' && value === true) store.setSetting('hints', []);
     if (key === 'betaUpdates' && typeof value === 'boolean') store.setSetting('betaUpdates', value);
+    if (key === 'feedback' && value && typeof value === 'object') {
+      // The Home card's answers (report.js): days, a count and a switch, nothing else.
+      const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+      store.setSetting('feedback', {
+        since: day(value.since), closedAt: day(value.closedAt), answered: day(value.answered),
+        closes: Number.isInteger(value.closes) && value.closes >= 0 && value.closes < 1000 ? value.closes : 0,
+        never: value.never === true,
+      });
+    }
+    if (key === 'firstWeek' && value && typeof value === 'object') {
+      // The first week's cards on Home (report.js): a day and three switches, nothing else.
+      store.setSetting('firstWeek', {
+        off: value.off === true, helloDone: value.helloDone === true, wrote: value.wrote === true,
+        hello: typeof value.hello === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.hello) ? value.hello : '',
+      });
+    }
     if (key === 'language' && (value === 'auto' || languages().some((l) => l.id === value))) {
       store.setSetting('language', value);
       useLanguage(value);
@@ -499,7 +592,7 @@ function registerHandlers() {
   });
   handle('note:add', (_e, itemId, note) => store.addNote(itemId, note || {}));
   handle('note:update', (_e, itemId, noteId, input) => store.updateNote(itemId, noteId, input || {}));
-  handle('note:delete', (_e, itemId, noteId) => store.deleteNote(itemId, noteId));
+  handle('note:delete', (_e, itemId, noteId, opts) => store.deleteNote(itemId, noteId, { undo: Boolean(opts && opts.undo) }));
   handle('character:save', (_e, itemId, character) => store.saveCharacter(itemId, character || {}));
   handle('character:delete', (_e, itemId, characterId) => store.deleteCharacter(itemId, characterId));
   // Several pictures at once (Gallery: manga panels, page photos).
@@ -522,7 +615,7 @@ function registerHandlers() {
     const found = backup.findInClouds();
     return found ? { day: found.day, count: found.count, cloud: found.cloud.name } : null;
   });
-  handle('backup:restore-found', () => {
+  handle('backup:restore-found', async () => {
     if (!store.getAll().settings.welcome) return { restored: false };
     const found = backup.findInClouds();
     if (!found) return { restored: false, error: t('main.backupGone') };
@@ -537,7 +630,7 @@ function registerHandlers() {
     s.backup = { ...(s.backup || {}), folder: found.cloud.path, last: '', lastAt: '', error: '' };
     Object.assign(s, { welcome: false, welcomeSeen: true });
     parsed.settings = s;
-    restoreShelf(found.file, parsed);
+    await restoreAlone(found.file, parsed);
     return { restored: true, count: parsed.items.length, day: found.day, cloud: found.cloud.name };
   });
   // Puts a backup in place of the shelf: the current shelf is kept aside first,
@@ -554,6 +647,16 @@ function registerHandlers() {
     fs.writeFileSync(store.file, JSON.stringify(parsed, null, 2));
     store.reload();
   }
+  // With no sync going on, and Sync turned off after: syncing now would bring back
+  // everything newer that the backup doesn't have, and the restore would be undone.
+  function restoreAlone(from, parsed) {
+    return sync.alone(async () => {
+      restoreShelf(from, parsed);
+      sync.reset();
+    });
+  }
+  // The restore question says so when Sync is on here.
+  const syncOffWords = () => (sync.status().on ? ` ${t('main.syncOffHere')}` : '');
   // Restore: pick a backup's shelf.json yourself (Settings).
   handle('backup:restore', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -578,10 +681,10 @@ function registerHandlers() {
       defaultId: 1,
       cancelId: 1,
       message: t('main.replaceAsk'),
-      detail: t('main.replaceDetail', { count: parsed.items.length, day }),
+      detail: t('main.replaceDetail', { count: parsed.items.length, day }) + syncOffWords(),
     });
     if (response !== 0) return { restored: false };
-    restoreShelf(from, parsed);
+    await restoreAlone(from, parsed);
     return { restored: true, count: parsed.items.length, day };
   });
   // The welcome's "Start empty" and the menu's "Remove the examples".
@@ -595,7 +698,57 @@ function registerHandlers() {
   // Google Drive (gdrive.js): sign in with Google, a copy every day.
   handle('google:status', () => drive.status());
   handle('google:now', () => drive.backup(true));
-  handle('google:disconnect', () => drive.disconnect());
+  handle('google:disconnect', async () => {
+    sync.reset(); // no sign-in, no sync
+    return drive.disconnect();
+  });
+  // The password lock on what's in Drive (sync/lock.js, gdrive.js). Answers
+  // carry the Google status, plus { recovery } once, or { error }.
+  const lockWords = (value) => typeof value === 'string' && value.length >= 1 && value.length <= 1024;
+  const lockStep = async (fn) => {
+    try {
+      return await sync.alone(fn);
+    } catch (err) {
+      return { ...drive.status(), error: err.message };
+    }
+  };
+  handle('google:lock-check', () => drive.checkLock());
+  // Copy the recovery code (only something shaped like one).
+  handle('google:copy-code', async (_e, code) => {
+    if (typeof code !== 'string' || !/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/.test(code)) return false;
+    await clipboard.writeText(code);
+    return true;
+  });
+  handle('google:lock-on', (_e, password) => (lockWords(password) ? lockStep(() => drive.lockOn(password)) : drive.status()));
+  // While every file is being locked or unlocked, nothing else may start: say so at once.
+  const busyNow = () => (drive.busy() ? { ...drive.status(), error: t('backups.lockBusy') } : null);
+  handle('google:lock-change', (_e, password) => busyNow() || (lockWords(password) ? lockStep(() => drive.changePassword(password)) : drive.status()));
+  handle('google:unlock', async (_e, secret) => {
+    if (!lockWords(secret)) return { ok: false, ...drive.status() };
+    const result = await drive.unlock(secret).catch((err) => ({ ok: false, ...drive.status(), error: err.message }));
+    if (result.ok) sync.unlocked(); // "locked" goes away at once, and what waited is sent
+    return result;
+  });
+  handle('google:lock-off', async () => {
+    if (busyNow()) return busyNow();
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: [t('backups.lockRemove'), t('main.cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('backups.lockRemoveAsk'),
+      detail: t('backups.lockRemoveDetail'),
+    });
+    if (response !== 0) return drive.status();
+    return lockStep(() => drive.lockOff());
+  });
+  // Sync (sync/sync.js): the switch in Backups, and Sync now.
+  handle('sync:status', () => sync.status());
+  handle('sync:set-on', (_e, on) => sync.setOn(on === true));
+  handle('sync:now', async () => {
+    await sync.run();
+    return sync.status();
+  });
   handle('google:connect', async () => {
     try {
       return await drive.connect();
@@ -612,7 +765,8 @@ function registerHandlers() {
     try {
       found = await drive.newest({ signInFirst: Boolean(fromWelcome) });
     } catch (err) {
-      return { restored: false, error: err.message };
+      // locked: the copy needs its password first (the welcome asks for it).
+      return { restored: false, error: err.message, locked: err.code === 'locked' };
     }
     if (!found) return { restored: false, error: t('main.noDriveBackup') };
     const { parsed, day } = found;
@@ -623,7 +777,7 @@ function registerHandlers() {
         defaultId: 1,
         cancelId: 1,
         message: t('main.replaceDriveAsk'),
-        detail: t('main.replaceDetail', { count: parsed.items.length, day }),
+        detail: t('main.replaceDetail', { count: parsed.items.length, day }) + syncOffWords(),
       });
       if (response !== 0) return { restored: false };
     }
@@ -645,7 +799,7 @@ function registerHandlers() {
     s.google = { ...mine, uploaded: sameAccount ? (s.google.uploaded || []) : (mine.uploaded || []), last: '', lastAt: mine.lastAt || '', error: '' };
     Object.assign(s, { welcome: false, welcomeSeen: true, seenVersion: now.seenVersion });
     parsed.settings = s;
-    restoreShelf(null, parsed);
+    await restoreAlone(null, parsed);
     return { restored: true, count: parsed.items.length, day };
   });
   handle('backup:cloud', (_e, id) => backup.useCloud(String(id)));
@@ -691,6 +845,9 @@ function registerHandlers() {
     if (item.kind && item.image && item.spineFor !== `${item.image}${SPINE_VERSION}`) refreshSpine(item.id);
     return item;
   });
+
+  // Undo right after Done (before = { status, at, later } from just before it).
+  handle('item:undo-done', (_e, id, before) => store.undoDone(String(id), before && typeof before === 'object' ? before : {}));
 
   // A cover's colour without saving anything (Edit shows it as soon as you pick a cover).
   handle('covers:color', async (_e, image) => {
@@ -766,7 +923,83 @@ function registerHandlers() {
     await clipboard.writeText(report); // async in Electron 45
     return { report, url: (pkg.bugs && pkg.bugs.url) || '' };
   });
+  // The in-app report window. The log it shows is the exact text that is sent
+  // when the tick box is on (the user's home folder is replaced by ~).
+  let reportLog = '';
+  let reportSending = false;
+  const reportUrl = () => {
+    const env = process.env.SHELF_REPORT_URL;
+    const url = env === undefined ? REPORT_URL : env;
+    return url && url !== 'off' ? url : '';
+  };
+  handle('report:get', () => {
+    const home = require('os').homedir();
+    reportLog = `${log.about(pkg.version)}\n\n${log.recent(40) || '(empty)'}`.split(home).join('~'); // text-ok: the report is read by the developer
+    return { available: Boolean(reportUrl()), log: reportLog };
+  });
+  handle('report:send', async (_e, input) => {
+    const url = reportUrl();
+    if (!url) return { ok: false, why: 'off' };
+    if (reportSending) return { ok: false, why: 'busy' };
+    const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const report = {
+      app: 'shelfish',
+      kind: ['problem', 'idea', 'feedback'].includes(input && input.kind) ? input.kind : 'problem',
+      version: pkg.version,
+      system: log.about(pkg.version).split('\n')[1] || '',
+      title: text(input && input.title, 120),
+      body: text(input && input.body, 4000),
+      email: text(input && input.email, 200),
+      log: input && input.withLog && input.kind === 'problem' ? reportLog.slice(-8000) : '',
+    };
+    if (!report.title || !report.body) return { ok: false, why: 'bad' };
+    reportSending = true;
+    try {
+      const res = await net.fetch(`${url.replace(/\/+$/, '')}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Shelfish' }, // text-ok: a header
+        body: JSON.stringify(report),
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Number.isInteger(data.number) && /^https:\/\/github\.com\//.test(String(data.url))) return { ok: true, number: data.number, url: data.url };
+      const why = { 429: 'limit', 503: 'off', 400: 'bad', 413: 'bad' }[res.status] || 'busy';
+      log.error('report', `Report not sent: ${res.status} ${data.error || ''}`); // text-ok: the log
+      return { ok: false, why };
+    } catch (err) {
+      log.error('report', `Report not sent: ${err.message}`); // text-ok: the log
+      return { ok: false, why: 'offline' };
+    } finally {
+      reportSending = false;
+    }
+  });
   handle('idea:url', () => `${pkg.homepage}/issues/new?template=idea.yml`);
+
+  // Anonymous counts (counts.js): the window in the ... menu and the letter.
+  handle('counts:status', () => counts.status());
+  handle('counts:use', (_e, part) => counts.use(String(part)));
+  handle('counts:set-on', (_e, on) => {
+    store.setSetting('counting', { ...(store.getAll().settings.counting || {}), on: on === true });
+    if (on !== true) counts.turnedOff();
+    return counts.status();
+  });
+  handle('counts:intro-seen', () => counts.introShown());
+  handle('counts:restore', () => {
+    counts.restore();
+    store.setSetting('counting', { ...(store.getAll().settings.counting || {}), on: true });
+    return counts.status();
+  });
+  handle('counts:code', () => counts.code());
+  handle('counts:copy', async () => {
+    await clipboard.writeText(counts.code().text);
+    return true;
+  });
+  handle('counts:show', () => {
+    if (fs.existsSync(counts.file)) shell.showItemInFolder(counts.file);
+    else shell.openPath(path.dirname(counts.file));
+  });
+  handle('counts:github', () => `${pkg.homepage}/blob/v${pkg.version}/src/counting/counting.js`);
+
   handle('clipboard:url', () => clipboardUrl());
 
   // Attaching files: picked in a dialog, dropped on the window, or pasted screenshots.
@@ -873,7 +1106,7 @@ function registerHandlers() {
       telegram: { ...all.settings.telegram, token: '' },
       google: { ...(all.settings.google || {}), refresh: '' },
     };
-    const { trash, ...rest } = all; // the Trash stays behind
+    const { trash, forgotten, ...rest } = all; // the Trash and sync's list of deletes stay behind
     fs.writeFileSync(filePath, JSON.stringify({ ...rest, settings }, null, 2));
     return filePath;
   });
@@ -891,10 +1124,37 @@ function registerHandlers() {
     } catch {
       throw new Error(t('main.notJson'));
     }
+    picturesToFiles(parsed);
     const added = store.importData(parsed);
     queueMissingPreviews();
     return { added };
   });
+}
+
+// The phone's "Save a copy" carries its pictures inside, as data: text. Here a
+// picture is a file in files\, so each one becomes a file before the import
+// (else shelf.json would hold every picture as text). Anything that isn't a
+// picture is dropped.
+const PICTURE_TEXT = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/;
+const PICTURE_EXT = { png: '.png', jpeg: '.jpg', webp: '.webp', gif: '.gif' };
+function pictureFile(value) {
+  const m = PICTURE_TEXT.exec(String(value || ''));
+  if (!m) return '';
+  return store.addCover(Buffer.from(m[2], 'base64'), PICTURE_EXT[m[1]]).file;
+}
+function picturesToFiles(parsed) {
+  const isText = (v) => String(v || '').startsWith('data:');
+  for (const item of Array.isArray(parsed && parsed.items) ? parsed.items : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (isText(item.image)) {
+      const name = pictureFile(item.image);
+      item.image = name ? `shelf-file://files/${encodeURIComponent(name)}` : '';
+    }
+    for (const entry of [...(Array.isArray(item.notes) ? item.notes : []), ...(Array.isArray(item.characters) ? item.characters : [])]) {
+      if (entry && isText(entry.photo)) entry.photo = pictureFile(entry.photo);
+    }
+  }
+  return parsed;
 }
 
 // --- Link previews -------------------------------------------------------

@@ -56,10 +56,10 @@ app.on('browser-window-created', (_e, win) => {
 
       // "How Shelfish works" is only the tour now.
       const before = JSON.stringify(saved().settings.hints);
-      await js(`document.querySelector('#view [data-action="menu"]').click(); 1`); await wait(400);
-      await js(`document.querySelector('[data-menu="welcome"]').click(); 1`); await wait(600);
+      await js(`openSettings('help')`); await wait(400);
+      await js(`document.querySelector('#settings [data-menu="welcome"]').click(); 1`); await wait(600);
       check('How Shelfish works opens the tour', await js(`$('#welcome').open`));
-      await js(`$('#welcome').close(); 1`); await wait(300);
+      await js(`$('#welcome').close(); $('#settings').close(); 1`); await wait(300);
       check('and leaves the hints you have seen alone', JSON.stringify(saved().settings.hints) === before, JSON.stringify(saved().settings.hints));
 
       // Opening the app again: none of them comes back.
