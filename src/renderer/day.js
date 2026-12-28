@@ -201,7 +201,9 @@ function dayPills(rows) {
 // the line has a width; here they only get their hour and their width.
 function dayLine(rows) {
   const things = pileUp(rows);
-  const room = things.reduce((n, row) => n + (row.kind === 'pile' ? CARD_W : rowWidth(row)) + 12, 0);
+  // A note slip sticks out about 120px beside its book: count it, so a busy
+  // day scrolls sideways instead of covering a note.
+  const room = things.reduce((n, row) => n + (row.kind === 'pile' ? CARD_W : rowWidth(row)) + 12 + (row.note ? 120 : 0), 0);
   const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => {
     const at = new Date(2000, 0, 1, h % 24);
     return `<span style="left:${(h / 24) * 100}%">${esc(at.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }))}</span>`;
@@ -256,18 +258,40 @@ function placeDayLine(root = document) {
   const line = root.querySelector('.day-line');
   if (!line) return;
   const W = line.clientWidth;
-  // A peg takes as much room as its thing or its label, whichever is wider.
+  // A peg takes as much room as its thing or its label, whichever is wider,
+  // and a note slip on it counts too (3.5.0: a late note was covered by the
+  // next thing). lo / hi = how far it reaches left / right of its own x.
   const pegs = [...line.querySelectorAll('.dl-peg')].map((el) => {
     const thing = Number(el.dataset.w);
     const w = Math.max(thing, el.querySelector('.dl-label').offsetWidth);
-    return { el, thing, w, x: (Number(el.dataset.h) / 24) * W - w / 2 };
+    const slip = el.querySelector('.dl-slip');
+    const p = { el, thing, w, slip, lo: 0, hi: w, x: (Number(el.dataset.h) / 24) * W - w / 2 };
+    if (slip) {
+      const sw = slip.offsetWidth;
+      const at = (w - thing) / 2; // where the thing starts inside the peg's room
+      p.right = { lo: 0, hi: Math.max(w, at + 0.12 * thing + sw) }; // the slip hangs to the right...
+      p.left = { lo: Math.min(0, at + 0.88 * thing - sw), hi: w }; // ...or to the left
+    }
+    return p;
+  });
+  // A slip hangs to the right unless the next thing (or the end of the day)
+  // is too close there; then it hangs to the left, if there is more room there.
+  pegs.forEach((p, i) => {
+    if (!p.slip) return;
+    const next = pegs[i + 1];
+    const before = pegs[i - 1];
+    const roomRight = Math.min(next ? next.x + next.lo : Infinity, W) - (p.x + p.right.hi);
+    const roomLeft = (p.x + p.left.lo) - Math.max(before ? before.x + before.hi : -Infinity, 0);
+    const toLeft = roomRight < 10 && roomLeft > roomRight;
+    Object.assign(p, toLeft ? p.left : p.right);
+    p.slip.classList.toggle('left', toLeft);
   });
   let right = -Infinity;
-  for (const p of pegs) { p.x = Math.max(p.x, right + 10, 0); right = p.x + p.w; }
+  for (const p of pegs) { p.x = Math.max(p.x, right + 10 - p.lo, -p.lo); right = p.x + p.hi; }
   let left = W;
-  for (const p of pegs.slice().reverse()) { p.x = Math.min(p.x, left - 10 - p.w); left = p.x; }
+  for (const p of pegs.slice().reverse()) { p.x = Math.min(p.x, left - 10 - p.hi); left = p.x + p.lo; }
   right = -Infinity;
-  for (const p of pegs) { p.x = Math.max(p.x, right + 6, 0); right = p.x + p.w; }
+  for (const p of pegs) { p.x = Math.max(p.x, right + 6 - p.lo, -p.lo); right = p.x + p.hi; }
   for (const p of pegs) {
     const t = Math.min(1, Math.max(0, (p.x + p.w / 2) / W));
     p.el.style.left = `${Math.round(p.x + (p.w - p.thing) / 2)}px`;

@@ -226,12 +226,6 @@ async function setLater(items, day, after = () => {}) {
   else refresh();
 }
 
-// "Keep all": everything from the phone moves out of the inbox onto the shelf.
-async function keepInbox() {
-  for (const item of state.data.items.filter((it) => it.inbox)) upsertItem(await updateItem(item.id, { inbox: false }));
-  toast(t('app.keptInbox'));
-  refresh();
-}
 
 async function startItem(id) {
   const was = findItem(id).at;
@@ -315,7 +309,6 @@ document.addEventListener('click', (event) => {
     case 'add-link': return addReadingLink(id);
     case 'bulk': return openBulk();
     case 'change-cover': return changeCover(id);
-    case 'inbox-keep': return keepInbox();
     case 'sort-links': return openSorter();
     case 'fb-face': return feedbackFace(Number(el.dataset.rate));
     case 'fw-write': case 'fw-done': case 'fw-off': return firstWeekAction(el.dataset.action, el);
@@ -347,6 +340,8 @@ document.addEventListener('click', (event) => {
       // Always deal a new card, even when the one showing would also fit.
       state.time = el.dataset.time;
       return drawNext();
+    case 'android-open': return openAndroid();
+    case 'android-close': return closeAndroidCard(el.dataset.stage);
     case 'theme':
       state.data.settings.theme = el.dataset.theme;
       for (const btn of el.parentElement.children) btn.classList.toggle('on', btn === el);

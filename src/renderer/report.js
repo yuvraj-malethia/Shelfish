@@ -160,9 +160,10 @@ function drawReport() {
         ${icon('cloud', 'big')}
         <h3>${t('report.failed')}</h3>
         <p>${t(`report.why.${rep.why}`)}</p>
+        ${github ? `<p class="report-public-gh">${t('report.githubPublic')}</p>` : ''}
       </div>
       <footer class="sheet-foot">
-        ${github ? `<button type="button" class="pill-btn flat" data-report="github">${icon('globe')}${t('report.githubShort')}</button>` : ''}
+        ${github ? `<button type="button" class="pill-btn flat" data-report="github">${icon('globe')}${t('report.githubCopy')}</button>` : ''}
         <span class="spacer"></span>
         ${rep.why === 'off' ? '' : `<button type="button" class="pill-btn" data-report="edit">${t('report.edit')}</button>`}
         <button type="button" class="pill-btn accent" data-report="${rep.why === 'off' ? 'edit' : 'retry'}">${rep.why === 'off' ? t('report.edit') : `${icon('refresh')}${t('report.retry')}`}</button>
@@ -171,7 +172,6 @@ function drawReport() {
     inner = `
       <div class="sheet-body report-body">${messageForm()}</div>
       <footer class="sheet-foot">
-        ${github ? `<button type="button" class="pill-btn flat" data-report="github">${icon('globe')}${t('report.github')}</button>` : ''}
         <span class="spacer"></span>
         <button type="button" class="pill-btn" data-report="cancel">${t('common.cancel')}</button>
         <button type="button" class="pill-btn accent" data-report="send"${repReady() ? '' : ' disabled'}>${icon('upload')}${t('report.send')}</button>
@@ -401,7 +401,8 @@ function firstWeekSlot(where, hasCard) {
 }
 // After a hint (or none) has had its turn: the right card, or none.
 function placeFirstWeek() {
-  const up = $('.fw-line, .fw-hello');
+  // Not the Android card (phone.js): it looks the same but isn't the first week's.
+  const up = $('.fw-line, .fw-hello:not(.android)');
   const which = hints.el ? '' : firstWeekWhich();
   if (up && up.classList.contains(`fw-${which}`)) return;
   if (up) up.remove();

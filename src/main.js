@@ -14,6 +14,7 @@ const { trimEdges, spineColor, glowColor } = require('./cover-tools');
 const { createLog } = require('./log');
 const { checkForUpdate, downloadUpdate } = require('./updates');
 const edition = require('./edition');
+const { fetchNews } = require('./news');
 const { findBrowsers, readBrowser, readHtml } = require('./bookmarks');
 const { createCounts, ADDRESS: COUNT_ADDRESS } = require('./counts');
 const pkg = require('../package.json');
@@ -87,6 +88,7 @@ let sync = null; // one shelf on every device, through Google Drive (sync/sync.j
 let counts = null; // anonymous counts (counts.js + counting/counting.js)
 let rendererErrors = 0;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000; // four times a day while open
+const CONTACT_EMAIL = 'shelfish.contact@gmail.com'; // About's Email (the project's own address)
 // Opening these runs a program, so an attachment like this is only shown in
 // its folder (a file from the phone or a drop could be anything).
 const RUNS_PROGRAMS = /\.(exe|com|bat|cmd|msi|msix|msp|appx|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|lnk|url|reg|jar|appref-ms|application|gadget|inf|scf|dll|sys|chm|iso|img|vhd|vhdx)$/i;
@@ -255,6 +257,10 @@ function start() {
   // A new version on the release page: say so once a day (a minute after start).
   setTimeout(announceUpdate, 60000);
   setInterval(announceUpdate, UPDATE_CHECK_MS);
+  // The website's news file (news.js), at the same times. SHELF_NEWS_DELAY (ms) for tests.
+  const newsEvery = Number(process.env.SHELF_NEWS_DELAY) || 0;
+  setTimeout(readNews, newsEvery || 60000);
+  setInterval(readNews, newsEvery || UPDATE_CHECK_MS);
 }
 
 // The one message counting.js may send (counts.js checked it is exactly the numbers).
@@ -297,6 +303,16 @@ async function announceUpdate() {
   const result = await updateCheck();
   if (result.error) return log.info('update', result.error);
   if (result.newer && store.getAll().settings.updateSkipped !== result.latest) send('update', result);
+}
+
+// News from the website (news.js): kept in settings.news, so it is there
+// offline too, and the window hears when it changed. Offline: nothing changes.
+async function readNews() {
+  const news = await fetchNews();
+  if (!news) return;
+  if (JSON.stringify(news) === JSON.stringify(store.getAll().settings.news || null)) return;
+  store.setSetting('news', news);
+  send('news', news);
 }
 
 // A cover's two colours: the spine (main colour) and the book page's glow.
@@ -567,6 +583,10 @@ function registerHandlers() {
         closes: Number.isInteger(value.closes) && value.closes >= 0 && value.closes < 1000 ? value.closes : 0,
         never: value.never === true,
       });
+    }
+    if (key === 'androidCard' && value && typeof value === 'object') {
+      // The Home card about Shelfish for Android (phone.js): closed before or after launch.
+      store.setSetting('androidCard', { soon: value.soon === true, launch: value.launch === true });
     }
     if (key === 'firstWeek' && value && typeof value === 'object') {
       // The first week's cards on Home (report.js): a day and three switches, nothing else.
@@ -867,7 +887,19 @@ function registerHandlers() {
   handle('file:open', (_e, name) => openAttachment(String(name || '')));
 
   // About: version, What's new, updates, the error log, Report a problem.
-  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '', readOnly: store.readOnly }));
+  handle('about:get', () => ({ version: pkg.version, seen: store.getAll().settings.seenVersion || '', readOnly: store.readOnly, email: CONTACT_EMAIL }));
+  // About's Email: the one contact address, copied (it can't copy anything else).
+  handle('contact:copy', async () => {
+    await clipboard.writeText(CONTACT_EMAIL);
+    return CONTACT_EMAIL;
+  });
+  // About's licences: Chromium's (and its parts') are one big file Electron puts
+  // next to Shelfish.exe. Shown in its folder; nothing opens from here.
+  handle('legal:chromium', () => {
+    const file = path.join(path.dirname(process.execPath), 'LICENSES.chromium.html');
+    if (fs.existsSync(file)) shell.showItemInFolder(file);
+    return fs.existsSync(file);
+  });
   handle('about:seen', () => {
     store.setSetting('seenVersion', pkg.version);
     return true;

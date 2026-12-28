@@ -191,9 +191,9 @@ start('full-home', {
     });
 
     await go('home');
-    await step('action:inbox-keep', 'From your phone: Keep all moves them onto the shelf', async () => {
-      await click('[data-action="inbox-keep"]');
-      return savedSoon((d) => !d.items.find((i) => i.id === 'h-inbox').inbox);
+    await step('no From your phone row', 'An old phone-inbox thing is a normal shelf thing (3.5.0)', async () => {
+      const shown = await js(`Boolean(document.querySelector('[data-action="inbox-keep"]'))`);
+      return savedSoon((d) => d.items.find((i) => i.id === 'h-inbox').inbox === false && !shown);
     });
     await step('action:sort-links', 'From your browser: Sort them opens the sorter', async () => {
       await go('home');

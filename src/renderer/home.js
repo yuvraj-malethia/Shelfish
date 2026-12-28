@@ -121,20 +121,10 @@ function renderHome(root) {
       </div>
       ${firstWeekSlot('under', Boolean(item))}
       ${feedbackCard()}
-      ${inboxRow()}
+      ${androidCard(Boolean(item))}
       ${toSortRow()}
       ${rows(item)}
     </section>`;
-}
-
-// Shared from the phone and not looked at yet. Opening one and saving it, or
-// "Keep all", moves it onto the shelf.
-function inboxRow() {
-  const items = state.data.items.filter((item) => item.inbox && visible(item))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  if (!items.length) return '';
-  return row(`${icon('telegram')}${t('home.fromPhone')}<span class="count-chip">${items.length}</span>`, items, 'cards',
-    `<button class="pill-btn small" data-action="inbox-keep" title="${t('home.keepAllTip')}">${icon('check')}${t('home.keepAll')}</button>`);
 }
 
 // Bookmarks brought in from a browser that haven't got their category yet.
@@ -234,7 +224,7 @@ function emptyPoster() {
 // Rows to browse under the poster. The same item never shows in two rows.
 // "Saved and forgotten" = saved a month or more ago and never opened.
 function rows(hero) {
-  const items = homeItems().filter((item) => item !== hero && !item.inbox);
+  const items = homeItems().filter((item) => item !== hero);
   const today = dayKey(new Date());
   // Nothing on the go: your Up next books, in your order.
   const nextBooks = items.filter((item) => item.kind && item.status === 'want').sort(byReadingOrder);

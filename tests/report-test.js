@@ -163,10 +163,13 @@ async function run(t) {
       await menu('report');
       await until(`$('#report').open`);
       await fill('Off', 'Service off');
+      // 3.5.0: the form itself has no GitHub button: GitHub only shows after sending fails.
+      const formHasGitHub = await js(`!!$('#report [data-report="github"]')`);
       await click('#report [data-report="send"]');
       await until(`!!$('#report .report-done.warn')`);
       const ok = await js(`!$('#report [data-report="retry"]') && !!$('#report [data-report="edit"]') && !!$('#report [data-report="github"]')`);
-      return [ok && (await js(`$('#report').textContent`)).includes('switched off'), ok];
+      const warns = (await js(`$('#report').textContent`)).includes('GitHub is public');
+      return [ok && !formHasGitHub && warns && (await js(`$('#report').textContent`)).includes('switched off'), { ok, formHasGitHub, warns }];
     });
     await step('report:github', 'Report on GitHub instead: copies the details and opens GitHub\'s form', async () => {
       t.calls.external.length = 0;
