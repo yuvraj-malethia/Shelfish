@@ -1,7 +1,7 @@
 {
   "name": "shelfish",
   "productName": "Shelfish",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Shelfish: save the things worth your free time, then do them one at a time.",
   "main": "src/main.js",
   "author": "Yuvraj Malethia",
@@ -14,6 +14,8 @@
     "icon": "electron scripts/make-icon.js",
     "dist": "electron-builder --win",
     "assets": "electron scripts/build-assets.js",
+    "legal": "node scripts/make-legal.js",
+    "installer-art": "electron scripts/make-installer-art.js",
     "dist:linux": "electron-builder --linux"
   },
   "build": {
@@ -33,7 +35,7 @@
     "compression": "maximum",
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -41,7 +43,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "Shelfish",
-      "artifactName": "Shelfish-Setup.${ext}"
+      "artifactName": "Shelfish-Setup.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerSidebar": "build/installer-sidebar.bmp",
+      "uninstallerSidebar": "build/installer-sidebar.bmp",
+      "include": "build/installer.nsh"
     },
     "linux": {
       "target": [

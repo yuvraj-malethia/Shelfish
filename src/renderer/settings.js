@@ -10,8 +10,8 @@
 // rows that run what the menu used to run (data-menu, handled in app.js).
 // openSettings() with no part still opens Backups: older callers and the
 // tests mean Backups; the menu's Settings row opens the part used last.
-// i18n: settings.parts.look settings.parts.sync settings.parts.backups settings.parts.data settings.parts.counts settings.parts.help
-const SETTINGS_PARTS = [['look', 'palette'], ['sync', 'devices'], ['backups', 'vault'], ['data', 'folder'], ['counts', 'tally'], ['help', 'bulb']];
+// i18n: settings.parts.look settings.parts.sync settings.parts.phone settings.parts.backups settings.parts.data settings.parts.counts settings.parts.help
+const SETTINGS_PARTS = [['look', 'palette'], ['sync', 'devices'], ['phone', 'phone'], ['backups', 'vault'], ['data', 'folder'], ['counts', 'tally'], ['help', 'bulb']];
 let settingsPart = 'look';
 
 async function openSettings(view = 'backups') {
@@ -80,6 +80,7 @@ function settingsPartHtml(view) {
       + block('refresh', t('settings.pictures'), settingsRow('refresh', 'refresh', t('menu.refresh')))
       + (examples ? block('trash', t('settings.examples'), settingsRow('examples', 'trash', t('menu.examples'))) : '');
   }
+  if (view === 'phone') return phonePartHtml();
   if (view === 'counts') {
     return `<section class="set-section"><h3>${icon('tally')}${t('menu.counts')}</h3>
       <p class="set-state">${t('settings.countsAbout')}</p>

@@ -8,11 +8,13 @@
 // updates, so 3.1.3 lists 3.1.2's line too.
 const WHATS_NEW = textGroup('whatsNew'); // i18n: whatsNew.*
 
-const about = { version: '', state: '' };
+// page: '' (About itself), 'privacy' or 'licences': those two open inside About,
+// from legal.js (made from docs/privacy.html and the packages' own licences).
+const about = { version: '', state: '', page: '', email: '' };
 
 async function openAbout() {
   const info = await shelf.aboutGet();
-  Object.assign(about, { version: info.version, state: state.update ? updateLine(state.update) : '' });
+  Object.assign(about, { version: info.version, email: info.email || '', page: '', state: state.update ? updateLine(state.update) : '' });
   drawAbout();
   const dlg = $('#about');
   if (!dlg.open) dlg.showModal();
@@ -56,12 +58,27 @@ function notesFor(version) {
   return WHATS_NEW[version] || WHATS_NEW[String(version).split('-')[0]] || [];
 }
 
+const CHROMIUM = 'Chromium'; // text-ok: a product's name, never translated
+// The privacy policy or the licences, in About's place, with a way back.
+function legalPage() {
+  const back = `<button type="button" class="pill-btn flat about-back" data-about="back">${icon('back')}${t('common.back')}</button>`;
+  if (about.page === 'privacy') {
+    return `${back}<h2 class="cond">${t('about.privacy')}</h2><div class="legal-text">${LEGAL.privacy}</div>`;
+  }
+  return `${back}<h2 class="cond">${t('about.licences')}</h2>
+    <p class="legal-intro">${t('about.builtWith')}</p>
+    ${LEGAL.parts.map((part) => `
+      <details class="lic"><summary><b>${esc(part.name)}</b><span>${esc(part.licence)}</span><em>${esc(part.what)}</em></summary><pre>${esc(part.text)}</pre></details>`).join('')}
+    <div class="lic"><b>${CHROMIUM}</b><span>${t('about.chromiumLicences')}</span>
+      <em>${t('about.chromiumWhat')} <button type="button" class="link-btn" data-about="chromium">${t('about.chromiumShow')}</button></em></div>`;
+}
+
 function drawAbout() {
   const notes = notesFor(about.version);
   const beta = state.data.settings.betaUpdates === true;
   $('#about').innerHTML = `
     <div class="sheet about${$('#about').open ? ' again' : ''}">
-      <div class="welcome-card">
+      <div class="welcome-card${about.page ? ' legal' : ''}">${about.page ? legalPage() : `
         <span class="welcome-icon" style="--c: var(--accent)">${icon('bookmark')}</span>
         <h2 class="cond">${t('about.title', { version: esc(about.version) })}</h2>
         ${notes.length ? `
@@ -76,9 +93,14 @@ function drawAbout() {
         <label class="about-beta" title="${t('about.betaTip')}">
           <input type="checkbox" data-about="beta"${beta ? ' checked' : ''}>${t('about.beta')}
         </label>
-        <p class="about-state" aria-live="polite">${about.state}</p>
+        <p class="about-state" aria-live="polite">${about.state}</p>`}
       </div>
       <footer class="sheet-foot">
+        <div class="about-links">
+          <button type="button" class="pill-btn flat${about.page === 'privacy' ? ' on' : ''}" data-about="privacy">${icon('lock')}${t('about.privacy')}</button>
+          <button type="button" class="pill-btn flat${about.page === 'licences' ? ' on' : ''}" data-about="licences">${icon('heart')}${t('about.licences')}</button>
+          ${about.email ? `<button type="button" class="pill-btn flat" data-about="email" title="${t('about.emailTip', { email: esc(about.email) })}">${icon('mail')}${t('about.email')}</button>` : ''}
+        </div>
         <span class="spacer"></span>
         <button type="button" class="pill-btn accent" data-about="close">${t('common.done')}</button>
       </footer>
@@ -94,9 +116,27 @@ function showAboutState() {
 }
 
 async function aboutClick(event) {
+  // A link inside the privacy policy opens in the browser (or, for the email
+  // address, is copied): the window itself never goes to another page.
+  const link = event.target.closest('.legal-text a[href]');
+  if (link) {
+    event.preventDefault();
+    const href = link.getAttribute('href');
+    if (/^mailto:/i.test(href)) return copyEmail();
+    if (/^https:\/\//i.test(href)) return shelf.openLink(href);
+    return;
+  }
   const action = event.target.closest('[data-about]')?.dataset.about;
   if (!action) return;
   if (action === 'close') return $('#about').close();
+  if (action === 'privacy' || action === 'licences' || action === 'back') {
+    about.page = action === 'back' || about.page === action ? '' : action;
+    drawAbout();
+    $('#about .welcome-card').scrollTop = 0;
+    return $(`#about [data-about="${about.page || 'privacy'}"]`)?.focus();
+  }
+  if (action === 'email') return copyEmail();
+  if (action === 'chromium') return shelf.showChromiumLicences();
   if (action === 'log') return shelf.openLog();
   if (action === 'beta') {
     const on = event.target.checked === true;
@@ -179,6 +219,12 @@ async function startReport() {
   return url
     ? t('about.copiedForm', { system: OS_NAME })
     : t('about.copied', { system: OS_NAME });
+}
+
+// The contact address: copied, with a toast saying which (a mail app may not be set up).
+async function copyEmail() {
+  const email = await shelf.copyContact();
+  if (email) toast(t('about.emailCopied', { email }));
 }
 
 // After an update: What's new, once.

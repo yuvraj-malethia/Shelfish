@@ -800,7 +800,9 @@ function clean(fields) {
   if ('status' in out && !STATUSES.includes(out.status)) out.status = 'want';
   if ('time' in out && !['quick', 'medium', 'long'].includes(out.time)) out.time = 'quick';
   if ('rating' in out) out.rating = rules.cleanRating(out.rating); // whole stars, 0-5
-  if ('inbox' in out) out.inbox = Boolean(out.inbox);
+  // The phone inbox (Telegram, removed in 3.1.4) is gone for good in 3.5.0: what
+  // still waited there becomes a normal thing on the shelf, like "Keep all" did.
+  if ('inbox' in out) out.inbox = false;
   if ('ongoing' in out) out.ongoing = out.ongoing === true; // the cover search knows the series is still coming out
   if ('kind' in out && !KINDS.includes(out.kind)) out.kind = '';
   if ('unit' in out && !UNITS[out.unit]) out.unit = '';

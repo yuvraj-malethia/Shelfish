@@ -300,7 +300,6 @@ function tile(item, cls = '') {
   const preview = cls.includes('preview');
   const site = item.siteName || hostOf(item.url) || (item.file ? (item.file.toLowerCase().endsWith('.pdf') ? t('common.pdf') : t('trash.file')) : '');
   const tags = [];
-  if (item.inbox) tags.push(`<span class="tag new">${icon('telegram')}${t('common.new')}</span>`);
   if (item.kind && item.at && item.status !== 'want') tags.push(`<span class="tag place">${esc(UNIT_SHORT[item.unit] || '')} ${item.at}</span>`);
   else if (item.status === 'doing' && item.progress) tags.push(`<span class="tag place">${esc(item.progress)}</span>`);
   if (item.status === 'done' && item.rating) tags.push(stars(item.rating));

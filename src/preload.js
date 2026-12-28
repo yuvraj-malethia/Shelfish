@@ -93,9 +93,12 @@ contextBridge.exposeInMainWorld('shelf', {
   countsRestore: call('counts:restore'),
   countsCode: call('counts:code'),
   countsCopy: call('counts:copy'),
+  copyContact: call('contact:copy'),
+  showChromiumLicences: call('legal:chromium'),
   countsShow: call('counts:show'),
   countsGithub: call('counts:github'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, info) => fn(info)),
+  onNews: (fn) => ipcRenderer.on('news', (_e, news) => fn(news)),
   onNotice: (fn) => ipcRenderer.on('notice', (_e, text) => fn(text)),
   // Where a dropped file is on disk (the page itself can't see paths).
   pathForFile: (file) => webUtils.getPathForFile(file),

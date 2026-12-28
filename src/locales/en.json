@@ -450,9 +450,6 @@
     "goalTip": "Your goal: read or open something on {goal} days a week (change it on the Log)",
     "goal": "<b>{done}</b> of your {goal}-day goal",
     "howLong": "How long have you got?",
-    "fromPhone": "From your phone",
-    "keepAllTip": "Move them all onto the shelf",
-    "keepAll": "Keep all",
     "toSort": "From your browser, to sort",
     "sortTip": "Give each one its category",
     "sort": "Sort them",
@@ -553,6 +550,10 @@
     "movedOne": "Moved to {category}."
   },
   "whatsNew": {
+    "3.5.0": [
+      "Shelfish for Android is coming. Settings, On your phone, tells you when it's out, and early users get it free for life.",
+      "About now has the privacy policy, the open-source licences and an email address to reach me."
+    ],
     "3.4.0": [
       "Sync: one shelf on all your computers through your own Google Drive. Lock it with a password so not even Google can read it.",
       "Click a day in the Log's calendar to see what you read, saved, opened and finished that day.",
@@ -614,8 +615,8 @@
     "emailHint": "Only if you want an answer. Never made public.",
     "badEmail": "That email doesn't look right. Leave it empty if you don't want an answer.",
     "addLog": "Add the error log (shown below, nothing else)",
-    "github": "Report on GitHub instead",
-    "githubShort": "Use GitHub",
+    "githubCopy": "Copy it and use GitHub",
+    "githubPublic": "Or send it on GitHub. GitHub is public: anyone can read it there.",
     "send": "Send",
     "sending": "Sending...",
     "count": "{n} / {max}",
@@ -663,7 +664,33 @@
     "cardLimit": "Couldn't send it today: try again tomorrow.",
     "neverToast": "It won't ask again. Tell us what you think stays in the ... menu."
   },
+  "phone": {
+    "title": "Shelfish on your phone",
+    "soon": "Shelfish for Android is coming soon.",
+    "promise": "Everyone who starts in the first 6 months gets it free for life.",
+    "withSync": "With Sync on, your phone and this computer share one shelf.",
+    "scan": "Scan this with your phone's camera, or search for Shelfish on Google Play.",
+    "search": "Search for Shelfish on Google Play.",
+    "scanShort": "Scan with your phone",
+    "qrLabel": "QR code for Shelfish on Google Play",
+    "openPlay": "Open in Google Play",
+    "freeUntil": "Start before {date} and it's free for life.",
+    "soonTitle": "Shelfish for Android",
+    "soonTitle2": "is coming soon",
+    "soonWhere": "Settings, On your phone, tells you when it's out.",
+    "outTitle": "Shelfish is on Android",
+    "outWords": "Your shelf on your phone too, with Sync."
+  },
   "about": {
+    "privacy": "Privacy policy",
+    "licences": "Open-source licences",
+    "builtWith": "Shelfish is built with these. Thank you to everyone who made them. Click one to read its licence.",
+    "chromiumLicences": "BSD and others",
+    "chromiumWhat": "Draws every screen, inside Electron. Its licences are one big file next to Shelfish.",
+    "chromiumShow": "Show the file",
+    "email": "Email",
+    "emailTip": "Copy {email}",
+    "emailCopied": "Copied: {email}",
     "seePage": "see the release page",
     "downloadIt": "Download it",
     "isOut": "Shelfish {version} is out.",
@@ -705,7 +732,6 @@
     "opened": "Opened {name}.",
     "done": "Done: {title}",
     "rateIt": "Rate it",
-    "keptInbox": "Moved to your shelf.",
     "backToIt": "Back to it. It waits for you under Keep going.",
     "started": "Started. It waits for you under Keep going.",
     "nowAt": "Now at {progress}.",
@@ -1389,6 +1415,7 @@
     "parts": {
       "look": "Look and language",
       "sync": "Sync",
+      "phone": "On your phone",
       "backups": "Backups",
       "data": "Your data",
       "counts": "Anonymous counts",
